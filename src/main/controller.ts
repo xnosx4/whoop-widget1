@@ -2,6 +2,7 @@ import { REDIRECT_URI, WHOOP_SCOPES, isAllowedInterval } from "../shared/constan
 import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
 import { AuthError, CallbackError, OfflineError, WhoopRequestError } from "../shared/errors";
 import { buildAuthorizeUrl, createOAuthState } from "../shared/oauth";
+import { isRecord } from "../shared/parse";
 import type { PersistedSettings } from "../shared/settings";
 import type { AppState, DashboardModel } from "../shared/types";
 import type { ListenForCallback, MetricsClient, SecretStore } from "./contracts";
@@ -108,6 +109,19 @@ export class WidgetController {
   setAlwaysOnTop(value: boolean): Promise<AppState> {
     return this.enqueue(async () => {
       this.settings = this.deps.store.save({ ...this.settings, alwaysOnTop: value === true });
+    });
+  }
+
+  setPresence(patch: unknown): Promise<AppState> {
+    return this.enqueue(async () => {
+      if (!isRecord(patch)) return;
+      const next: PersistedSettings = { ...this.settings };
+      if (typeof patch.aboveFullscreen === "boolean") next.aboveFullscreen = patch.aboveFullscreen;
+      if (typeof patch.showOnScreensaver === "boolean") next.showOnScreensaver = patch.showOnScreensaver;
+      if (typeof patch.showOnLockScreen === "boolean") next.showOnLockScreen = patch.showOnLockScreen;
+      if (typeof patch.everyDesktop === "boolean") next.everyDesktop = patch.everyDesktop;
+      this.connectionError = null;
+      this.settings = this.deps.store.save(next);
     });
   }
 
@@ -290,6 +304,10 @@ export class WidgetController {
     return {
       dashboard: this.dashboard,
       alwaysOnTop: this.settings.alwaysOnTop,
+      aboveFullscreen: this.settings.aboveFullscreen,
+      showOnScreensaver: this.settings.showOnScreensaver,
+      showOnLockScreen: this.settings.showOnLockScreen,
+      everyDesktop: this.settings.everyDesktop,
       demoMode: this.settings.demoMode,
       refreshIntervalMinutes: this.settings.refreshIntervalMinutes,
       connected: this.connected,

@@ -62,7 +62,7 @@ During sign-in the widget also requests the `offline` scope so WHOOP issues a re
 
 The access token is short-lived. The widget refreshes it automatically and keeps the newest refresh token. Disconnect revokes the grant when WHOOP is reachable, deletes the local tokens, and returns to Demo Mode.
 
-The window position, always-on-top pin, refresh interval, and Demo Mode switch are saved between launches.
+The window position, show-on options, refresh interval, and Demo Mode switch are saved between launches.
 
 ## Tray
 
@@ -70,12 +70,23 @@ Right-click the tray icon:
 
 - **Show / Hide**
 - **Always on Top**
+- **Show on** — fullscreen apps, screensaver, lock screen, every desktop
 - **Refresh Now**
 - **Demo Mode**
 - **Settings**
 - **Quit**
 
-The header has the same actions: refresh, settings, pin, minimize to tray, and hide to tray. A left-click on the tray icon shows the window.
+## Show on
+
+Settings and the tray **Show on** menu choose where the widget stays visible:
+
+- **Always on Top** — above ordinary windows.
+- **Fullscreen apps** — above fullscreen video and games.
+- **Screensaver** — keeps the same window above the Windows screensaver. It does not grow to fill the screen.
+- **Lock screen** — the widget comes back as soon as you unlock. Windows draws the sign-in view on a secure desktop, so the widget cannot sit on top of that view itself.
+- **Every desktop** — stays put when you switch virtual desktops.
+
+The header has the same actions: refresh, settings, pin, compact or expanded layout, minimize to tray, and hide to tray. A left-click on the tray icon shows the window.
 
 ## Package an installer
 
@@ -105,7 +116,7 @@ TypeScript compiles the main process. esbuild bundles the preload script and the
 
 Start with `src/shared/recovery.ts` (the green / yellow / red bands) and `src/shared/map-metrics.ts` (how a WHOOP response becomes the numbers on screen). The page in `src/renderer` only renders state. It cannot read the client secret or the tokens. Those stay in the main process.
 
-Recovery color uses the integer on screen: **67% and above is green**, **34–66% is yellow**, **33% and below is red**. Day strain is a 0.0–21.0 bar. Sleep performance and time asleep come from the latest non-nap sleep. Time asleep is light + slow-wave + REM. The third small stat is respiratory rate, or calories when WHOOP did not send a respiratory rate. HRV and resting heart rate come from recovery.
+Recovery color uses the integer on screen: **67% and above is green**, **34–66% is yellow**, **33% and below is red**. Day strain is a 0.0–21.0 ring. Sleep performance and time asleep share a sleep ring. Time asleep is light + slow-wave + REM. HRV, resting heart rate, respiratory rate, and calories each have their own tile. HRV and resting heart rate come from recovery.
 
 ## Privacy
 

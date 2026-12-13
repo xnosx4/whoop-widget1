@@ -3,6 +3,7 @@ export const CHANNELS = {
   getState: "state:get",
   refresh: "data:refresh",
   alwaysOnTop: "pref:always-on-top",
+  presence: "pref:presence",
   demoMode: "pref:demo-mode",
   interval: "pref:interval",
   saveCredentials: "auth:save-credentials",

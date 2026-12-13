@@ -7,6 +7,10 @@ export interface PersistedSettings {
   windowX: number | null;
   windowY: number | null;
   alwaysOnTop: boolean;
+  aboveFullscreen: boolean;
+  showOnScreensaver: boolean;
+  showOnLockScreen: boolean;
+  everyDesktop: boolean;
   refreshIntervalMinutes: number;
   demoMode: boolean;
   clientId: string;
@@ -20,6 +24,10 @@ export function defaultSettings(): PersistedSettings {
     windowX: null,
     windowY: null,
     alwaysOnTop: false,
+    aboveFullscreen: false,
+    showOnScreensaver: false,
+    showOnLockScreen: false,
+    everyDesktop: false,
     refreshIntervalMinutes: DEFAULT_REFRESH_MINUTES,
     demoMode: true,
     clientId: "",
@@ -78,6 +86,10 @@ export function normalizeSettings(input: unknown): PersistedSettings {
     windowX: finiteCoord(input.windowX),
     windowY: finiteCoord(input.windowY),
     alwaysOnTop: input.alwaysOnTop === true,
+    aboveFullscreen: input.aboveFullscreen === true,
+    showOnScreensaver: input.showOnScreensaver === true,
+    showOnLockScreen: input.showOnLockScreen === true,
+    everyDesktop: input.everyDesktop === true,
     refreshIntervalMinutes: interval != null && isAllowedInterval(interval) ? interval : defaults.refreshIntervalMinutes,
     demoMode: typeof input.demoMode === "boolean" ? input.demoMode : defaults.demoMode,
     clientId: cleanClientId(input.clientId),

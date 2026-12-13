@@ -2,12 +2,13 @@
  * Electron entry: frameless window, tray, and the local WHOOP sign-in server.
  * The page talks to this process only through the preload bridge.
  */
-import { app, BrowserWindow, Tray, clipboard, ipcMain, nativeImage, screen, shell } from "electron";
+import { app, BrowserWindow, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, shell } from "electron";
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
 import { CALLBACK_PORT, WINDOW_HEIGHT, WINDOW_WIDTH } from "../shared/constants";
 import { isRecord } from "../shared/parse";
+import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
 import type { AppState } from "../shared/types";
 import { defaultWindowPosition, positionIsVisible } from "../shared/window-placement";
@@ -84,6 +85,7 @@ async function start(): Promise<void> {
   createTray(controller);
   publish(controller.getState(), controller);
   wireIpc(controller);
+  watchPresence(controller);
 
   win?.once("ready-to-show", () => {
     win?.show();
@@ -119,9 +121,9 @@ function createWindow(controller: WidgetController): void {
     minimizable: false,
     skipTaskbar: true,
     alwaysOnTop: settings.alwaysOnTop,
-    backgroundColor: "#0b0d10",
+    backgroundColor: "#07080a",
     autoHideMenuBar: true,
-    hasShadow: true,
+    hasShadow: false,
     icon: path.join(__dirname, "../assets/icon.png"),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -190,11 +192,48 @@ function createTray(controller: WidgetController): void {
   }
 }
 
+function applyPresence(state: AppState): void {
+  if (!win || win.isDestroyed()) return;
+  const level = presenceLevel(state);
+  try {
+    win.setAlwaysOnTop(level.onTop, level.level);
+  } catch {
+    win.setAlwaysOnTop(level.onTop);
+  }
+  try {
+    win.setVisibleOnAllWorkspaces(state.everyDesktop, {
+      visibleOnFullScreen: state.aboveFullscreen || state.showOnScreensaver,
+    });
+  } catch {
+    /* Some window managers have no virtual desktops. */
+  }
+}
+
+function watchPresence(controller: WidgetController): void {
+  if (screenshotPath) return;
+  powerMonitor.on("unlock-screen", () => {
+    const state = controller.getState();
+    if (!state.showOnLockScreen || !win || win.isDestroyed()) return;
+    win.show();
+    win.focus();
+  });
+  powerMonitor.on("lock-screen", () => {
+    const state = controller.getState();
+    if (!state.showOnLockScreen || !win || win.isDestroyed()) return;
+    try {
+      win.setAlwaysOnTop(true, "screen-saver");
+      win.showInactive();
+    } catch {
+      /* The secure desktop may reject the window. It is shown again on unlock. */
+    }
+  });
+}
+
 function publish(state: AppState, controller: WidgetController): void {
   latestState = state;
-  if (win && !win.isDestroyed()) {
-    win.webContents.send(CHANNELS.stateEvent, state);
-    win.setAlwaysOnTop(state.alwaysOnTop, "floating");
+  applyPresence(state);
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.stateEvent, state);
   }
   arm(state.refreshIntervalMinutes, controller);
   if (!tray || !win) return;
@@ -204,6 +243,10 @@ function publish(state: AppState, controller: WidgetController): void {
     buildTrayMenu({
       visible: win.isVisible(),
       alwaysOnTop: state.alwaysOnTop,
+      aboveFullscreen: state.aboveFullscreen,
+      showOnScreensaver: state.showOnScreensaver,
+      showOnLockScreen: state.showOnLockScreen,
+      everyDesktop: state.everyDesktop,
       demoMode: state.demoMode,
       onToggleVisible: () => {
         if (!win) return;
@@ -215,6 +258,9 @@ function publish(state: AppState, controller: WidgetController): void {
       },
       onAlwaysOnTop: (value) => {
         void controller.setAlwaysOnTop(value);
+      },
+      onPresence: (key, value) => {
+        void controller.setPresence({ [key]: value });
       },
       onRefresh: () => {
         void controller.refresh();
@@ -257,6 +303,7 @@ function wireIpc(controller: WidgetController): void {
   ipcMain.handle(CHANNELS.getState, () => controller.getState());
   ipcMain.handle(CHANNELS.refresh, () => controller.refresh());
   ipcMain.handle(CHANNELS.alwaysOnTop, (_event, value: unknown) => controller.setAlwaysOnTop(value === true));
+  ipcMain.handle(CHANNELS.presence, (_event, patch: unknown) => controller.setPresence(patch));
   ipcMain.handle(CHANNELS.demoMode, (_event, value: unknown) => controller.setDemoMode(value === true));
   ipcMain.handle(CHANNELS.interval, (_event, value: unknown) =>
     controller.setRefreshInterval(typeof value === "number" ? value : Number.NaN),

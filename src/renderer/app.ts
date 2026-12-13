@@ -1,12 +1,14 @@
 import { present } from "../shared/present";
 import type { AppState } from "../shared/types";
 
-const RADIUS = 52;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+const RECOVERY_RADIUS = 52;
+const MINI_RADIUS = 36;
+const LAYOUT_KEY = "whoop-widget-layout";
 
 const refreshBtn = byId<HTMLButtonElement>("refreshBtn");
 const settingsBtn = byId<HTMLButtonElement>("settingsBtn");
 const pinBtn = byId<HTMLButtonElement>("pinBtn");
+const compactBtn = byId<HTMLButtonElement>("compactBtn");
 const minimizeBtn = byId<HTMLButtonElement>("minimizeBtn");
 const closeBtn = byId<HTMLButtonElement>("closeBtn");
 const dashboard = byId<HTMLElement>("dashboard");
@@ -18,17 +20,21 @@ const ringCaption = byId<HTMLElement>("ringCaption");
 const ringNote = byId<HTMLElement>("ringNote");
 const ringValue = byId<SVGCircleElement>("ringValue");
 const recovery = byId<HTMLElement>("recovery");
+const strainGauge = byId<HTMLElement>("strainGauge");
+const strainRing = byId<SVGCircleElement>("strainRing");
 const strainValue = byId<HTMLElement>("strainValue");
-const strainFill = byId<HTMLElement>("strainFill");
+const sleepGauge = byId<HTMLElement>("sleepGauge");
+const sleepRing = byId<SVGCircleElement>("sleepRing");
 const sleepPerformance = byId<HTMLElement>("sleepPerformance");
 const sleepDuration = byId<HTMLElement>("sleepDuration");
 const hrvValue = byId<HTMLElement>("hrvValue");
 const hrvUnit = byId<HTMLElement>("hrvUnit");
 const rhrValue = byId<HTMLElement>("rhrValue");
 const rhrUnit = byId<HTMLElement>("rhrUnit");
-const thirdLabel = byId<HTMLElement>("thirdLabel");
-const thirdValue = byId<HTMLElement>("thirdValue");
-const thirdUnit = byId<HTMLElement>("thirdUnit");
+const respValue = byId<HTMLElement>("respValue");
+const respUnit = byId<HTMLElement>("respUnit");
+const calValue = byId<HTMLElement>("calValue");
+const calUnit = byId<HTMLElement>("calUnit");
 const updatedLabel = byId<HTMLElement>("updatedLabel");
 const sourcePill = byId<HTMLElement>("sourcePill");
 const brandSub = byId<HTMLElement>("brandSub");
@@ -38,18 +44,69 @@ const redirectUri = byId<HTMLInputElement>("redirectUri");
 const copyRedirect = byId<HTMLButtonElement>("copyRedirect");
 const connectBtn = byId<HTMLButtonElement>("connectBtn");
 const disconnectBtn = byId<HTMLButtonElement>("disconnectBtn");
-const interval = byId<HTMLSelectElement>("interval");
+const intervalButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("#interval [data-minutes]"));
+const topToggle = byId<HTMLInputElement>("topToggle");
+const fullscreenToggle = byId<HTMLInputElement>("fullscreenToggle");
+const screensaverToggle = byId<HTMLInputElement>("screensaverToggle");
+const lockToggle = byId<HTMLInputElement>("lockToggle");
+const everyDesktopToggle = byId<HTMLInputElement>("everyDesktopToggle");
 const demoToggle = byId<HTMLInputElement>("demoToggle");
 const settingsMessage = byId<HTMLElement>("settingsMessage");
 
 let latest: AppState | null = null;
 let signingIn = false;
 let applying = false;
+let copyTimer = 0;
+
+if (intervalButtons.length !== 4) throw new Error("Missing refresh intervals");
+
+applyLayout(readLayout());
 
 function byId<T extends Element>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Missing #${id}`);
   return node as unknown as T;
+}
+
+function paintRing(circle: SVGCircleElement, radius: number, percent: number): void {
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(100, percent));
+  circle.style.strokeDasharray = `${circumference}`;
+  circle.style.strokeDashoffset = `${circumference * (1 - clamped / 100)}`;
+  circle.style.opacity = clamped <= 0 ? "0" : "1";
+}
+
+function setSegment(buttons: HTMLButtonElement[], minutes: number): void {
+  for (const button of buttons) {
+    const on = Number(button.dataset.minutes) === minutes;
+    button.setAttribute("aria-checked", on ? "true" : "false");
+    button.tabIndex = on ? 0 : -1;
+  }
+}
+
+function syncCheck(input: HTMLInputElement, checked: boolean): void {
+  if (document.activeElement !== input) input.checked = checked;
+}
+
+function readLayout(): "compact" | "expanded" {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === "compact" ? "compact" : "expanded";
+  } catch {
+    return "expanded";
+  }
+}
+
+function applyLayout(layout: "compact" | "expanded"): void {
+  const compact = layout === "compact";
+  document.body.dataset.layout = layout;
+  compactBtn.setAttribute("aria-pressed", compact ? "true" : "false");
+  compactBtn.title = compact ? "Expanded view" : "Compact view";
+  compactBtn.setAttribute("aria-label", compact ? "Switch to expanded view" : "Switch to compact view");
+  try {
+    localStorage.setItem(LAYOUT_KEY, layout);
+  } catch {
+    /* The layout still applies for this session when storage is blocked. */
+  }
 }
 
 function render(state: AppState): void {
@@ -64,21 +121,31 @@ function render(state: AppState): void {
   percentSign.hidden = !view.showPercent;
   ringCaption.textContent = view.caption;
   ringNote.hidden = !view.showCalibrating;
-  ringValue.style.strokeDasharray = `${CIRCUMFERENCE}`;
-  ringValue.style.strokeDashoffset = `${CIRCUMFERENCE * (1 - view.ringPercent / 100)}`;
+  paintRing(ringValue, RECOVERY_RADIUS, view.ringPercent);
+  paintRing(strainRing, MINI_RADIUS, view.strainPercent);
+  paintRing(sleepRing, MINI_RADIUS, view.sleepRingPercent);
 
   strainValue.textContent = view.strainText;
-  strainFill.style.width = `${view.strainPercent}%`;
+  strainGauge.setAttribute(
+    "aria-label",
+    view.strainText === "—" ? "Day strain unavailable" : `Day strain ${view.strainText} out of 21`,
+  );
   sleepPerformance.textContent = view.sleepPerformanceText;
   sleepDuration.textContent = view.sleepDurationText;
+  sleepGauge.setAttribute(
+    "aria-label",
+    view.sleepPerformanceText === "—"
+      ? "Sleep unavailable"
+      : `Sleep ${view.sleepPerformanceText}, time asleep ${view.sleepDurationText}`,
+  );
   hrvValue.textContent = view.hrvText;
   rhrValue.textContent = view.rhrText;
-  thirdLabel.textContent = view.thirdLabel;
-  thirdValue.textContent = view.thirdText;
-  thirdUnit.textContent = view.thirdUnit;
+  respValue.textContent = view.respiratoryText;
+  calValue.textContent = view.caloriesText;
   hrvUnit.hidden = view.hrvText === "—";
   rhrUnit.hidden = view.rhrText === "—";
-  thirdUnit.hidden = view.thirdText === "—";
+  respUnit.hidden = view.respiratoryText === "—";
+  calUnit.hidden = view.caloriesText === "—";
 
   banner.hidden = !view.banner;
   banner.textContent = view.banner ?? "";
@@ -96,7 +163,12 @@ function render(state: AppState): void {
   if (document.activeElement !== clientId) clientId.value = state.clientId;
   redirectUri.value = state.redirectUri;
   clientSecret.placeholder = state.secretSaved ? "Saved on this PC — paste only to replace" : "Paste client secret";
-  if (document.activeElement !== interval) interval.value = String(state.refreshIntervalMinutes);
+  setSegment(intervalButtons, state.refreshIntervalMinutes);
+  syncCheck(topToggle, state.alwaysOnTop);
+  syncCheck(fullscreenToggle, state.aboveFullscreen);
+  syncCheck(screensaverToggle, state.showOnScreensaver);
+  syncCheck(lockToggle, state.showOnLockScreen);
+  syncCheck(everyDesktopToggle, state.everyDesktop);
   if (document.activeElement !== demoToggle) demoToggle.checked = state.demoMode;
   connectBtn.textContent = state.connected ? "Reconnect" : "Connect WHOOP";
   connectBtn.disabled = state.busy;
@@ -105,6 +177,28 @@ function render(state: AppState): void {
 
   applying = false;
   document.body.dataset.ready = "1";
+}
+
+function bindSegment(buttons: HTMLButtonElement[], onPick: (minutes: number) => void): void {
+  const group = buttons[0]?.parentElement;
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      if (applying) return;
+      const minutes = Number(button.dataset.minutes);
+      if (!Number.isFinite(minutes)) return;
+      onPick(minutes);
+    });
+  }
+  group?.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    const current = buttons.findIndex((button) => button.getAttribute("aria-checked") === "true");
+    const delta = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+    const next = buttons[(current + delta + buttons.length) % buttons.length];
+    if (!next) return;
+    next.focus();
+    next.click();
+  });
 }
 
 function setSettingsOpen(open: boolean): void {
@@ -122,6 +216,9 @@ function bind(api: NonNullable<Window["whoop"]>): void {
   pinBtn.addEventListener("click", () => {
     if (latest) void api.setAlwaysOnTop(!latest.alwaysOnTop);
   });
+  compactBtn.addEventListener("click", () => {
+    applyLayout(document.body.dataset.layout === "compact" ? "expanded" : "compact");
+  });
   minimizeBtn.addEventListener("click", () => {
     void api.hideWindow();
   });
@@ -130,9 +227,10 @@ function bind(api: NonNullable<Window["whoop"]>): void {
   });
   copyRedirect.addEventListener("click", () => {
     void api.copyText(redirectUri.value).then(() => {
-      copyRedirect.textContent = "Copied";
-      setTimeout(() => {
-        copyRedirect.textContent = "Copy";
+      copyRedirect.textContent = "COPIED";
+      window.clearTimeout(copyTimer);
+      copyTimer = window.setTimeout(() => {
+        copyRedirect.textContent = "COPY";
       }, 1200);
     });
   });
@@ -142,9 +240,29 @@ function bind(api: NonNullable<Window["whoop"]>): void {
   disconnectBtn.addEventListener("click", () => {
     void api.disconnect();
   });
-  interval.addEventListener("change", () => {
+  bindSegment(intervalButtons, (minutes) => {
+    setSegment(intervalButtons, minutes);
+    void api.setRefreshInterval(minutes);
+  });
+  fullscreenToggle.addEventListener("change", () => {
     if (applying) return;
-    void api.setRefreshInterval(Number(interval.value));
+    void api.setPresence({ aboveFullscreen: fullscreenToggle.checked });
+  });
+  screensaverToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPresence({ showOnScreensaver: screensaverToggle.checked });
+  });
+  lockToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPresence({ showOnLockScreen: lockToggle.checked });
+  });
+  everyDesktopToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPresence({ everyDesktop: everyDesktopToggle.checked });
+  });
+  topToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setAlwaysOnTop(topToggle.checked);
   });
   demoToggle.addEventListener("change", () => {
     if (applying) return;

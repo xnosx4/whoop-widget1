@@ -18,6 +18,9 @@ test("settings drop secrets and repair bad values", () => {
     demoMode: false,
     refreshIntervalMinutes: 7,
     alwaysOnTop: true,
+    aboveFullscreen: true,
+    showOnScreensaver: "yes",
+    everyDesktop: true,
     clientId: "  app-id  ",
     windowX: 12.8,
     windowY: 1e20,
@@ -27,6 +30,10 @@ test("settings drop secrets and repair bad values", () => {
   assert.equal(settings.demoMode, false);
   assert.equal(settings.refreshIntervalMinutes, defaultSettings().refreshIntervalMinutes);
   assert.equal(settings.alwaysOnTop, true);
+  assert.equal(settings.aboveFullscreen, true);
+  assert.equal(settings.showOnScreensaver, false);
+  assert.equal(settings.showOnLockScreen, false);
+  assert.equal(settings.everyDesktop, true);
   assert.equal(settings.clientId, "app-id");
   assert.equal(settings.windowX, 13);
   assert.equal(settings.windowY, null);
@@ -96,6 +103,10 @@ test("presentation falls back to calories and surfaces connection errors", () =>
   const state: AppState = {
     dashboard,
     alwaysOnTop: false,
+    aboveFullscreen: false,
+    showOnScreensaver: false,
+    showOnLockScreen: false,
+    everyDesktop: false,
     demoMode: true,
     refreshIntervalMinutes: 15,
     connected: false,
@@ -109,6 +120,9 @@ test("presentation falls back to calories and surfaces connection errors", () =>
   assert.equal(view.thirdLabel, "Calories");
   assert.equal(view.thirdText, "1800");
   assert.equal(view.thirdUnit, "kcal");
+  assert.equal(view.respiratoryText, "—");
+  assert.equal(view.caloriesText, "1800");
+  assert.equal(view.sleepRingPercent, 91);
   assert.equal(view.banner, "Enter a Client ID.");
   assert.equal(view.zone, "green");
   assert.equal(view.recoveryText, "78");

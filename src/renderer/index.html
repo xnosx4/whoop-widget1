@@ -6,10 +6,13 @@
     <title>WHOOP Widget</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body data-zone="unknown">
+  <body data-zone="unknown" data-layout="expanded">
     <header class="header">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"></span>
+        <svg class="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
+          <circle class="brand-track" cx="8" cy="8" r="5.25"></circle>
+          <circle class="brand-arc" cx="8" cy="8" r="5.25"></circle>
+        </svg>
         <span class="brand-text">
           <span class="brand-name">WHOOP</span>
           <span class="brand-sub" id="brandSub">Preview</span>
@@ -17,19 +20,23 @@
       </div>
       <div class="controls">
         <button type="button" id="refreshBtn" class="icon-btn" aria-label="Refresh" title="Refresh">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 4.5V9h-4.5" /></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.05-5.15" /><path d="M19.5 4.75V9.1h-4.35" /></svg>
         </button>
         <button type="button" id="settingsBtn" class="icon-btn" aria-label="Settings" title="Settings" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3.5v2.2M12 18.3V20.5M4.8 6.8l1.6 1.6M17.6 15.6l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.8 17.2l1.6-1.6M17.6 8.4l1.6-1.6" /></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2.2h-.4a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.5a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4.2a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></svg>
         </button>
         <button type="button" id="pinBtn" class="icon-btn" aria-label="Always on top" title="Always on top" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5h6l-1 6.2 2.8 1.8v2H7.2v-2L10 10.7 9 4.5z" /><path d="M12 14.5V20" /></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.25h6l-.85 5.7 2.6 1.7v1.85H7.25v-1.85l2.6-1.7L9 4.25z" /><path d="M12 13.5v6.15" /></svg>
+        </button>
+        <button type="button" id="compactBtn" class="icon-btn" aria-label="Switch to compact view" title="Compact view" aria-pressed="false">
+          <svg class="icon icon-compact" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.5H4.75V9.25" /><path d="M14.5 4.5h4.75V9.25" /><path d="M9.5 19.5H4.75v-4.75" /><path d="M14.5 19.5h4.75v-4.75" /></svg>
+          <svg class="icon icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.25 9.25H4.5V4.5" /><path d="M14.75 9.25H19.5V4.5" /><path d="M9.25 14.75H4.5V19.5" /><path d="M14.75 14.75H19.5V19.5" /></svg>
         </button>
         <button type="button" id="minimizeBtn" class="icon-btn" aria-label="Minimize to tray" title="Minimize to tray">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h13" /></svg>
         </button>
         <button type="button" id="closeBtn" class="icon-btn close" aria-label="Hide to tray" title="Hide to tray">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10" /><path d="M17 7 7 17" /></svg>
         </button>
       </div>
     </header>
@@ -38,7 +45,7 @@
       <section id="dashboard">
         <div id="banner" class="banner" role="status" hidden></div>
         <div class="recovery" id="recovery" aria-live="polite">
-          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+          <svg class="ring ring-recovery" viewBox="0 0 120 120" aria-hidden="true">
             <circle class="ring-track" cx="60" cy="60" r="52"></circle>
             <circle id="ringValue" class="ring-value" cx="60" cy="60" r="52"></circle>
           </svg>
@@ -49,57 +56,103 @@
           </div>
         </div>
 
-        <section class="strain" aria-label="Day strain">
-          <div class="strain-head">
-            <span class="label">Day strain</span>
-            <span class="strain-value num" id="strainValue">—</span>
-          </div>
-          <div class="strain-track" aria-hidden="true"><div id="strainFill" class="strain-fill"></div></div>
-          <div class="ticks" aria-hidden="true"><span>0</span><span>10</span><span>21</span></div>
-        </section>
+        <div class="gauge-row">
+          <section class="gauge" id="strainGauge" aria-label="Day strain">
+            <div class="gauge-face">
+              <svg class="ring ring-mini ring-strain" viewBox="0 0 88 88" aria-hidden="true">
+                <circle class="ring-track" cx="44" cy="44" r="36"></circle>
+                <circle id="strainRing" class="ring-value" cx="44" cy="44" r="36"></circle>
+              </svg>
+              <div class="gauge-center">
+                <div class="gauge-value num" id="strainValue">—</div>
+              </div>
+            </div>
+            <div class="label">Strain</div>
+          </section>
+          <section class="gauge" id="sleepGauge" aria-label="Sleep">
+            <div class="gauge-face">
+              <svg class="ring ring-mini ring-sleep" viewBox="0 0 88 88" aria-hidden="true">
+                <circle class="ring-track" cx="44" cy="44" r="36"></circle>
+                <circle id="sleepRing" class="ring-value" cx="44" cy="44" r="36"></circle>
+              </svg>
+              <div class="gauge-center">
+                <div class="gauge-value num" id="sleepPerformance">—</div>
+                <div class="gauge-sub num" id="sleepDuration">—</div>
+              </div>
+            </div>
+            <div class="label">Sleep</div>
+          </section>
+        </div>
 
-        <section class="sleep" aria-label="Sleep">
-          <div>
-            <div class="label">Sleep performance</div>
-            <div class="figure num" id="sleepPerformance">—</div>
-          </div>
-          <div>
-            <div class="label">Time asleep</div>
-            <div class="figure num" id="sleepDuration">—</div>
-          </div>
-        </section>
-
-        <section class="stats" aria-label="Recovery details">
-          <div>
-            <div class="label">HRV</div>
-            <div class="stat-value num"><span id="hrvValue">—</span><small id="hrvUnit">ms</small></div>
-          </div>
-          <div>
-            <div class="label">Resting HR</div>
-            <div class="stat-value num"><span id="rhrValue">—</span><small id="rhrUnit">bpm</small></div>
-          </div>
-          <div>
-            <div class="label" id="thirdLabel">Resp. rate</div>
-            <div class="stat-value num"><span id="thirdValue">—</span><small id="thirdUnit">rpm</small></div>
-          </div>
+        <section class="tiles" aria-label="Recovery details">
+          <article class="tile">
+            <div class="tile-top">
+              <span class="tile-icon" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M3 12h3.1l1.9-4.6 3.3 9.2 2.1-4.6H21" /></svg>
+              </span>
+              <span class="label">HRV</span>
+            </div>
+            <div class="tile-value num"><span id="hrvValue">—</span><small id="hrvUnit">ms</small></div>
+          </article>
+          <article class="tile">
+            <div class="tile-top">
+              <span class="tile-icon" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M12 19.2s-6.1-3.7-6.1-8A3.35 3.35 0 0 1 12 8.4a3.35 3.35 0 0 1 6.1 2.8c0 4.3-6.1 8-6.1 8z" /></svg>
+              </span>
+              <span class="label">Resting HR</span>
+            </div>
+            <div class="tile-value num"><span id="rhrValue">—</span><small id="rhrUnit">bpm</small></div>
+          </article>
+          <article class="tile">
+            <div class="tile-top">
+              <span class="tile-icon" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M3 9c1.7-2.3 2.7-2.3 4.4 0S10.1 11.3 11.8 9s2.7-2.3 4.4 0 2.6 2.3 4.3 0" /><path d="M3 15c1.7-2.3 2.7-2.3 4.4 0s2.7 2.3 4.4 0 2.7-2.3 4.4 0" /></svg>
+              </span>
+              <span class="label">Resp. Rate</span>
+            </div>
+            <div class="tile-value num"><span id="respValue">—</span><small id="respUnit">rpm</small></div>
+          </article>
+          <article class="tile">
+            <div class="tile-top">
+              <span class="tile-icon" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M12 4.2c.5 2.7-.7 4.4-2 5.6 1.3.2 2.4-.6 2.7-1.7 1.3 1.3 2.9 3 2.9 5.5a4.7 4.7 0 0 1-4.6 4.8 4.7 4.7 0 0 1-4.6-5c0-2.5 1.7-4.2 2.8-5.5.8 1.6 2 3.2 2 6.3z" /></svg>
+              </span>
+              <span class="label">Calories</span>
+            </div>
+            <div class="tile-value num"><span id="calValue">—</span><small id="calUnit">kcal</small></div>
+          </article>
         </section>
       </section>
 
       <section id="settings" hidden>
-        <h2>Settings</h2>
-        <p class="hint">Paste the client ID and secret from your WHOOP developer app. The redirect URI has to match that app exactly.</p>
+        <div class="settings-intro">
+          <h2>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2.2h-.4a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.5a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4.2a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></svg>
+            Settings
+          </h2>
+          <p class="hint">Paste the client ID and secret from your WHOOP developer app. The redirect URI has to match that app exactly.</p>
+        </div>
         <label class="field">
-          <span class="field-label">Client ID</span>
+          <span class="field-label">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="6" width="15" height="12" rx="2" /><path d="M8 10.5h8M8 14h4.5" /></svg>
+            <span>Client ID</span>
+          </span>
           <input id="clientId" autocomplete="off" spellcheck="false" placeholder="Paste client ID" />
         </label>
         <label class="field">
-          <span class="field-label">Client secret</span>
+          <span class="field-label">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10.5" width="12" height="8" rx="1.6" /><path d="M8.5 10.5V8.1a3.5 3.5 0 0 1 7 0v2.4" /></svg>
+            <span>Client secret</span>
+          </span>
           <input id="clientSecret" type="password" autocomplete="off" spellcheck="false" placeholder="Paste client secret" />
         </label>
         <div class="field">
           <div class="field-label">
-            <span>Redirect URI</span>
-            <button type="button" id="copyRedirect" class="text-btn">Copy</button>
+            <span class="field-label-name">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.6a3.2 3.2 0 0 0 4.7.4l2-2a3.2 3.2 0 0 0-4.5-4.5L11 8.7" /><path d="M14 10.4a3.2 3.2 0 0 0-4.7-.4l-2 2a3.2 3.2 0 0 0 4.5 4.5l1.2-1.2" /></svg>
+              <span>Redirect URI</span>
+            </span>
+            <button type="button" id="copyRedirect" class="copy-btn" title="Copy redirect URI">COPY</button>
           </div>
           <input id="redirectUri" readonly spellcheck="false" />
         </div>
@@ -107,18 +160,93 @@
           <button type="button" id="connectBtn" class="primary">Connect WHOOP</button>
           <button type="button" id="disconnectBtn" class="ghost">Disconnect</button>
         </div>
-        <label class="field">
-          <span class="field-label">Refresh every</span>
-          <select id="interval">
-            <option value="5">5 minutes</option>
-            <option value="15" selected>15 minutes</option>
-            <option value="30">30 minutes</option>
-            <option value="60">60 minutes</option>
-          </select>
-        </label>
-        <label class="check">
-          <input id="demoToggle" type="checkbox" />
-          <span>Demo Mode</span>
+        <div class="field">
+          <div class="field-label">
+            <span class="field-label-name">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><path d="M12 8.4V12l2.4 1.7" /></svg>
+              <span>Refresh every</span>
+            </span>
+          </div>
+          <div class="segment" id="interval" role="radiogroup" aria-label="Refresh every">
+            <button type="button" class="segment-btn" role="radio" data-minutes="5" value="5" aria-checked="false" tabindex="-1">5m</button>
+            <button type="button" class="segment-btn" role="radio" data-minutes="15" value="15" aria-checked="true" tabindex="0">15m</button>
+            <button type="button" class="segment-btn" role="radio" data-minutes="30" value="30" aria-checked="false" tabindex="-1">30m</button>
+            <button type="button" class="segment-btn" role="radio" data-minutes="60" value="60" aria-checked="false" tabindex="-1">60m</button>
+          </div>
+        </div>
+        <div class="show-on" id="showOn">
+          <div class="field-label">
+            <span class="field-label-name">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="12" rx="1.6" /><path d="M8 20.5h8M12 17v3.5" /></svg>
+              <span>Show on</span>
+            </span>
+          </div>
+          <label class="switch-row">
+            <span class="switch-title">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.25h6l-.85 5.7 2.6 1.7v1.85H7.25v-1.85l2.6-1.7L9 4.25z" /><path d="M12 13.5v6.15" /></svg>
+              Always on top
+            </span>
+            <span class="switch">
+              <input id="topToggle" type="checkbox" role="switch" />
+              <span class="switch-ui" aria-hidden="true"></span>
+            </span>
+          </label>
+          <label class="switch-row" title="Stay above fullscreen video and games">
+            <span class="switch-title">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v4M15 5h4v4M9 19H5v-4M15 19h4v-4" /></svg>
+              Fullscreen apps
+            </span>
+            <span class="switch">
+              <input id="fullscreenToggle" type="checkbox" role="switch" />
+              <span class="switch-ui" aria-hidden="true"></span>
+            </span>
+          </label>
+          <label class="switch-row" title="Stay visible over the Windows screensaver">
+            <span class="switch-copy">
+              <span class="switch-title">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5a6.2 6.2 0 1 0 6.2 6.2A5.4 5.4 0 0 1 12 4.5z" /><path d="M14.5 4.2a6.2 6.2 0 0 1 5.2 6.6" /></svg>
+                Screensaver
+              </span>
+              <span class="switch-hint">Keeps this window above the screensaver</span>
+            </span>
+            <span class="switch">
+              <input id="screensaverToggle" type="checkbox" role="switch" />
+              <span class="switch-ui" aria-hidden="true"></span>
+            </span>
+          </label>
+          <label class="switch-row" title="Show the widget again as soon as Windows unlocks">
+            <span class="switch-copy">
+              <span class="switch-title">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10.5" width="12" height="8" rx="1.6" /><path d="M8.5 10.5V8.1a3.5 3.5 0 0 1 7 0v2.4" /></svg>
+                Lock screen
+              </span>
+              <span class="switch-hint">Comes back as soon as you unlock</span>
+            </span>
+            <span class="switch">
+              <input id="lockToggle" type="checkbox" role="switch" />
+              <span class="switch-ui" aria-hidden="true"></span>
+            </span>
+          </label>
+          <label class="switch-row" title="Stay on every virtual desktop">
+            <span class="switch-title">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7.5" height="6.5" rx="1.2" /><rect x="13" y="4.5" width="7.5" height="6.5" rx="1.2" /><rect x="3.5" y="13" width="7.5" height="6.5" rx="1.2" /><rect x="13" y="13" width="7.5" height="6.5" rx="1.2" /></svg>
+              Every desktop
+            </span>
+            <span class="switch">
+              <input id="everyDesktopToggle" type="checkbox" role="switch" />
+              <span class="switch-ui" aria-hidden="true"></span>
+            </span>
+          </label>
+        </div>
+        <label class="switch-row">
+          <span class="switch-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2 14.1 9l5.2.4-4 3.5 1.3 5.1L12 15.4 7.4 18l1.3-5.1-4-3.5L9.9 9 12 4.2z" /></svg>
+            Demo Mode
+          </span>
+          <span class="switch">
+            <input id="demoToggle" type="checkbox" role="switch" />
+            <span class="switch-ui" aria-hidden="true"></span>
+          </span>
         </label>
         <p id="settingsMessage" class="settings-message" role="status"></p>
         <p class="fine-print">Unofficial widget. Not affiliated with WHOOP. Your secret stays encrypted on this PC.</p>
