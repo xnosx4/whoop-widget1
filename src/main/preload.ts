@@ -1,0 +1,33 @@
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import { CHANNELS } from "../shared/channels";
+import type { WhoopBridge } from "../shared/bridge";
+import type { AppState } from "../shared/types";
+
+function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
+  const wrapped = (event: IpcRendererEvent, payload: T) => {
+    void event;
+    listener(payload);
+  };
+  ipcRenderer.on(channel, wrapped);
+  return () => {
+    ipcRenderer.removeListener(channel, wrapped);
+  };
+}
+
+const api: WhoopBridge = {
+  getState: () => ipcRenderer.invoke(CHANNELS.getState) as Promise<AppState>,
+  refresh: () => ipcRenderer.invoke(CHANNELS.refresh) as Promise<AppState>,
+  setAlwaysOnTop: (value) => ipcRenderer.invoke(CHANNELS.alwaysOnTop, value) as Promise<AppState>,
+  setDemoMode: (value) => ipcRenderer.invoke(CHANNELS.demoMode, value) as Promise<AppState>,
+  setRefreshInterval: (minutes) => ipcRenderer.invoke(CHANNELS.interval, minutes) as Promise<AppState>,
+  saveCredentials: (clientId, clientSecret) =>
+    ipcRenderer.invoke(CHANNELS.saveCredentials, { clientId, clientSecret }) as Promise<AppState>,
+  connect: () => ipcRenderer.invoke(CHANNELS.connect) as Promise<AppState>,
+  disconnect: () => ipcRenderer.invoke(CHANNELS.disconnect) as Promise<AppState>,
+  hideWindow: () => ipcRenderer.invoke(CHANNELS.hide) as Promise<void>,
+  copyText: (value) => ipcRenderer.invoke(CHANNELS.copyText, value) as Promise<void>,
+  onState: (listener) => subscribe<AppState>(CHANNELS.stateEvent, listener),
+  onOpenSettings: (listener) => subscribe<unknown>(CHANNELS.openSettingsEvent, () => listener()),
+};
+
+contextBridge.exposeInMainWorld("whoop", api);

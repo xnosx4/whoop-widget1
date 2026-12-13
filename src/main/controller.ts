@@ -1,0 +1,309 @@
+import { REDIRECT_URI, WHOOP_SCOPES, isAllowedInterval } from "../shared/constants";
+import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
+import { AuthError, CallbackError, OfflineError, WhoopRequestError } from "../shared/errors";
+import { buildAuthorizeUrl, createOAuthState } from "../shared/oauth";
+import type { PersistedSettings } from "../shared/settings";
+import type { AppState, DashboardModel } from "../shared/types";
+import type { ListenForCallback, MetricsClient, SecretStore } from "./contracts";
+import type { AuthSession } from "./contracts";
+import type { SettingsStore } from "./settings-store";
+
+export interface ControllerDeps {
+  store: SettingsStore;
+  secrets: SecretStore;
+  session: AuthSession;
+  client: MetricsClient;
+  openBrowser: (url: string) => Promise<void>;
+  listenForCallback: ListenForCallback;
+  createState?: () => string;
+  now?: () => number;
+}
+
+function safeConnectMessage(error: unknown): string {
+  if (error instanceof CallbackError || error instanceof AuthError || error instanceof OfflineError) {
+    return error.message;
+  }
+  return "Couldn't finish connecting to WHOOP. Check the client ID, secret, and redirect URI.";
+}
+
+function dashboardErrorMessage(error: unknown, hasCache: boolean): string {
+  if (error instanceof OfflineError) {
+    return hasCache ? "You're offline. Showing the last update." : error.message;
+  }
+  const cached = hasCache ? " Showing the last update." : "";
+  if (error instanceof AuthError || error instanceof WhoopRequestError) return `${error.message}${cached}`;
+  return hasCache ? "Couldn't update from WHOOP. Showing the last update." : "Couldn't update from WHOOP.";
+}
+
+export class WidgetController {
+  onChange: ((state: AppState) => void) | null = null;
+
+  private readonly now: () => number;
+  private readonly createState: () => string;
+  private settings: PersistedSettings;
+  private dashboard: DashboardModel;
+  private connected = false;
+  private hasSecret = false;
+  private busy = false;
+  private connectionError: string | null = null;
+  private queue: Promise<void> = Promise.resolve();
+
+  constructor(private readonly deps: ControllerDeps) {
+    this.now = deps.now ?? (() => Date.now());
+    this.createState = deps.createState ?? createOAuthState;
+    this.settings = deps.store.load();
+    this.dashboard = demoDashboard(new Date(this.now()).toISOString());
+  }
+
+  async init(): Promise<AppState> {
+    this.hasSecret = (await this.deps.secrets.getClientSecret()) != null;
+    this.connected = await this.deps.session.hasTokens();
+    if (this.settings.demoMode || !this.connected) {
+      this.dashboard = demoDashboard(new Date(this.now()).toISOString());
+    } else if (this.settings.cache) {
+      this.dashboard = toDashboard(this.settings.cache.metrics, {
+        source: "cache",
+        status: "ready",
+        errorMessage: null,
+        updatedAt: this.settings.cache.updatedAt,
+      });
+    } else {
+      this.dashboard = toDashboard(emptyMetrics(), {
+        source: "live",
+        status: "loading",
+        errorMessage: null,
+        updatedAt: null,
+      });
+    }
+    return this.snapshot();
+  }
+
+  getState(): AppState {
+    return this.snapshot();
+  }
+
+  getSettings(): PersistedSettings {
+    return { ...this.settings, cache: this.settings.cache };
+  }
+
+  setWindowPosition(x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    this.settings = this.deps.store.save({
+      ...this.settings,
+      windowX: Math.round(x),
+      windowY: Math.round(y),
+    });
+  }
+
+  consumeTrayHint(): boolean {
+    if (this.settings.sawTrayHint) return false;
+    this.settings = this.deps.store.save({ ...this.settings, sawTrayHint: true });
+    return true;
+  }
+
+  refresh(): Promise<AppState> {
+    return this.enqueue(() => this.refreshUnlocked());
+  }
+
+  setAlwaysOnTop(value: boolean): Promise<AppState> {
+    return this.enqueue(async () => {
+      this.settings = this.deps.store.save({ ...this.settings, alwaysOnTop: value === true });
+    });
+  }
+
+  setDemoMode(enabled: boolean): Promise<AppState> {
+    return this.enqueue(async () => {
+      this.settings = this.deps.store.save({ ...this.settings, demoMode: enabled === true });
+      this.connectionError = null;
+      await this.refreshUnlocked();
+    });
+  }
+
+  setRefreshInterval(minutes: number): Promise<AppState> {
+    return this.enqueue(async () => {
+      if (!isAllowedInterval(minutes)) {
+        this.connectionError = "Choose a refresh interval of 5, 15, 30, or 60 minutes.";
+        return;
+      }
+      this.connectionError = null;
+      this.settings = this.deps.store.save({ ...this.settings, refreshIntervalMinutes: minutes });
+    });
+  }
+
+  saveCredentials(clientId: string, clientSecret: string): Promise<AppState> {
+    return this.enqueue(() => this.saveCredentialsUnlocked(clientId, clientSecret));
+  }
+
+  connect(): Promise<AppState> {
+    return this.enqueue(() => this.connectUnlocked());
+  }
+
+  disconnect(): Promise<AppState> {
+    return this.enqueue(() => this.disconnectUnlocked());
+  }
+
+  private enqueue(task: () => Promise<void>): Promise<AppState> {
+    const run = this.queue.then(async () => {
+      try {
+        await task();
+      } catch (error) {
+        this.busy = false;
+        this.connectionError = safeConnectMessage(error);
+      }
+    });
+    this.queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run.then(() => this.emit());
+  }
+
+  private async saveCredentialsUnlocked(clientId: string, clientSecret: string): Promise<void> {
+    const id = clientId.trim().replace(/[\u0000-\u001F\u007F]/g, "").slice(0, 200);
+    if (id.length < 4) {
+      this.connectionError = "Enter a Client ID.";
+      return;
+    }
+    const secret = clientSecret.trim();
+    if (secret) {
+      await this.deps.secrets.setClientSecret(secret);
+      this.hasSecret = true;
+      this.settings = this.deps.store.save({ ...this.settings, clientId: id });
+      this.connectionError = null;
+      return;
+    }
+    if (id === this.settings.clientId && this.hasSecret) {
+      this.connectionError = null;
+      return;
+    }
+    this.connectionError = "Enter the Client Secret for this app.";
+  }
+
+  private async connectUnlocked(): Promise<void> {
+    this.connectionError = null;
+    const clientSecret = await this.deps.secrets.getClientSecret();
+    if (!this.settings.clientId || !clientSecret) {
+      this.connectionError = "Enter your WHOOP Client ID and Client Secret, then try again.";
+      return;
+    }
+
+    this.busy = true;
+    this.emit();
+    try {
+      const state = this.createState();
+      const url = buildAuthorizeUrl({
+        clientId: this.settings.clientId,
+        redirectUri: REDIRECT_URI,
+        state,
+        scopes: WHOOP_SCOPES,
+      });
+      const wait = await this.deps.listenForCallback(state);
+      void wait.result.catch(() => undefined);
+      try {
+        try {
+          await this.deps.openBrowser(url);
+        } catch {
+          throw new CallbackError("Couldn't open your browser for WHOOP sign-in.");
+        }
+        const { code } = await wait.result;
+        await this.deps.session.exchangeAuthorizationCode(code);
+      } catch (error) {
+        wait.cancel();
+        throw error;
+      }
+      this.connected = true;
+      this.settings = this.deps.store.save({ ...this.settings, demoMode: false });
+      await this.refreshUnlocked({ keepBusy: true });
+      this.connectionError = null;
+    } catch (error) {
+      this.connectionError = safeConnectMessage(error);
+      this.connected = await this.deps.session.hasTokens();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async disconnectUnlocked(): Promise<void> {
+    await this.deps.session.disconnect();
+    this.connected = false;
+    this.settings = this.deps.store.save({ ...this.settings, demoMode: true, cache: null });
+    this.connectionError = null;
+    this.dashboard = demoDashboard(new Date(this.now()).toISOString());
+  }
+
+  private async refreshUnlocked(options?: { keepBusy?: boolean }): Promise<void> {
+    if (!options?.keepBusy) {
+      this.busy = true;
+      this.emit();
+    }
+    try {
+      if (this.settings.demoMode) {
+        this.dashboard = demoDashboard(new Date(this.now()).toISOString());
+        return;
+      }
+      if (!this.connected) {
+        this.dashboard = toDashboard(emptyMetrics(), {
+          source: "live",
+          status: "error",
+          errorMessage: "Connect WHOOP in Settings, or turn Demo Mode on.",
+          updatedAt: null,
+        });
+        return;
+      }
+      const metrics = await this.deps.client.loadMetrics();
+      const updatedAt = new Date(this.now()).toISOString();
+      this.dashboard = toDashboard(metrics, {
+        source: "live",
+        status: "ready",
+        errorMessage: null,
+        updatedAt,
+      });
+      this.settings = this.deps.store.save({
+        ...this.settings,
+        cache: { updatedAt, metrics },
+      });
+    } catch (error) {
+      this.connected = await this.deps.session.hasTokens();
+      const offline = error instanceof OfflineError;
+      const message = dashboardErrorMessage(error, this.settings.cache != null);
+      if (this.settings.cache) {
+        this.dashboard = toDashboard(this.settings.cache.metrics, {
+          source: "cache",
+          status: offline ? "offline" : "error",
+          errorMessage: message,
+          updatedAt: this.settings.cache.updatedAt,
+        });
+      } else {
+        this.dashboard = toDashboard(emptyMetrics(), {
+          source: "live",
+          status: offline ? "offline" : "error",
+          errorMessage: message,
+          updatedAt: null,
+        });
+      }
+    } finally {
+      if (!options?.keepBusy) this.busy = false;
+    }
+  }
+
+  private snapshot(): AppState {
+    return {
+      dashboard: this.dashboard,
+      alwaysOnTop: this.settings.alwaysOnTop,
+      demoMode: this.settings.demoMode,
+      refreshIntervalMinutes: this.settings.refreshIntervalMinutes,
+      connected: this.connected,
+      secretSaved: this.hasSecret,
+      clientId: this.settings.clientId,
+      redirectUri: REDIRECT_URI,
+      connectionError: this.connectionError,
+      busy: this.busy,
+    };
+  }
+
+  private emit(): AppState {
+    const state = this.snapshot();
+    this.onChange?.(state);
+    return state;
+  }
+}

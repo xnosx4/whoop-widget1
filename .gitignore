@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-test/
+release/
+*.log
+.DS_Store
+Thumbs.db
+whoop-widget-demo.png
+whoop-widget-settings.png

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'" />
+    <title>WHOOP Widget</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-zone="unknown">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">
+          <span class="brand-name">WHOOP</span>
+          <span class="brand-sub" id="brandSub">Preview</span>
+        </span>
+      </div>
+      <div class="controls">
+        <button type="button" id="refreshBtn" class="icon-btn" aria-label="Refresh" title="Refresh">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 4.5V9h-4.5" /></svg>
+        </button>
+        <button type="button" id="settingsBtn" class="icon-btn" aria-label="Settings" title="Settings" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3.5v2.2M12 18.3V20.5M4.8 6.8l1.6 1.6M17.6 15.6l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.8 17.2l1.6-1.6M17.6 8.4l1.6-1.6" /></svg>
+        </button>
+        <button type="button" id="pinBtn" class="icon-btn" aria-label="Always on top" title="Always on top" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5h6l-1 6.2 2.8 1.8v2H7.2v-2L10 10.7 9 4.5z" /><path d="M12 14.5V20" /></svg>
+        </button>
+        <button type="button" id="minimizeBtn" class="icon-btn" aria-label="Minimize to tray" title="Minimize to tray">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg>
+        </button>
+        <button type="button" id="closeBtn" class="icon-btn close" aria-label="Hide to tray" title="Hide to tray">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section id="dashboard">
+        <div id="banner" class="banner" role="status" hidden></div>
+        <div class="recovery" id="recovery" aria-live="polite">
+          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="52"></circle>
+            <circle id="ringValue" class="ring-value" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-score"><span id="ringScore">—</span><span id="percentSign" class="pct" hidden>%</span></div>
+            <div class="ring-caption" id="ringCaption">Recovery</div>
+            <div class="ring-note" id="ringNote" hidden>Calibrating</div>
+          </div>
+        </div>
+
+        <section class="strain" aria-label="Day strain">
+          <div class="strain-head">
+            <span class="label">Day strain</span>
+            <span class="strain-value num" id="strainValue">—</span>
+          </div>
+          <div class="strain-track" aria-hidden="true"><div id="strainFill" class="strain-fill"></div></div>
+          <div class="ticks" aria-hidden="true"><span>0</span><span>10</span><span>21</span></div>
+        </section>
+
+        <section class="sleep" aria-label="Sleep">
+          <div>
+            <div class="label">Sleep performance</div>
+            <div class="figure num" id="sleepPerformance">—</div>
+          </div>
+          <div>
+            <div class="label">Time asleep</div>
+            <div class="figure num" id="sleepDuration">—</div>
+          </div>
+        </section>
+
+        <section class="stats" aria-label="Recovery details">
+          <div>
+            <div class="label">HRV</div>
+            <div class="stat-value num"><span id="hrvValue">—</span><small id="hrvUnit">ms</small></div>
+          </div>
+          <div>
+            <div class="label">Resting HR</div>
+            <div class="stat-value num"><span id="rhrValue">—</span><small id="rhrUnit">bpm</small></div>
+          </div>
+          <div>
+            <div class="label" id="thirdLabel">Resp. rate</div>
+            <div class="stat-value num"><span id="thirdValue">—</span><small id="thirdUnit">rpm</small></div>
+          </div>
+        </section>
+      </section>
+
+      <section id="settings" hidden>
+        <h2>Settings</h2>
+        <p class="hint">Paste the client ID and secret from your WHOOP developer app. The redirect URI has to match that app exactly.</p>
+        <label class="field">
+          <span class="field-label">Client ID</span>
+          <input id="clientId" autocomplete="off" spellcheck="false" placeholder="Paste client ID" />
+        </label>
+        <label class="field">
+          <span class="field-label">Client secret</span>
+          <input id="clientSecret" type="password" autocomplete="off" spellcheck="false" placeholder="Paste client secret" />
+        </label>
+        <div class="field">
+          <div class="field-label">
+            <span>Redirect URI</span>
+            <button type="button" id="copyRedirect" class="text-btn">Copy</button>
+          </div>
+          <input id="redirectUri" readonly spellcheck="false" />
+        </div>
+        <div class="button-row">
+          <button type="button" id="connectBtn" class="primary">Connect WHOOP</button>
+          <button type="button" id="disconnectBtn" class="ghost">Disconnect</button>
+        </div>
+        <label class="field">
+          <span class="field-label">Refresh every</span>
+          <select id="interval">
+            <option value="5">5 minutes</option>
+            <option value="15" selected>15 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="60">60 minutes</option>
+          </select>
+        </label>
+        <label class="check">
+          <input id="demoToggle" type="checkbox" />
+          <span>Demo Mode</span>
+        </label>
+        <p id="settingsMessage" class="settings-message" role="status"></p>
+        <p class="fine-print">Unofficial widget. Not affiliated with WHOOP. Your secret stays encrypted on this PC.</p>
+      </section>
+    </main>
+
+    <footer>
+      <span id="updatedLabel">Not updated yet</span>
+      <span id="sourcePill" class="pill">Demo</span>
+    </footer>
+    <script src="./app.js"></script>
+  </body>
+</html>

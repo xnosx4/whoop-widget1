@@ -1,0 +1,32 @@
+/** Scopes sent during sign-in. Recovery, cycles, sleep, and profile fill the widget.
+ *  Workout and body measurement are requested as well so the grant matches a full read-only connection.
+ */
+export const WHOOP_SCOPES = [
+  "read:recovery",
+  "read:cycles",
+  "read:sleep",
+  "read:workout",
+  "read:profile",
+  "read:body_measurement",
+  "offline",
+] as const;
+
+export const REDIRECT_URI = "http://localhost:8765/callback";
+export const CALLBACK_PORT = 8765;
+export const CALLBACK_PATH = "/callback";
+export const AUTH_URL = "https://api.prod.whoop.com/oauth/oauth2/auth";
+export const TOKEN_URL = "https://api.prod.whoop.com/oauth/oauth2/token";
+export const API_BASE = "https://api.prod.whoop.com/developer";
+export const DEFAULT_REFRESH_MINUTES = 15;
+export const STATE_LENGTH = 8;
+export const WINDOW_WIDTH = 380;
+export const WINDOW_HEIGHT = 568;
+export const USER_AGENT = "WHOOPWidget/1.0";
+export const STRAIN_MAX = 21;
+export const ALLOWED_INTERVALS = [5, 15, 30, 60] as const;
+
+export type RefreshInterval = (typeof ALLOWED_INTERVALS)[number];
+
+export function isAllowedInterval(value: number): value is RefreshInterval {
+  return (ALLOWED_INTERVALS as readonly number[]).includes(value);
+}
