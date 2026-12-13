@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isScreensaverDelay, presenceLevel } from "../src/shared/presence";
+import { presenceLevel } from "../src/shared/presence";
 
 test("show-on stacking uses the screensaver band only when it has to", () => {
   assert.deepEqual(presenceLevel({ alwaysOnTop: false, aboveFullscreen: false, showOnScreensaver: false }), {
@@ -19,7 +19,4 @@ test("show-on stacking uses the screensaver band only when it has to", () => {
     onTop: true,
     level: "screen-saver",
   });
-  assert.equal(isScreensaverDelay(0), true);
-  assert.equal(isScreensaverDelay(10), true);
-  assert.equal(isScreensaverDelay(15), false);
 });

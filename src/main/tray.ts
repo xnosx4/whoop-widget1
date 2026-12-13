@@ -7,18 +7,17 @@ export function buildTrayMenu(input: {
   showOnScreensaver: boolean;
   showOnLockScreen: boolean;
   everyDesktop: boolean;
-  everyScreen: boolean;
   demoMode: boolean;
   onToggleVisible: () => void;
   onAlwaysOnTop: (value: boolean) => void;
-  onPresence: (key: "aboveFullscreen" | "showOnScreensaver" | "showOnLockScreen" | "everyDesktop" | "everyScreen", value: boolean) => void;
+  onPresence: (key: "aboveFullscreen" | "showOnScreensaver" | "showOnLockScreen" | "everyDesktop", value: boolean) => void;
   onRefresh: () => void;
   onDemoMode: (value: boolean) => void;
   onSettings: () => void;
   onQuit: () => void;
 }): Menu {
   const showOn = (
-    key: "aboveFullscreen" | "showOnScreensaver" | "showOnLockScreen" | "everyDesktop" | "everyScreen",
+    key: "aboveFullscreen" | "showOnScreensaver" | "showOnLockScreen" | "everyDesktop",
     label: string,
     checked: boolean,
   ): MenuItemConstructorOptions => ({
@@ -43,7 +42,6 @@ export function buildTrayMenu(input: {
         showOn("showOnScreensaver", "Screensaver", input.showOnScreensaver),
         showOn("showOnLockScreen", "Lock screen", input.showOnLockScreen),
         showOn("everyDesktop", "Every desktop", input.everyDesktop),
-        showOn("everyScreen", "Every screen", input.everyScreen),
       ],
     },
     { label: "Refresh Now", click: input.onRefresh },

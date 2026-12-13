@@ -19,7 +19,6 @@ const api: WhoopBridge = {
   refresh: () => ipcRenderer.invoke(CHANNELS.refresh) as Promise<AppState>,
   setAlwaysOnTop: (value) => ipcRenderer.invoke(CHANNELS.alwaysOnTop, value) as Promise<AppState>,
   setPresence: (patch) => ipcRenderer.invoke(CHANNELS.presence, patch) as Promise<AppState>,
-  dismissScreensaver: () => ipcRenderer.invoke(CHANNELS.dismissScreensaver) as Promise<void>,
   setDemoMode: (value) => ipcRenderer.invoke(CHANNELS.demoMode, value) as Promise<AppState>,
   setRefreshInterval: (minutes) => ipcRenderer.invoke(CHANNELS.interval, minutes) as Promise<AppState>,
   saveCredentials: (clientId, clientSecret) =>

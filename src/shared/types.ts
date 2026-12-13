@@ -39,9 +39,6 @@ export interface AppState {
   showOnScreensaver: boolean;
   showOnLockScreen: boolean;
   everyDesktop: boolean;
-  everyScreen: boolean;
-  screensaverMinutes: number;
-  screensaverActive: boolean;
   demoMode: boolean;
   refreshIntervalMinutes: number;
   connected: boolean;

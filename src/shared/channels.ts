@@ -4,7 +4,6 @@ export const CHANNELS = {
   refresh: "data:refresh",
   alwaysOnTop: "pref:always-on-top",
   presence: "pref:presence",
-  dismissScreensaver: "window:dismiss-screensaver",
   demoMode: "pref:demo-mode",
   interval: "pref:interval",
   saveCredentials: "auth:save-credentials",

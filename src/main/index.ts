@@ -2,7 +2,7 @@
  * Electron entry: frameless window, tray, and the local WHOOP sign-in server.
  * The page talks to this process only through the preload bridge.
  */
-import { app, BrowserWindow, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, shell, type Rectangle } from "electron";
+import { app, BrowserWindow, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, shell } from "electron";
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
@@ -34,14 +34,9 @@ let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
 let timer: NodeJS.Timeout | null = null;
-let idleTimer: NodeJS.Timeout | null = null;
 let armedFor = 0;
 let latestState: AppState | null = null;
 let moveTimer: NodeJS.Timeout | null = null;
-let covering = false;
-let suppressScreensaver = false;
-let savedBounds: Rectangle | null = null;
-const coverWindows: BrowserWindow[] = [];
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -128,7 +123,7 @@ function createWindow(controller: WidgetController): void {
     alwaysOnTop: settings.alwaysOnTop,
     backgroundColor: "#07080a",
     autoHideMenuBar: true,
-    hasShadow: true,
+    hasShadow: false,
     icon: path.join(__dirname, "../assets/icon.png"),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -144,7 +139,6 @@ function createWindow(controller: WidgetController): void {
   win.webContents.on("will-navigate", (event) => event.preventDefault());
 
   win.on("moved", () => {
-    if (covering) return;
     if (moveTimer) clearTimeout(moveTimer);
     moveTimer = setTimeout(() => {
       if (!win) return;
@@ -200,13 +194,6 @@ function createTray(controller: WidgetController): void {
 
 function applyPresence(state: AppState): void {
   if (!win || win.isDestroyed()) return;
-  if (covering) {
-    raiseWindow(win);
-    for (const cover of coverWindows) {
-      if (!cover.isDestroyed()) raiseWindow(cover);
-    }
-    return;
-  }
   const level = presenceLevel(state);
   try {
     win.setAlwaysOnTop(level.onTop, level.level);
@@ -222,97 +209,6 @@ function applyPresence(state: AppState): void {
   }
 }
 
-function raiseWindow(target: BrowserWindow): void {
-  try {
-    target.setAlwaysOnTop(true, "screen-saver");
-  } catch {
-    target.setAlwaysOnTop(true);
-  }
-}
-
-function placeOver(target: BrowserWindow, bounds: Rectangle): void {
-  target.setMinimumSize(bounds.width, bounds.height);
-  target.setMaximumSize(bounds.width, bounds.height);
-  target.setBounds(bounds);
-  target.setHasShadow(false);
-  raiseWindow(target);
-}
-
-function createCover(bounds: Rectangle): BrowserWindow {
-  const cover = new BrowserWindow({
-    x: bounds.x,
-    y: bounds.y,
-    width: bounds.width,
-    height: bounds.height,
-    frame: false,
-    thickFrame: false,
-    roundedCorners: false,
-    resizable: false,
-    movable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    skipTaskbar: true,
-    show: false,
-    backgroundColor: "#07080a",
-    alwaysOnTop: true,
-    hasShadow: false,
-    webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      spellcheck: false,
-    },
-  });
-  cover.setMenuBarVisibility(false);
-  cover.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  cover.webContents.on("will-navigate", (event) => event.preventDefault());
-  placeOver(cover, bounds);
-  void cover.loadFile(path.join(__dirname, "../renderer/index.html"), { query: { cover: "1" } });
-  cover.once("ready-to-show", () => {
-    if (!covering) {
-      cover.destroy();
-      return;
-    }
-    cover.show();
-  });
-  return cover;
-}
-
-function enterScreensaver(controller: WidgetController): void {
-  if (!win || win.isDestroyed() || covering || screenshotPath) return;
-  covering = true;
-  savedBounds = win.getBounds();
-  const current = screen.getDisplayMatching(savedBounds);
-  const state = controller.getState();
-  const displays = state.everyScreen ? screen.getAllDisplays() : [current];
-  placeOver(win, current.bounds);
-  win.show();
-  for (const display of displays) {
-    if (display.id === current.id) continue;
-    coverWindows.push(createCover(display.bounds));
-  }
-  controller.setScreensaverActive(true);
-}
-
-function exitScreensaver(controller: WidgetController, fromUser: boolean): void {
-  if (!covering || !win || win.isDestroyed()) return;
-  if (fromUser) suppressScreensaver = true;
-  for (const cover of coverWindows) {
-    if (!cover.isDestroyed()) cover.destroy();
-  }
-  coverWindows.length = 0;
-  win.setHasShadow(true);
-  win.setMinimumSize(WINDOW_WIDTH, WINDOW_HEIGHT);
-  win.setMaximumSize(WINDOW_WIDTH, WINDOW_HEIGHT);
-  if (savedBounds) win.setBounds(savedBounds);
-  savedBounds = null;
-  covering = false;
-  applyPresence(controller.getState());
-  controller.setScreensaverActive(false);
-}
-
 function watchPresence(controller: WidgetController): void {
   if (screenshotPath) return;
   powerMonitor.on("unlock-screen", () => {
@@ -323,35 +219,14 @@ function watchPresence(controller: WidgetController): void {
   });
   powerMonitor.on("lock-screen", () => {
     const state = controller.getState();
-    if (!state.showOnLockScreen || !win || win.isDestroyed() || covering) return;
+    if (!state.showOnLockScreen || !win || win.isDestroyed()) return;
     try {
-      raiseWindow(win);
+      win.setAlwaysOnTop(true, "screen-saver");
       win.showInactive();
     } catch {
       /* The secure desktop may reject the window. It is shown again on unlock. */
     }
   });
-  idleTimer = setInterval(() => {
-    if (!win || win.isDestroyed()) return;
-    let idle = 0;
-    try {
-      idle = powerMonitor.getSystemIdleTime();
-    } catch {
-      return;
-    }
-    if (idle < 3) suppressScreensaver = false;
-    const state = controller.getState();
-    const enabled = state.showOnScreensaver && state.screensaverMinutes > 0;
-    if (!enabled) {
-      if (covering) exitScreensaver(controller, false);
-      return;
-    }
-    if (covering) {
-      if (idle < 3) exitScreensaver(controller, false);
-      return;
-    }
-    if (!suppressScreensaver && idle >= state.screensaverMinutes * 60) enterScreensaver(controller);
-  }, 1000);
 }
 
 function publish(state: AppState, controller: WidgetController): void {
@@ -372,7 +247,6 @@ function publish(state: AppState, controller: WidgetController): void {
       showOnScreensaver: state.showOnScreensaver,
       showOnLockScreen: state.showOnLockScreen,
       everyDesktop: state.everyDesktop,
-      everyScreen: state.everyScreen,
       demoMode: state.demoMode,
       onToggleVisible: () => {
         if (!win) return;
@@ -430,9 +304,6 @@ function wireIpc(controller: WidgetController): void {
   ipcMain.handle(CHANNELS.refresh, () => controller.refresh());
   ipcMain.handle(CHANNELS.alwaysOnTop, (_event, value: unknown) => controller.setAlwaysOnTop(value === true));
   ipcMain.handle(CHANNELS.presence, (_event, patch: unknown) => controller.setPresence(patch));
-  ipcMain.handle(CHANNELS.dismissScreensaver, () => {
-    exitScreensaver(controller, true);
-  });
   ipcMain.handle(CHANNELS.demoMode, (_event, value: unknown) => controller.setDemoMode(value === true));
   ipcMain.handle(CHANNELS.interval, (_event, value: unknown) =>
     controller.setRefreshInterval(typeof value === "number" ? value : Number.NaN),
@@ -502,7 +373,6 @@ function readArg(flag: string): string | null {
 app.on("before-quit", () => {
   quitting = true;
   if (timer) clearInterval(timer);
-  if (idleTimer) clearInterval(idleTimer);
 });
 
 app.on("window-all-closed", () => {

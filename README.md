@@ -70,7 +70,7 @@ Right-click the tray icon:
 
 - **Show / Hide**
 - **Always on Top**
-- **Show on** — fullscreen apps, screensaver, lock screen, every desktop, every screen
+- **Show on** — fullscreen apps, screensaver, lock screen, every desktop
 - **Refresh Now**
 - **Demo Mode**
 - **Settings**
@@ -82,7 +82,7 @@ Settings and the tray **Show on** menu choose where the widget stays visible:
 
 - **Always on Top** — above ordinary windows.
 - **Fullscreen apps** — above fullscreen video and games.
-- **Screensaver** — above the Windows screensaver. **Fill the screen after** can turn the widget into a full-screen recovery view after 1, 5, 10, or 30 minutes with no keyboard or pointer activity. Move the pointer or press a key to leave it. **Every screen** covers each display.
+- **Screensaver** — keeps the same window above the Windows screensaver. It does not grow to fill the screen.
 - **Lock screen** — the widget comes back as soon as you unlock. Windows draws the sign-in view on a secure desktop, so the widget cannot sit on top of that view itself.
 - **Every desktop** — stays put when you switch virtual desktops.
 

@@ -20,7 +20,6 @@ test("settings drop secrets and repair bad values", () => {
     alwaysOnTop: true,
     aboveFullscreen: true,
     showOnScreensaver: "yes",
-    screensaverMinutes: 7,
     everyDesktop: true,
     clientId: "  app-id  ",
     windowX: 12.8,
@@ -35,8 +34,6 @@ test("settings drop secrets and repair bad values", () => {
   assert.equal(settings.showOnScreensaver, false);
   assert.equal(settings.showOnLockScreen, false);
   assert.equal(settings.everyDesktop, true);
-  assert.equal(settings.everyScreen, false);
-  assert.equal(settings.screensaverMinutes, 0);
   assert.equal(settings.clientId, "app-id");
   assert.equal(settings.windowX, 13);
   assert.equal(settings.windowY, null);
@@ -110,9 +107,6 @@ test("presentation falls back to calories and surfaces connection errors", () =>
     showOnScreensaver: false,
     showOnLockScreen: false,
     everyDesktop: false,
-    everyScreen: false,
-    screensaverMinutes: 0,
-    screensaverActive: false,
     demoMode: true,
     refreshIntervalMinutes: 15,
     connected: false,
