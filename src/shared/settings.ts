@@ -1,4 +1,5 @@
 import { DEFAULT_REFRESH_MINUTES, isAllowedInterval } from "./constants";
+import { isScreensaverDelay } from "./presence";
 import { asNumber, asString, isRecord } from "./parse";
 import type { CachedMetrics, Metrics } from "./types";
 
@@ -7,6 +8,12 @@ export interface PersistedSettings {
   windowX: number | null;
   windowY: number | null;
   alwaysOnTop: boolean;
+  aboveFullscreen: boolean;
+  showOnScreensaver: boolean;
+  showOnLockScreen: boolean;
+  everyDesktop: boolean;
+  everyScreen: boolean;
+  screensaverMinutes: number;
   refreshIntervalMinutes: number;
   demoMode: boolean;
   clientId: string;
@@ -20,6 +27,12 @@ export function defaultSettings(): PersistedSettings {
     windowX: null,
     windowY: null,
     alwaysOnTop: false,
+    aboveFullscreen: false,
+    showOnScreensaver: false,
+    showOnLockScreen: false,
+    everyDesktop: false,
+    everyScreen: false,
+    screensaverMinutes: 0,
     refreshIntervalMinutes: DEFAULT_REFRESH_MINUTES,
     demoMode: true,
     clientId: "",
@@ -73,11 +86,19 @@ export function normalizeSettings(input: unknown): PersistedSettings {
   const defaults = defaultSettings();
   if (!isRecord(input)) return defaults;
   const interval = asNumber(input.refreshIntervalMinutes);
+  const screensaverMinutes = asNumber(input.screensaverMinutes);
   return {
     version: 1,
     windowX: finiteCoord(input.windowX),
     windowY: finiteCoord(input.windowY),
     alwaysOnTop: input.alwaysOnTop === true,
+    aboveFullscreen: input.aboveFullscreen === true,
+    showOnScreensaver: input.showOnScreensaver === true,
+    showOnLockScreen: input.showOnLockScreen === true,
+    everyDesktop: input.everyDesktop === true,
+    everyScreen: input.everyScreen === true,
+    screensaverMinutes:
+      screensaverMinutes != null && isScreensaverDelay(screensaverMinutes) ? screensaverMinutes : defaults.screensaverMinutes,
     refreshIntervalMinutes: interval != null && isAllowedInterval(interval) ? interval : defaults.refreshIntervalMinutes,
     demoMode: typeof input.demoMode === "boolean" ? input.demoMode : defaults.demoMode,
     clientId: cleanClientId(input.clientId),

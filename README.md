@@ -62,7 +62,7 @@ During sign-in the widget also requests the `offline` scope so WHOOP issues a re
 
 The access token is short-lived. The widget refreshes it automatically and keeps the newest refresh token. Disconnect revokes the grant when WHOOP is reachable, deletes the local tokens, and returns to Demo Mode.
 
-The window position, always-on-top pin, refresh interval, and Demo Mode switch are saved between launches.
+The window position, show-on options, refresh interval, and Demo Mode switch are saved between launches.
 
 ## Tray
 
@@ -70,10 +70,21 @@ Right-click the tray icon:
 
 - **Show / Hide**
 - **Always on Top**
+- **Show on** — fullscreen apps, screensaver, lock screen, every desktop, every screen
 - **Refresh Now**
 - **Demo Mode**
 - **Settings**
 - **Quit**
+
+## Show on
+
+Settings and the tray **Show on** menu choose where the widget stays visible:
+
+- **Always on Top** — above ordinary windows.
+- **Fullscreen apps** — above fullscreen video and games.
+- **Screensaver** — above the Windows screensaver. **Fill the screen after** can turn the widget into a full-screen recovery view after 1, 5, 10, or 30 minutes with no keyboard or pointer activity. Move the pointer or press a key to leave it. **Every screen** covers each display.
+- **Lock screen** — the widget comes back as soon as you unlock. Windows draws the sign-in view on a secure desktop, so the widget cannot sit on top of that view itself.
+- **Every desktop** — stays put when you switch virtual desktops.
 
 The header has the same actions: refresh, settings, pin, compact or expanded layout, minimize to tray, and hide to tray. A left-click on the tray icon shows the window.
 

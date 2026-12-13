@@ -45,6 +45,14 @@ const copyRedirect = byId<HTMLButtonElement>("copyRedirect");
 const connectBtn = byId<HTMLButtonElement>("connectBtn");
 const disconnectBtn = byId<HTMLButtonElement>("disconnectBtn");
 const intervalButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("#interval [data-minutes]"));
+const delayButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("#screensaverDelay [data-minutes]"));
+const topToggle = byId<HTMLInputElement>("topToggle");
+const fullscreenToggle = byId<HTMLInputElement>("fullscreenToggle");
+const screensaverToggle = byId<HTMLInputElement>("screensaverToggle");
+const screensaverFill = byId<HTMLElement>("screensaverFill");
+const everyScreenToggle = byId<HTMLInputElement>("everyScreenToggle");
+const lockToggle = byId<HTMLInputElement>("lockToggle");
+const everyDesktopToggle = byId<HTMLInputElement>("everyDesktopToggle");
 const demoToggle = byId<HTMLInputElement>("demoToggle");
 const settingsMessage = byId<HTMLElement>("settingsMessage");
 
@@ -52,8 +60,17 @@ let latest: AppState | null = null;
 let signingIn = false;
 let applying = false;
 let copyTimer = 0;
+let sawScreensaver = false;
+let screensaverOrigin: { x: number; y: number } | null = null;
+let screensaverArmed = false;
+
+if (new URLSearchParams(window.location.search).get("cover") === "1") {
+  document.body.dataset.cover = "1";
+  document.body.dataset.screensaver = "1";
+}
 
 if (intervalButtons.length !== 4) throw new Error("Missing refresh intervals");
+if (delayButtons.length !== 5) throw new Error("Missing idle screen delays");
 
 applyLayout(readLayout());
 
@@ -71,12 +88,16 @@ function paintRing(circle: SVGCircleElement, radius: number, percent: number): v
   circle.style.opacity = clamped <= 0 ? "0" : "1";
 }
 
-function setIntervalUi(minutes: number): void {
-  for (const button of intervalButtons) {
+function setSegment(buttons: HTMLButtonElement[], minutes: number): void {
+  for (const button of buttons) {
     const on = Number(button.dataset.minutes) === minutes;
     button.setAttribute("aria-checked", on ? "true" : "false");
     button.tabIndex = on ? 0 : -1;
   }
+}
+
+function syncCheck(input: HTMLInputElement, checked: boolean): void {
+  if (document.activeElement !== input) input.checked = checked;
 }
 
 function readLayout(): "compact" | "expanded" {
@@ -154,7 +175,23 @@ function render(state: AppState): void {
   if (document.activeElement !== clientId) clientId.value = state.clientId;
   redirectUri.value = state.redirectUri;
   clientSecret.placeholder = state.secretSaved ? "Saved on this PC — paste only to replace" : "Paste client secret";
-  setIntervalUi(state.refreshIntervalMinutes);
+  setSegment(intervalButtons, state.refreshIntervalMinutes);
+  setSegment(delayButtons, state.screensaverMinutes);
+  screensaverFill.hidden = !state.showOnScreensaver;
+  syncCheck(topToggle, state.alwaysOnTop);
+  syncCheck(fullscreenToggle, state.aboveFullscreen);
+  syncCheck(screensaverToggle, state.showOnScreensaver);
+  syncCheck(everyScreenToggle, state.everyScreen);
+  syncCheck(lockToggle, state.showOnLockScreen);
+  syncCheck(everyDesktopToggle, state.everyDesktop);
+  if (state.screensaverActive && !sawScreensaver) {
+    screensaverOrigin = null;
+    screensaverArmed = false;
+  }
+  sawScreensaver = state.screensaverActive;
+  if (!document.body.dataset.cover) {
+    document.body.dataset.screensaver = state.screensaverActive ? "1" : "0";
+  }
   if (document.activeElement !== demoToggle) demoToggle.checked = state.demoMode;
   connectBtn.textContent = state.connected ? "Reconnect" : "Connect WHOOP";
   connectBtn.disabled = state.busy;
@@ -163,6 +200,28 @@ function render(state: AppState): void {
 
   applying = false;
   document.body.dataset.ready = "1";
+}
+
+function bindSegment(buttons: HTMLButtonElement[], onPick: (minutes: number) => void): void {
+  const group = buttons[0]?.parentElement;
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      if (applying) return;
+      const minutes = Number(button.dataset.minutes);
+      if (!Number.isFinite(minutes)) return;
+      onPick(minutes);
+    });
+  }
+  group?.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    const current = buttons.findIndex((button) => button.getAttribute("aria-checked") === "true");
+    const delta = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+    const next = buttons[(current + delta + buttons.length) % buttons.length];
+    if (!next) return;
+    next.focus();
+    next.click();
+  });
 }
 
 function setSettingsOpen(open: boolean): void {
@@ -204,32 +263,73 @@ function bind(api: NonNullable<Window["whoop"]>): void {
   disconnectBtn.addEventListener("click", () => {
     void api.disconnect();
   });
-  for (const button of intervalButtons) {
-    button.addEventListener("click", () => {
-      if (applying) return;
-      const minutes = Number(button.dataset.minutes);
-      if (!Number.isFinite(minutes)) return;
-      setIntervalUi(minutes);
-      void api.setRefreshInterval(minutes);
-    });
-  }
-  byId<HTMLElement>("interval").addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "ArrowUp" && event.key !== "ArrowDown") {
+  bindSegment(intervalButtons, (minutes) => {
+    setSegment(intervalButtons, minutes);
+    void api.setRefreshInterval(minutes);
+  });
+  bindSegment(delayButtons, (minutes) => {
+    setSegment(delayButtons, minutes);
+    void api.setPresence({ screensaverMinutes: minutes });
+  });
+  fullscreenToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPresence({ aboveFullscreen: fullscreenToggle.checked });
+  });
+  screensaverToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPresence({ showOnScreensaver: screensaverToggle.checked });
+  });
+  everyScreenToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPresence({ everyScreen: everyScreenToggle.checked });
+  });
+  lockToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPresence({ showOnLockScreen: lockToggle.checked });
+  });
+  everyDesktopToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPresence({ everyDesktop: everyDesktopToggle.checked });
+  });
+  topToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setAlwaysOnTop(topToggle.checked);
+  });
+  window.addEventListener("mousemove", (event) => {
+    if (document.body.dataset.screensaver !== "1") {
+      screensaverOrigin = null;
+      screensaverArmed = false;
       return;
     }
-    event.preventDefault();
-    const current = intervalButtons.findIndex((button) => button.getAttribute("aria-checked") === "true");
-    const delta = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
-    const next = intervalButtons[(current + delta + intervalButtons.length) % intervalButtons.length];
-    if (!next) return;
-    next.focus();
-    next.click();
+    if (!screensaverOrigin) {
+      screensaverOrigin = { x: event.screenX, y: event.screenY };
+      window.setTimeout(() => {
+        screensaverArmed = document.body.dataset.screensaver === "1";
+      }, 900);
+      return;
+    }
+    if (!screensaverArmed) {
+      screensaverOrigin = { x: event.screenX, y: event.screenY };
+      return;
+    }
+    const dx = event.screenX - screensaverOrigin.x;
+    const dy = event.screenY - screensaverOrigin.y;
+    if (dx * dx + dy * dy > 36) {
+      screensaverOrigin = null;
+      screensaverArmed = false;
+      void api.dismissScreensaver();
+    }
   });
   demoToggle.addEventListener("change", () => {
     if (applying) return;
     void api.setDemoMode(demoToggle.checked);
   });
   document.addEventListener("keydown", (event) => {
+    if (document.body.dataset.screensaver === "1") {
+      if (event.key === "Shift" || event.key === "Control" || event.key === "Alt" || event.key === "Meta") return;
+      void api.dismissScreensaver();
+      return;
+    }
     if (event.key === "Escape" && !settings.hidden) setSettingsOpen(false);
   });
   document.addEventListener("contextmenu", (event) => {

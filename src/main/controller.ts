@@ -2,6 +2,8 @@ import { REDIRECT_URI, WHOOP_SCOPES, isAllowedInterval } from "../shared/constan
 import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
 import { AuthError, CallbackError, OfflineError, WhoopRequestError } from "../shared/errors";
 import { buildAuthorizeUrl, createOAuthState } from "../shared/oauth";
+import { isScreensaverDelay } from "../shared/presence";
+import { isRecord } from "../shared/parse";
 import type { PersistedSettings } from "../shared/settings";
 import type { AppState, DashboardModel } from "../shared/types";
 import type { ListenForCallback, MetricsClient, SecretStore } from "./contracts";
@@ -46,6 +48,7 @@ export class WidgetController {
   private hasSecret = false;
   private busy = false;
   private connectionError: string | null = null;
+  private screensaverActive = false;
   private queue: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: ControllerDeps) {
@@ -109,6 +112,33 @@ export class WidgetController {
     return this.enqueue(async () => {
       this.settings = this.deps.store.save({ ...this.settings, alwaysOnTop: value === true });
     });
+  }
+
+  setPresence(patch: unknown): Promise<AppState> {
+    return this.enqueue(async () => {
+      if (!isRecord(patch)) return;
+      const next: PersistedSettings = { ...this.settings };
+      if (typeof patch.aboveFullscreen === "boolean") next.aboveFullscreen = patch.aboveFullscreen;
+      if (typeof patch.showOnScreensaver === "boolean") next.showOnScreensaver = patch.showOnScreensaver;
+      if (typeof patch.showOnLockScreen === "boolean") next.showOnLockScreen = patch.showOnLockScreen;
+      if (typeof patch.everyDesktop === "boolean") next.everyDesktop = patch.everyDesktop;
+      if (typeof patch.everyScreen === "boolean") next.everyScreen = patch.everyScreen;
+      if ("screensaverMinutes" in patch) {
+        const minutes = typeof patch.screensaverMinutes === "number" ? patch.screensaverMinutes : Number.NaN;
+        if (!isScreensaverDelay(minutes)) {
+          this.connectionError = "Choose an idle screen of off, 1, 5, 10, or 30 minutes.";
+          return;
+        }
+        next.screensaverMinutes = minutes;
+      }
+      this.connectionError = null;
+      this.settings = this.deps.store.save(next);
+    });
+  }
+
+  setScreensaverActive(active: boolean): AppState {
+    this.screensaverActive = active;
+    return this.emit();
   }
 
   setDemoMode(enabled: boolean): Promise<AppState> {
@@ -290,6 +320,13 @@ export class WidgetController {
     return {
       dashboard: this.dashboard,
       alwaysOnTop: this.settings.alwaysOnTop,
+      aboveFullscreen: this.settings.aboveFullscreen,
+      showOnScreensaver: this.settings.showOnScreensaver,
+      showOnLockScreen: this.settings.showOnLockScreen,
+      everyDesktop: this.settings.everyDesktop,
+      everyScreen: this.settings.everyScreen,
+      screensaverMinutes: this.settings.screensaverMinutes,
+      screensaverActive: this.screensaverActive,
       demoMode: this.settings.demoMode,
       refreshIntervalMinutes: this.settings.refreshIntervalMinutes,
       connected: this.connected,

@@ -152,6 +152,25 @@ test("preferences persist and failed sign-in stays in demo mode", async () => {
     assert.equal(store.load().windowY, 81);
     assert.equal(store.load().alwaysOnTop, true);
     assert.equal(store.load().refreshIntervalMinutes, 30);
+    const shown = await controller.setPresence({
+      aboveFullscreen: true,
+      showOnScreensaver: true,
+      showOnLockScreen: true,
+      everyDesktop: true,
+      everyScreen: true,
+      screensaverMinutes: 10,
+    });
+    assert.equal(shown.aboveFullscreen, true);
+    assert.equal(shown.showOnScreensaver, true);
+    assert.equal(shown.showOnLockScreen, true);
+    assert.equal(shown.everyDesktop, true);
+    assert.equal(shown.everyScreen, true);
+    assert.equal(shown.screensaverMinutes, 10);
+    assert.equal(shown.connectionError, null);
+    const badDelay = await controller.setPresence({ screensaverMinutes: 7 });
+    assert.match(badDelay.connectionError ?? "", /idle/i);
+    assert.equal(badDelay.screensaverMinutes, 10);
+    assert.equal(store.load().showOnScreensaver, true);
 
     const needsDemo = await controller.setDemoMode(false);
     assert.equal(needsDemo.demoMode, false);
