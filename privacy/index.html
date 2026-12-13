@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy · WHOOP Widget</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0d10;
+        --text: #f4f6f8;
+        --muted: #9aa3ad;
+        --line: rgba(255, 255, 255, 0.08);
+        --green: #3ddc97;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(90% 50% at 50% -10%, rgba(61, 220, 151, 0.16), transparent 55%),
+          var(--bg);
+        color: var(--text);
+        font-family: "Segoe UI", Inter, sans-serif;
+        line-height: 1.55;
+      }
+      main {
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: 3rem 1.25rem 4rem;
+      }
+      .mark {
+        width: 14px;
+        height: 14px;
+        border: 2px solid var(--green);
+        border-radius: 50%;
+        box-shadow: 0 0 10px rgba(61, 220, 151, 0.35);
+      }
+      header { display: flex; align-items: center; gap: 0.7rem; }
+      .brand {
+        letter-spacing: 0.16em;
+        font-size: 0.78rem;
+        font-weight: 650;
+      }
+      h1 {
+        margin: 1.4rem 0 0.35rem;
+        font-size: 2rem;
+        letter-spacing: -0.03em;
+      }
+      .updated { color: var(--muted); margin: 0 0 1.5rem; }
+      h2 {
+        margin: 1.8rem 0 0.4rem;
+        font-size: 1.05rem;
+      }
+      p, li { color: #d5dbe3; }
+      ul { padding-left: 1.15rem; }
+      a { color: var(--green); }
+      footer {
+        margin-top: 2.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="mark" aria-hidden="true"></span>
+        <span class="brand">WHOOP WIDGET</span>
+      </header>
+      <h1>Privacy policy</h1>
+      <p class="updated">Last updated 13 December 2026</p>
+      <p>
+        WHOOP Widget is an unofficial desktop app for your own WHOOP account. It is not
+        affiliated with WHOOP. This page is the privacy policy shown when you connect the app.
+      </p>
+
+      <h2>What the app reads</h2>
+      <p>After you approve access, the app requests these WHOOP permissions:</p>
+      <ul>
+        <li>Recovery, including recovery score, heart-rate variability, and resting heart rate</li>
+        <li>Cycles, including day strain and calories</li>
+        <li>Sleep, including sleep performance, time asleep, and respiratory rate</li>
+        <li>Workouts</li>
+        <li>Profile, including your first name and email</li>
+        <li>Body measurements, including height, weight, and max heart rate</li>
+        <li>Offline access, so the app can refresh its sign-in without asking every time</li>
+      </ul>
+      <p>
+        The window shows recovery, strain, sleep, heart-rate variability, resting heart rate,
+        respiratory rate or calories, and your first name. It does not display workouts, email,
+        or body measurements, and it does not call those endpoints.
+      </p>
+
+      <h2>Where the data stays</h2>
+      <p>
+        The app runs on your computer. It does not send your WHOOP data to a server run by this
+        project. The only network requests for your data go from your computer to WHOOP at
+        api.prod.whoop.com.
+      </p>
+      <p>On your computer, the app stores:</p>
+      <ul>
+        <li>The WHOOP client secret and sign-in tokens, encrypted with the operating system’s secure storage (DPAPI on Windows)</li>
+        <li>Your client ID, window position, always-on-top setting, refresh interval, and demo-mode switch</li>
+        <li>The last successful scores, so the widget can still show them when you are offline</li>
+      </ul>
+
+      <h2>What this project does not do</h2>
+      <ul>
+        <li>It does not sell or share your WHOOP data.</li>
+        <li>It does not use advertising or third-party analytics.</li>
+        <li>It does not keep an account for you on a website.</li>
+      </ul>
+
+      <h2>Disconnecting</h2>
+      <p>
+        Disconnect in the widget’s settings deletes the saved tokens from that computer and asks
+        WHOOP to revoke access. You can also remove the app from your WHOOP account in WHOOP’s
+        own settings.
+      </p>
+
+      <h2>Who controls the app</h2>
+      <p>
+        This is a personal desktop app. The person who created the WHOOP developer app controls
+        the copy on their computer. There is no separate company collecting the data.
+      </p>
+
+      <footer>
+        Unofficial widget. Not affiliated with or endorsed by WHOOP. WHOOP is a trademark of its owner.
+      </footer>
+    </main>
+  </body>
+</html>
