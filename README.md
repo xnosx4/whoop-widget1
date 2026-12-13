@@ -17,6 +17,8 @@ npm start
 
 `npm install` downloads Electron. `npm start` compiles TypeScript and opens the widget. Drag the header to move it. The X and minimize buttons hide it in the system tray; they do not quit. Right-click the tray icon and choose **Quit** when you want to exit.
 
+After the first `npm install`, double-click `Open WHOOP Widget.bat` in this folder to open the widget again. A Start Menu shortcut named **WHOOP Widget** does the same thing. Right-click the tray icon and choose **Quit** to close it.
+
 Check the project before you package it:
 
 ```powershell
