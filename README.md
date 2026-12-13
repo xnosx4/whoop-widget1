@@ -123,6 +123,10 @@ Recovery color uses the integer on screen: **67% and above is green**, **34–66
 - **Secure storage isn't available.** Windows DPAPI needs a normal user profile. Demo Mode still works without it.
 - **SmartScreen warning.** Expected for an unsigned local build. See the package section above.
 
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests and open a pull request. The project is licensed under the MIT License.
+
 ## Disclaimer
 
 This is an unofficial project for your own WHOOP account. It is not affiliated with, endorsed by, or produced by WHOOP. WHOOP and the WHOOP name are trademarks of their owner. The widget talks to the public developer API only after you approve access.
