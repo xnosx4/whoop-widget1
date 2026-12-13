@@ -21,6 +21,9 @@ export interface Presented {
   hrvUnit: string;
   rhrText: string;
   rhrUnit: string;
+  respiratoryText: string;
+  caloriesText: string;
+  sleepRingPercent: number;
   thirdLabel: string;
   thirdText: string;
   thirdUnit: string;
@@ -28,6 +31,11 @@ export interface Presented {
   banner: string | null;
   bannerTone: BannerTone | null;
   sourceLabel: "Demo" | "Live" | "Saved";
+}
+
+function boundedPercent(value: number | null): number {
+  if (value == null || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, Math.round(value)));
 }
 
 function thirdStat(dashboard: DashboardModel): { label: string; text: string; unit: string } {
@@ -89,6 +97,9 @@ export function present(state: AppState, now: number): Presented {
     hrvUnit: "ms",
     rhrText: formatWhole(dashboard.restingHeartRate),
     rhrUnit: "bpm",
+    respiratoryText: formatRespiratory(dashboard.respiratoryRate),
+    caloriesText: formatWhole(dashboard.calories),
+    sleepRingPercent: boundedPercent(dashboard.sleepPerformance),
     thirdLabel: third.label,
     thirdText: third.text,
     thirdUnit: third.unit,

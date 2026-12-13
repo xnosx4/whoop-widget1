@@ -25,6 +25,9 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(html, /styles\.css/);
   assert.match(html, /app\.js/);
   assert.match(html, /Connect WHOOP/);
+  assert.match(html, /id="compactBtn"/);
+  assert.match(html, />COPY</);
+  assert.match(html, /Demo Mode/);
 
   const preload = fs.readFileSync(path.join(root, "src/main/preload.ts"), "utf8");
   for (const key of Object.keys(CHANNELS)) {

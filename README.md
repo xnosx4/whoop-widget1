@@ -75,7 +75,7 @@ Right-click the tray icon:
 - **Settings**
 - **Quit**
 
-The header has the same actions: refresh, settings, pin, minimize to tray, and hide to tray. A left-click on the tray icon shows the window.
+The header has the same actions: refresh, settings, pin, compact or expanded layout, minimize to tray, and hide to tray. A left-click on the tray icon shows the window.
 
 ## Package an installer
 
@@ -105,7 +105,7 @@ TypeScript compiles the main process. esbuild bundles the preload script and the
 
 Start with `src/shared/recovery.ts` (the green / yellow / red bands) and `src/shared/map-metrics.ts` (how a WHOOP response becomes the numbers on screen). The page in `src/renderer` only renders state. It cannot read the client secret or the tokens. Those stay in the main process.
 
-Recovery color uses the integer on screen: **67% and above is green**, **34–66% is yellow**, **33% and below is red**. Day strain is a 0.0–21.0 bar. Sleep performance and time asleep come from the latest non-nap sleep. Time asleep is light + slow-wave + REM. The third small stat is respiratory rate, or calories when WHOOP did not send a respiratory rate. HRV and resting heart rate come from recovery.
+Recovery color uses the integer on screen: **67% and above is green**, **34–66% is yellow**, **33% and below is red**. Day strain is a 0.0–21.0 ring. Sleep performance and time asleep share a sleep ring. Time asleep is light + slow-wave + REM. HRV, resting heart rate, respiratory rate, and calories each have their own tile. HRV and resting heart rate come from recovery.
 
 ## Privacy
 

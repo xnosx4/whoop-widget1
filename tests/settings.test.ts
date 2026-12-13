@@ -109,6 +109,9 @@ test("presentation falls back to calories and surfaces connection errors", () =>
   assert.equal(view.thirdLabel, "Calories");
   assert.equal(view.thirdText, "1800");
   assert.equal(view.thirdUnit, "kcal");
+  assert.equal(view.respiratoryText, "—");
+  assert.equal(view.caloriesText, "1800");
+  assert.equal(view.sleepRingPercent, 91);
   assert.equal(view.banner, "Enter a Client ID.");
   assert.equal(view.zone, "green");
   assert.equal(view.recoveryText, "78");

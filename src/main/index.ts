@@ -119,7 +119,7 @@ function createWindow(controller: WidgetController): void {
     minimizable: false,
     skipTaskbar: true,
     alwaysOnTop: settings.alwaysOnTop,
-    backgroundColor: "#0b0d10",
+    backgroundColor: "#07080a",
     autoHideMenuBar: true,
     hasShadow: true,
     icon: path.join(__dirname, "../assets/icon.png"),
