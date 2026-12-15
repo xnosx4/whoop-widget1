@@ -7,6 +7,7 @@ import path from "path";
 import { CHANNELS } from "../shared/channels";
 import { BPM_POPOUT_NAME, POPOUT_HEIGHT, POPOUT_WIDTH, STRAIN_POPOUT_NAME } from "../shared/constants";
 import type { LiveHeartRate, PopoutId, PopoutModel } from "../shared/bridge";
+import { floatingCloseShouldStayOpen } from "../shared/floating-close";
 import { overlayDragBounds, overlayIgnoresMouse, overlayOrigin, snapDip } from "../shared/overlay-metrics";
 import { formatStrain, strainPercent } from "../shared/format";
 import { isRecord } from "../shared/parse";
@@ -149,9 +150,8 @@ function createOne(id: PopoutId): void {
     push(pop);
   });
   win.on("close", (event) => {
-    if (hostRef?.isQuitting()) return;
+    if (!floatingCloseShouldStayOpen(hostRef?.isQuitting() === true)) return;
     event.preventDefault();
-    hostRef?.controller.setPopoutEnabled(id, false);
   });
   void win.loadFile(path.join(__dirname, `../renderer/${id}-popout.html`));
 }

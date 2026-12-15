@@ -45,8 +45,9 @@ test("the window, preload, and package scripts agree on the widget controls", ()
 
   const identity = fs.readFileSync(path.join(root, "store/identity.json"), "utf8");
   const submit = fs.readFileSync(path.join(root, "docs/store/SUBMIT.md"), "utf8");
-  assert.match(identity, /REPLACE_WITH_PARTNER_CENTER_PACKAGE_NAME/);
-  assert.match(identity, /REPLACE_WITH_PARTNER_CENTER_PUBLISHER/);
+  assert.match(identity, /obaidalshamsi\.strapstats/);
+  assert.match(identity, /CN=3823642D-53B9-4164-9AD8-B59E7F2B0BF6/);
+  assert.match(identity, /obaid alshamsi/);
   assert.match(submit, /https:\/\/widget-privacy\.apps\.grok\.bot/);
   assert.match(submit, /storedeveloper\.microsoft\.com/);
   assert.match(submit, /United Arab Emirates/);

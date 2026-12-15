@@ -11,6 +11,10 @@ extraResources:
     to: payload
     filter:
       - "**/*"
+protocols:
+  - name: Strap Stats sign-in
+    schemes:
+      - strapstats
 win:
   icon: assets/icon.ico
   target:
@@ -20,6 +24,29 @@ win:
     - target: portable
       arch:
         - x64
+    - target: appx
+      arch:
+        - x64
+# Keep identityName, publisher, publisherDisplayName, and displayName identical to store/identity.json.
+appx:
+  applicationId: StrapStats
+  identityName: obaidalshamsi.strapstats
+  publisher: CN=3823642D-53B9-4164-9AD8-B59E7F2B0BF6
+  publisherDisplayName: obaid alshamsi
+  displayName: Strap Stats
+  backgroundColor: "#0c0e12"
+  languages:
+    - en-US
+  capabilities:
+    - internetClient
+    - runFullTrust
+  customManifestPath: appx-manifest.xml
+  customExtensionsPath: build/appx-startup.xml
+  showNameOnTiles: false
+  setBuildNumber: true
+  minVersion: "10.0.17763.0"
+  maxVersionTested: "10.0.26100.0"
+  artifactName: Strap-Stats-${version}.${ext}
 nsis:
   oneClick: true
   perMachine: false

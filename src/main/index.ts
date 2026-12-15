@@ -85,7 +85,13 @@ function listenForProtocol(expectedState: string): Promise<CallbackWait> {
 }
 
 function enableAutostartOnce(userData: string): void {
-  if (!app.isPackaged || process.platform !== "win32" || process.windowsStore) return;
+  if (!app.isPackaged || process.platform !== "win32") return;
+  if (process.windowsStore) {
+    // The MSIX manifest declares StartupTask StrapStatsStartup, left off.
+    // Electron maps setLoginItemSettings to that task. The person turns it on
+    // under Settings, Apps, Startup. Do not force it on at first launch.
+    return;
+  }
   var renamed = path.join(userData, "login-item-strap-stats");
   if (fs.existsSync(renamed)) return;
   fs.mkdirSync(userData, { recursive: true });
@@ -619,7 +625,10 @@ function wireIpc(controller: WidgetController): void {
     const name = isRecord(payload) && typeof payload.name === "string" ? payload.name : null;
     return controller.setHeartRateDevice(typeof id === "string" ? id : null, name);
   });
-  ipcMain.handle(CHANNELS.overlayEnabled, (_event, value: unknown) => controller.setOverlayEnabled(value === true));
+  ipcMain.handle(CHANNELS.overlayEnabled, (_event, value: unknown) => {
+    if (quitting) return controller.getState();
+    return controller.setOverlayEnabled(value === true);
+  });
   ipcMain.handle(CHANNELS.overlayOpacity, (_event, value: unknown) =>
     controller.setOverlayOpacity(typeof value === "number" ? value : Number(value)),
   );
@@ -633,6 +642,7 @@ function wireIpc(controller: WidgetController): void {
     });
   });
   ipcMain.handle(CHANNELS.popoutEnabled, (_event, value: unknown) => {
+    if (quitting) return controller.getState();
     const record = isRecord(value) ? value : {};
     const id = record.id === "strain" ? "strain" : "bpm";
     return controller.setPopoutEnabled(id, record.value === true);

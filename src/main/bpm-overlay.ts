@@ -6,6 +6,7 @@
 import { BrowserWindow, globalShortcut, ipcMain, screen, type IpcMainEvent } from "electron";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
+import { floatingCloseShouldStayOpen } from "../shared/floating-close";
 import { MINI_WIDGET_NAME, OVERLAY_HEIGHT, OVERLAY_WIDTH } from "../shared/constants";
 import type { LiveHeartRate, OverlayModel } from "../shared/bridge";
 import { OVERLAY_LOCK_SHORTCUT, overlayDragBounds, overlayIgnoresMouse, overlayOrigin, overlayStats, snapDip } from "../shared/overlay-metrics";
@@ -102,9 +103,8 @@ export function createBpmOverlay(host: Host): void {
     pushOverlay();
   });
   overlay.on("close", (event) => {
-    if (host.isQuitting()) return;
+    if (!floatingCloseShouldStayOpen(host.isQuitting())) return;
     event.preventDefault();
-    host.controller.setOverlayEnabled(false);
   });
   void overlay.loadFile(path.join(__dirname, "../renderer/overlay.html"));
   onOverlaySync(CHANNELS.overlayDragStart, beginDrag);
