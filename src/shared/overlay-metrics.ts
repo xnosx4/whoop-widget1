@@ -33,6 +33,35 @@ export function overlayOrigin(
   };
 }
 
+export interface OverlayPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * Window bounds for one drag step. The cursor and the window origin are both
+ * in screen DIPs. Width and height stay the fixed size, and the result is
+ * clamped to the work area. Non-finite input returns null.
+ */
+export function overlayDragBounds(
+  origin: OverlayPoint,
+  cursorStart: OverlayPoint,
+  cursorNow: OverlayPoint,
+  size: { width: number; height: number },
+  work: OverlayWorkArea,
+): { x: number; y: number; width: number; height: number } | null {
+  const values = [origin.x, origin.y, cursorStart.x, cursorStart.y, cursorNow.x, cursorNow.y, size.width, size.height];
+  if (!values.every((value) => typeof value === "number" && Number.isFinite(value))) return null;
+  const width = Math.round(size.width);
+  const height = Math.round(size.height);
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) return null;
+  const x = Math.round(origin.x + (cursorNow.x - cursorStart.x));
+  const y = Math.round(origin.y + (cursorNow.y - cursorStart.y));
+  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return null;
+  const point = overlayOrigin(x, y, work, { width, height });
+  return { x: point.x, y: point.y, width, height };
+}
+
 /** Nearest integer DIP whose device-pixel size is also an integer at this scale. */
 export function snapDip(dip: number, scale: number): number {
   const safe = Number.isFinite(scale) && scale > 0 ? scale : 1;

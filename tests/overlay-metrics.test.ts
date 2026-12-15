@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { OVERLAY_HEIGHT, OVERLAY_WIDTH } from "../src/shared/constants";
-import { OVERLAY_LOCK_HINT, OVERLAY_LOCK_SHORTCUT, overlayIgnoresMouse, overlayOrigin, overlayStats, snapDip } from "../src/shared/overlay-metrics";
+import { OVERLAY_LOCK_HINT, OVERLAY_LOCK_SHORTCUT, overlayDragBounds, overlayIgnoresMouse, overlayOrigin, overlayStats, snapDip } from "../src/shared/overlay-metrics";
 import { normalizeSettings } from "../src/shared/settings";
 
 const root = path.resolve(__dirname, "../..");
@@ -56,6 +56,19 @@ test("overlay part toggles default on and the tray names the mini widget", () =>
     y: 0,
   });
   assert.match(overlayMain, /resizable:\s*false/);
+  assert.match(overlayMain, /getCursorScreenPoint/);
+  assert.match(overlayMain, /setBounds\(bounds\)/);
+  assert.doesNotMatch(overlayMain, /setPosition/);
+  assert.match(overlayMain, /if \(!dragging\)/);
+  const held = overlayDragBounds({ x: 100.4, y: 80.6 }, { x: 10, y: 10 }, { x: 50.2, y: -677 }, { width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT }, work);
+  assert.equal(held?.x, 141);
+  assert.equal(held?.y, 0);
+  assert.equal(held?.width, OVERLAY_WIDTH);
+  assert.equal(held?.height, OVERLAY_HEIGHT);
+  assert.equal(overlayDragBounds({ x: 10, y: 10 }, { x: Number.NaN, y: 0 }, { x: 1, y: 1 }, { width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT }, work), null);
+  assert.match(css, /\.card\s*\{[^}]*width:\s*440px/s);
+  assert.match(css, /\.card\s*\{[^}]*height:\s*120px/s);
+  assert.doesNotMatch(css, /\.card\s*\{[^}]*height:\s*100%/s);
   const overlayHtml = fs.readFileSync(path.join(root, "src/renderer/overlay.html"), "utf8");
   assert.equal(overlayHtml.includes("resize-handle"), false);
   assert.equal(snapDip(480, 1), 480);

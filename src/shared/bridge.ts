@@ -43,6 +43,7 @@ export interface OverlayBridge {
   setClickThrough(value: boolean): void;
   /** True while the pointer is over the unlock chip, so a locked overlay can be clicked there. */
   setUnlockHover(over: boolean): void;
+  /** Start, move, and end only. The main process reads the cursor itself. */
   drag(gesture: { phase: "start" | "move" | "end"; x: number; y: number }): void;
 }
 

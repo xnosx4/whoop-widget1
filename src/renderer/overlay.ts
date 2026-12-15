@@ -104,18 +104,20 @@ if (api && card && lockBtn && opacity) {
     if (event.button !== 0) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (target.closest(".resize-handle, button, input, .tools, .unlock")) return;
+    if (target.closest("button, input, .tools, .unlock")) return;
     event.preventDefault();
     card.setPointerCapture(event.pointerId);
-    api.drag({ phase: "start", x: event.screenX, y: event.screenY });
-    const move = (ev: PointerEvent) => api.drag({ phase: "move", x: ev.screenX, y: ev.screenY });
-    const up = (ev: PointerEvent) => {
+    api.drag({ phase: "start", x: 0, y: 0 });
+    const move = () => api.drag({ phase: "move", x: 0, y: 0 });
+    const up = () => {
       card.removeEventListener("pointermove", move);
       card.removeEventListener("pointerup", up);
-      api.drag({ phase: "end", x: ev.screenX, y: ev.screenY });
+      card.removeEventListener("pointercancel", up);
+      api.drag({ phase: "end", x: 0, y: 0 });
     };
     card.addEventListener("pointermove", move);
     card.addEventListener("pointerup", up);
+    card.addEventListener("pointercancel", up);
   });
   opacity.addEventListener("input", () => api.setOpacity(Number(opacity.value)));
 }

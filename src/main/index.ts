@@ -6,7 +6,8 @@ import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerM
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { APP_USER_MODEL_ID, CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
+import { APP_USER_MODEL_ID, CALLBACK_PORT, OVERLAY_HEIGHT, OVERLAY_WIDTH, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
+import { overlayDragBounds, snapDip } from "../shared/overlay-metrics";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
@@ -30,7 +31,8 @@ import { WhoopClient } from "./whoop-client";
 import { WhoopSession } from "./whoop-session";
 
 const screenshotPath = readArg("--screenshot");
-if (screenshotPath) {
+const dragTestPath = readArg("--drag-test");
+if (screenshotPath || dragTestPath) {
   app.disableHardwareAcceleration();
   app.commandLine.appendSwitch("disable-gpu");
   app.commandLine.appendSwitch("no-sandbox");
@@ -211,7 +213,7 @@ async function start(): Promise<void> {
   createWindow(controller);
   createBpmOverlay({
     controller,
-    screenshot: screenshotPath != null,
+    screenshot: screenshotPath != null || dragTestPath != null,
     isQuitting: () => quitting,
     getState: () => latestState,
   });
@@ -227,6 +229,9 @@ async function start(): Promise<void> {
 
   await controller.refresh();
 
+  if (dragTestPath) {
+    await runOverlayDragTest(dragTestPath);
+  }
   if (screenshotPath && win) {
     await captureAndQuit(win, screenshotPath);
   }
@@ -294,7 +299,7 @@ function createWindow(controller: WidgetController): void {
   if (frame.maximized) win.maximize();
 
   win.on("close", (event) => {
-    if (quitting || screenshotPath) return;
+    if (quitting || screenshotPath || dragTestPath) return;
     event.preventDefault();
     win?.minimize();
   });
@@ -790,6 +795,81 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runOverlayDragTest(dest: string): Promise<void> {
+  const started = Date.now();
+  let overlay: BrowserWindow | null = null;
+  while (Date.now() - started < 8000) {
+    overlay = bpmOverlayWindow();
+    if (overlay && !overlay.isDestroyed() && !overlay.webContents.isLoading() && overlay.isVisible()) break;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  if (!overlay || overlay.isDestroyed()) {
+    fs.writeFileSync(dest, JSON.stringify({ ok: false, reason: "no overlay" }));
+    app.exit(1);
+    return;
+  }
+  const before = overlay.getBounds();
+  let thrown: string | null = null;
+  const onError = (error: Error) => {
+    thrown = error.stack ?? error.message;
+  };
+  process.on("uncaughtException", onError);
+  try {
+    await overlay.webContents.executeJavaScript(`
+      const drag = window.overlay.drag.bind(window.overlay);
+      drag({ phase: "start", x: 1.5, y: 2.25 });
+      drag({ phase: "move", x: 12.8, y: NaN });
+      drag({ phase: "move", x: "bad", y: 4 });
+      drag({ phase: "move", x: Infinity, y: -687 });
+      drag({ phase: "end", x: 0, y: 0 });
+      true
+    `);
+  } catch (error) {
+    thrown = error instanceof Error ? error.message : String(error);
+  }
+  const scale = screen.getPrimaryDisplay().scaleFactor || 1;
+  const work = screen.getPrimaryDisplay().workArea;
+  const size = { width: snapDip(OVERLAY_WIDTH, scale), height: snapDip(OVERLAY_HEIGHT, scale) };
+  const next = overlayDragBounds(
+    { x: before.x, y: before.y },
+    { x: 200, y: 200 },
+    { x: 240.6, y: 200 - 900 },
+    size,
+    work,
+  );
+  if (next && !overlay.isDestroyed()) {
+    try {
+      overlay.setBounds(next);
+    } catch (error) {
+      thrown = error instanceof Error ? error.message : String(error);
+    }
+  }
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const after = overlay.isDestroyed() ? before : overlay.getBounds();
+  const dpr = overlay.isDestroyed() ? null : await overlay.webContents.executeJavaScript("window.devicePixelRatio");
+  process.off("uncaughtException", onError);
+  const report = {
+    ok:
+      thrown == null &&
+      next != null &&
+      Math.abs(after.width - size.width) <= 2 &&
+      Math.abs(after.height - size.height) <= 2 &&
+      after.width < 600 &&
+      after.y > -2,
+    thrown,
+    before,
+    after,
+    next,
+    dpr,
+    scale,
+    movedX: after.x - before.x,
+    movedY: after.y - before.y,
+  };
+  fs.writeFileSync(dest, JSON.stringify(report, null, 2));
+  console.error("[whoop-widget] drag test", JSON.stringify(report));
+  app.exit(report.ok ? 0 : 1);
 }
 
 function readArg(flag: string): string | null {
