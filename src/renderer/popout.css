@@ -86,16 +86,17 @@ html, body {
   transform-origin: 52px 52px;
   filter: drop-shadow(0 0 4px rgba(58, 212, 255, 0.9));
 }
-.pullup { width: 24px; height: 24px; color: #e7eef4; }
+.pullup { width: 28px; height: 28px; color: #e7eef4; }
+.disc .stack { gap: 1px; }
 .pullup path,
 .pullup circle {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 2.3px;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.disc .strain { font-size: 30px; }
+.disc .strain { font-size: 28px; }
 .pin-btn {
   position: absolute;
   top: 6px;

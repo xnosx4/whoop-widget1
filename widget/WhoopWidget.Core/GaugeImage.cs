@@ -302,15 +302,22 @@ public static class GaugeImage
 
     static void DrawPullUp(SKCanvas canvas, SKPaint pen, int size)
     {
-        canvas.DrawLine(IconX(1.4f, size), IconX(1.8f, size), IconX(14.6f, size), IconX(1.8f, size), pen);
-        canvas.DrawLine(IconX(5f, size), IconX(1.8f, size), IconX(2.6f, size), IconX(5.2f, size), pen);
-        canvas.DrawLine(IconX(2.6f, size), IconX(5.2f, size), IconX(5.6f, size), IconX(7.8f, size), pen);
-        canvas.DrawLine(IconX(11f, size), IconX(1.8f, size), IconX(13.4f, size), IconX(5.2f, size), pen);
-        canvas.DrawLine(IconX(13.4f, size), IconX(5.2f, size), IconX(10.4f, size), IconX(7.8f, size), pen);
-        canvas.DrawCircle(IconX(8f, size), IconX(5.2f, size), IconR(1.15f, size), pen);
-        canvas.DrawLine(IconX(8f, size), IconX(6.4f, size), IconX(8f, size), IconX(10.2f, size), pen);
-        canvas.DrawLine(IconX(8f, size), IconX(10.2f, size), IconX(6.2f, size), IconX(14.2f, size), pen);
-        canvas.DrawLine(IconX(8f, size), IconX(10.2f, size), IconX(9.8f, size), IconX(14.2f, size), pen);
+        using var bold = new SKPaint
+        {
+            IsAntialias = pen.IsAntialias,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(pen.StrokeWidth * 1.45f, size <= 26 ? 2f : 3.2f),
+            StrokeCap = SKStrokeCap.Round,
+            StrokeJoin = SKStrokeJoin.Round,
+            Color = pen.Color,
+        };
+        canvas.DrawLine(IconX(1.2f, size), IconX(2f, size), IconX(14.8f, size), IconX(2f, size), bold);
+        canvas.DrawLine(IconX(4.6f, size), IconX(2f, size), IconX(4.6f, size), IconX(4.4f, size), bold);
+        canvas.DrawLine(IconX(11.4f, size), IconX(2f, size), IconX(11.4f, size), IconX(4.4f, size), bold);
+        canvas.DrawCircle(IconX(8f, size), IconX(6.2f, size), IconR(1.7f, size), bold);
+        canvas.DrawLine(IconX(8f, size), IconX(8f, size), IconX(8f, size), IconX(11f, size), bold);
+        canvas.DrawLine(IconX(8f, size), IconX(11f, size), IconX(5.4f, size), IconX(14.6f, size), bold);
+        canvas.DrawLine(IconX(8f, size), IconX(11f, size), IconX(10.6f, size), IconX(14.6f, size), bold);
     }
 
     static void DrawShoe(SKCanvas canvas, SKPaint pen, int size)
