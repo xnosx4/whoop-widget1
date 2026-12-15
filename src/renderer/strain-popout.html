@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'" />
+    <title>Strain pop-out</title>
+    <link rel="stylesheet" href="./popout.css" />
+  </head>
+  <body data-popout="strain">
+    <div id="card" class="card">
+      <div class="disc" aria-hidden="false">
+        <svg class="ring" viewBox="0 0 118 118" aria-hidden="true">
+          <circle class="track" cx="59" cy="59" r="52"></circle>
+          <circle id="strainArc" class="value" cx="59" cy="59" r="52"></circle>
+        </svg>
+        <div class="stack">
+          <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 16.5 8.2 9.2 12 13.4 16.4 6.2 21 16.5" />
+          </svg>
+          <div id="strain" class="strain">—</div>
+        </div>
+      </div>
+      <p id="lockHint" class="lock-hint" hidden>Hover the Strain pop-out and click the pin to unpin.</p>
+      <button type="button" id="pinBtn" class="pin-btn" aria-label="Pin Strain pop-out" title="Pin Strain pop-out">
+        <svg viewBox="6 1.5 12 21" aria-hidden="true">
+          <circle class="pin-head" cx="12" cy="6.2" r="4"></circle>
+          <path class="pin-needle" d="M12 10.2v10.2"></path>
+        </svg>
+      </button>
+    </div>
+    <script src="./popout.js"></script>
+  </body>
+</html>

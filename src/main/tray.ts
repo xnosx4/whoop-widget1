@@ -11,6 +11,10 @@ export function buildTrayMenu(input: {
   demoMode: boolean;
   overlayEnabled: boolean;
   overlayClickThrough: boolean;
+  bpmPopoutEnabled: boolean;
+  bpmPopoutPinned: boolean;
+  strainPopoutEnabled: boolean;
+  strainPopoutPinned: boolean;
   onToggleVisible: () => void;
   onAlwaysOnTop: (value: boolean) => void;
   onOpacity: (percent: number) => void;
@@ -19,6 +23,10 @@ export function buildTrayMenu(input: {
   onDemoMode: (value: boolean) => void;
   onOverlay: (value: boolean) => void;
   onOverlayClickThrough: (value: boolean) => void;
+  onBpmPopout: (value: boolean) => void;
+  onBpmPopoutPinned: (value: boolean) => void;
+  onStrainPopout: (value: boolean) => void;
+  onStrainPopoutPinned: (value: boolean) => void;
   onSettings: () => void;
   onQuit: () => void;
 }): Menu {
@@ -67,16 +75,40 @@ export function buildTrayMenu(input: {
       click: (item) => input.onDemoMode(item.checked),
     },
     {
-      label: "Show mini widget (BPM, Recovery, Sleep)",
+      label: "Show Mini widget",
       type: "checkbox",
       checked: input.overlayEnabled,
       click: (item) => input.onOverlay(item.checked),
     },
     {
-      label: input.overlayClickThrough ? "Unpin mini widget" : "Pin mini widget",
+      label: input.overlayClickThrough ? "Unpin Mini widget" : "Pin Mini widget",
       type: "checkbox",
       checked: input.overlayClickThrough,
       click: (item) => input.onOverlayClickThrough(item.checked),
+    },
+    {
+      label: "Show BPM pop-out",
+      type: "checkbox",
+      checked: input.bpmPopoutEnabled,
+      click: (item) => input.onBpmPopout(item.checked),
+    },
+    {
+      label: input.bpmPopoutPinned ? "Unpin BPM pop-out" : "Pin BPM pop-out",
+      type: "checkbox",
+      checked: input.bpmPopoutPinned,
+      click: (item) => input.onBpmPopoutPinned(item.checked),
+    },
+    {
+      label: "Show Strain pop-out",
+      type: "checkbox",
+      checked: input.strainPopoutEnabled,
+      click: (item) => input.onStrainPopout(item.checked),
+    },
+    {
+      label: input.strainPopoutPinned ? "Unpin Strain pop-out" : "Pin Strain pop-out",
+      type: "checkbox",
+      checked: input.strainPopoutPinned,
+      click: (item) => input.onStrainPopoutPinned(item.checked),
     },
     { type: "separator" },
     { label: "Settings", click: input.onSettings },

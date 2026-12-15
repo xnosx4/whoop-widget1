@@ -33,6 +33,12 @@ export const OVERLAY_WIDTH = 340;
 export const OVERLAY_HEIGHT = 84;
 export const OVERLAY_MIN_WIDTH = OVERLAY_WIDTH;
 export const OVERLAY_MIN_HEIGHT = OVERLAY_HEIGHT;
+export const MINI_WIDGET_NAME = "Mini widget";
+export const BPM_POPOUT_NAME = "BPM pop-out";
+export const STRAIN_POPOUT_NAME = "Strain pop-out";
+/** Fixed DIP size of each single-metric pop-out. It is not resizable. */
+export const POPOUT_WIDTH = 168;
+export const POPOUT_HEIGHT = 168;
 export const DEFAULT_OVERLAY_SHORTCUT = "CommandOrControl+Shift+H";
 /** Shown in Demo Mode so the heart-rate tile and overlay can be previewed without a strap. */
 export const DEMO_LIVE_BPM = 162;

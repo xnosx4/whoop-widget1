@@ -13,6 +13,28 @@ import { emptyHealth } from "../src/shared/health";
 import { emptySleepDetail } from "../src/shared/sleep-detail";
 import type { AppState } from "../src/shared/types";
 
+test("existing mini widget settings stay put when pop-outs are added", () => {
+  const saved = normalizeSettings({
+    overlayOpacity: 40,
+    overlayX: 120,
+    overlayY: 48,
+    overlayEnabled: true,
+    opacity: 70,
+  });
+  assert.equal(saved.overlayOpacity, 40);
+  assert.equal(saved.overlayX, 120);
+  assert.equal(saved.overlayY, 48);
+  assert.equal(saved.overlayEnabled, true);
+  assert.equal(saved.opacity, 70);
+  assert.equal(saved.bpmPopoutEnabled, false);
+  assert.equal(saved.bpmPopoutOpacity, 100);
+  assert.equal(saved.bpmPopoutX, null);
+  assert.equal(saved.strainPopoutOpacity, 100);
+  assert.equal(saved.strainPopoutEnabled, false);
+  assert.notEqual(saved.bpmPopoutOpacity, saved.overlayOpacity);
+  assert.notEqual(saved.opacity, saved.overlayOpacity);
+});
+
 test("settings drop secrets and repair bad values", () => {
   const settings = normalizeSettings({
     clientSecret: "nope",
@@ -179,6 +201,12 @@ test("presentation falls back to calories and surfaces connection errors", () =>
     overlayShowBpm: true,
     overlayShowRecovery: true,
     overlayShowSleep: true,
+    bpmPopoutEnabled: false,
+    bpmPopoutOpacity: 100,
+    bpmPopoutPinned: false,
+    strainPopoutEnabled: false,
+    strainPopoutOpacity: 100,
+    strainPopoutPinned: false,
     alwaysOnTop: false,
     aboveFullscreen: false,
     showOnScreensaver: false,

@@ -12,6 +12,9 @@ function copyStatic() {
   copyFile(path.join(root, "src/renderer/styles.css"), path.join(root, "dist/renderer/styles.css"));
   copyFile(path.join(root, "src/renderer/overlay.html"), path.join(root, "dist/renderer/overlay.html"));
   copyFile(path.join(root, "src/renderer/overlay.css"), path.join(root, "dist/renderer/overlay.css"));
+  copyFile(path.join(root, "src/renderer/popout.css"), path.join(root, "dist/renderer/popout.css"));
+  copyFile(path.join(root, "src/renderer/bpm-popout.html"), path.join(root, "dist/renderer/bpm-popout.html"));
+  copyFile(path.join(root, "src/renderer/strain-popout.html"), path.join(root, "dist/renderer/strain-popout.html"));
   copyFile(path.join(root, "assets/icon.png"), path.join(root, "dist/assets/icon.png"));
   copyFile(path.join(root, "assets/tray.png"), path.join(root, "dist/assets/tray.png"));
 

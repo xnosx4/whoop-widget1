@@ -37,6 +37,9 @@ const api: WhoopBridge = {
   setOverlayShortcut: (shortcut) =>
     ipcRenderer.invoke(CHANNELS.overlayShortcut, shortcut) as Promise<{ ok: boolean; message: string | null; state: AppState }>,
   setOverlayParts: (parts) => ipcRenderer.invoke(CHANNELS.overlayParts, parts) as Promise<AppState>,
+  setPopoutEnabled: (id, value) => ipcRenderer.invoke(CHANNELS.popoutEnabled, { id, value }) as Promise<AppState>,
+  setPopoutOpacity: (id, percent) => ipcRenderer.invoke(CHANNELS.popoutOpacity, { id, percent }) as Promise<AppState>,
+  setPopoutPinned: (id, value) => ipcRenderer.invoke(CHANNELS.popoutPinned, { id, value }) as Promise<AppState>,
   chooseBluetoothDevice: (id) => ipcRenderer.send(CHANNELS.bluetoothChoose, id),
   cancelBluetooth: () => ipcRenderer.send(CHANNELS.bluetoothCancel),
   onBluetoothDevices: (listener) => subscribe<BluetoothChoice[]>(CHANNELS.bluetoothDevices, listener),

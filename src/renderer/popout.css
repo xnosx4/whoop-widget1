@@ -1,0 +1,125 @@
+@font-face {
+  font-family: "Inter";
+  src: url("./fonts/inter-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: #f4f7f8;
+  font-family: Inter, "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 168px;
+  height: 168px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 14, 18, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.card.disconnected { opacity: 0.92; }
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.heart { width: 28px; height: 28px; color: #ff7d8a; }
+.heart path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.heart.pulse { animation: beat 0.85s ease-in-out infinite; }
+.bpm, .strain {
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 #000;
+}
+.label {
+  color: #c5ced6;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 #000;
+}
+.disc {
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: #101218;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.ring { position: absolute; inset: 0; width: 118px; height: 118px; }
+.ring circle { fill: none; stroke-width: 3; }
+.ring .track { stroke: rgba(255, 255, 255, 0.14); }
+.ring .value {
+  stroke: #3ad4ff;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 59px 59px;
+  filter: drop-shadow(0 0 4px rgba(58, 212, 255, 0.9));
+}
+.mark { width: 22px; height: 22px; color: #d5dee6; }
+.mark path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.disc .strain { font-size: 28px; }
+.pin-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #f4f7f8;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+}
+.card:hover .pin-btn,
+.card.show-tools .pin-btn,
+.card:focus-within .pin-btn,
+.pin-btn.show { opacity: 1; pointer-events: auto; }
+.pin-btn svg { display: block; width: 18px; height: 18px; }
+.pin-head, .pin-needle { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.pin-btn.pinned .pin-head { fill: currentColor; }
+.lock-hint {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.3;
+  text-align: center;
+  text-shadow: 0 1px 0 #000;
+}
+@keyframes beat {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.16); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heart.pulse { animation: none; }
+}

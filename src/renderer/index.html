@@ -274,13 +274,13 @@
           <p class="hint">Fades the card background. Numbers and rings stay solid. The window stays on the taskbar and can still be dragged.</p>
         </div>
         <label class="switch-row">
-          <span class="switch-title">Live BPM overlay</span>
+          <span class="switch-title">Mini widget</span>
           <span class="switch">
-            <input id="overlayToggle" type="checkbox" role="switch" />
+            <input id="overlayToggle" type="checkbox" role="switch" aria-label="Mini widget" />
             <span class="switch-ui" aria-hidden="true"></span>
           </span>
         </label>
-        <p class="hint">A small heart-rate window stays above borderless fullscreen apps. A game that uses exclusive fullscreen can still cover it. Shortcut shows and hides it.</p>
+        <p class="hint">Mini widget stays above borderless fullscreen apps. A game that uses exclusive fullscreen can still cover it. Ctrl+Shift+H shows and hides it. Ctrl+Shift+L pins it.</p>
         <label class="switch-row">
           <span class="switch-title">Show BPM</span>
           <span class="switch">
@@ -303,7 +303,7 @@
           </span>
         </label>
         <label class="switch-row">
-          <span class="switch-title">Pin mini widget</span>
+          <span class="switch-title">Pin Mini widget</span>
           <span class="switch">
             <input id="overlayClickToggle" type="checkbox" role="switch" />
             <span class="switch-ui" aria-hidden="true"></span>
@@ -311,9 +311,9 @@
         </label>
         <div class="field">
           <div class="field-label">
-            <span class="field-label-name"><span>Overlay shortcut</span></span>
+            <span class="field-label-name"><span>Mini widget shortcut</span></span>
           </div>
-          <input id="overlayShortcut" spellcheck="false" value="CommandOrControl+Shift+H" aria-label="Overlay shortcut" />
+          <input id="overlayShortcut" spellcheck="false" value="CommandOrControl+Shift+H" aria-label="Mini widget shortcut" />
           <p class="fine-print" id="overlayShortcutHint"></p>
         </div>
         <div class="field">
@@ -322,6 +322,34 @@
             <span id="overlayOpacityValue">100%</span>
           </div>
           <input id="overlayOpacity" type="range" min="20" max="100" step="1" value="100" aria-label="Mini widget opacity" />
+        </div>
+        <label class="switch-row">
+          <span class="switch-title">BPM pop-out</span>
+          <span class="switch">
+            <input id="bpmPopoutToggle" type="checkbox" role="switch" aria-label="BPM pop-out" />
+            <span class="switch-ui" aria-hidden="true"></span>
+          </span>
+        </label>
+        <div class="field">
+          <div class="field-label">
+            <span class="field-label-name"><span>BPM pop-out opacity</span></span>
+            <span id="bpmPopoutOpacityValue">100%</span>
+          </div>
+          <input id="bpmPopoutOpacity" type="range" min="20" max="100" step="1" value="100" aria-label="BPM pop-out opacity" />
+        </div>
+        <label class="switch-row">
+          <span class="switch-title">Strain pop-out</span>
+          <span class="switch">
+            <input id="strainPopoutToggle" type="checkbox" role="switch" aria-label="Strain pop-out" />
+            <span class="switch-ui" aria-hidden="true"></span>
+          </span>
+        </label>
+        <div class="field">
+          <div class="field-label">
+            <span class="field-label-name"><span>Strain pop-out opacity</span></span>
+            <span id="strainPopoutOpacityValue">100%</span>
+          </div>
+          <input id="strainPopoutOpacity" type="range" min="20" max="100" step="1" value="100" aria-label="Strain pop-out opacity" />
         </div>
         <label class="switch-row">
           <span class="switch-title">
