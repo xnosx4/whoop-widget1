@@ -2,7 +2,7 @@
 
 An unofficial Windows app for today's recovery, day strain, and sleep. It works with a WHOOP account. It is not affiliated with, endorsed by, or supported by WHOOP.
 
-The app is a small window and a tray icon. A matching tile can sit on the Windows 11 lock screen, next to Weather. Each person creates their own free WHOOP developer app and pastes that app's client ID and secret into this program. Those values stay on that PC.
+The app is a small window that stays on the taskbar. Minimize, and the window's close button, both minimize it. Quit is Ctrl+Q, or Quit on the tray icon. The tray is an extra way to show or quit the app. A matching tile can sit on the Windows 11 lock screen, next to Weather. Each person creates their own free WHOOP developer app and pastes that app's client ID and secret into this program. Those values stay on that PC.
 
 ## Install
 

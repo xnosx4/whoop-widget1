@@ -27,7 +27,7 @@ export function buildTrayMenu(input: {
     click: (item) => input.onPresence(key, item.checked),
   });
   const template: MenuItemConstructorOptions[] = [
-    { label: input.visible ? "Hide" : "Show", click: input.onToggleVisible },
+    { label: "Show", click: input.onToggleVisible },
     { type: "separator" },
     {
       label: "Always on Top",

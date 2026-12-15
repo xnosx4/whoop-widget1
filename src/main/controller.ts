@@ -117,12 +117,6 @@ export class WidgetController {
     });
   }
 
-  consumeTrayHint(): boolean {
-    if (this.settings.sawTrayHint) return false;
-    this.settings = this.deps.store.save({ ...this.settings, sawTrayHint: true });
-    return true;
-  }
-
   refresh(): Promise<AppState> {
     return this.enqueue(() => this.refreshUnlocked());
   }

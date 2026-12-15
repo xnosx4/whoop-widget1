@@ -2,7 +2,7 @@
  * Electron entry: frameless window, tray, and the local WHOOP sign-in server.
  * The page talks to this process only through the preload bridge.
  */
-import { app, BrowserWindow, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, shell } from "electron";
+import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, shell } from "electron";
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
@@ -93,15 +93,26 @@ if (!gotLock) {
   app.on("second-instance", (_event, argv) => {
     const url = argv.find((arg) => arg.startsWith(`${STORE_PROTOCOL}:`));
     if (url) deliverProtocol(url);
-    win?.show();
-    win?.focus();
+    revealWindow();
   });
   app.whenReady().then(() => {
     void start();
   });
 }
 
+function installAppMenu(): void {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: "File",
+        submenu: [{ label: "Quit", accelerator: "CommandOrControl+Q", click: () => quitApp() }],
+      },
+    ]),
+  );
+}
+
 async function start(): Promise<void> {
+  installAppMenu();
   const userData = app.getPath("userData");
   enableAutostartOnce(userData);
   const settingsStore = new SettingsStore(path.join(userData, "settings.json"));
@@ -226,8 +237,7 @@ function createWindow(controller: WidgetController): void {
     resizable: false,
     maximizable: false,
     fullscreenable: false,
-    minimizable: false,
-    skipTaskbar: true,
+    minimizable: true,
     alwaysOnTop: settings.alwaysOnTop,
     backgroundColor: "#07080a",
     autoHideMenuBar: true,
@@ -256,11 +266,9 @@ function createWindow(controller: WidgetController): void {
   });
 
   win.on("close", (event) => {
-    if (quitting || screenshotPath || !tray) return;
+    if (quitting || screenshotPath) return;
     event.preventDefault();
-    win?.hide();
-    showTrayHint(controller);
-    publish(controller.getState(), controller);
+    win?.minimize();
   });
 
   win.on("show", () => {
@@ -357,14 +365,7 @@ function publish(state: AppState, controller: WidgetController): void {
       showOnLockScreen: state.showOnLockScreen,
       everyDesktop: state.everyDesktop,
       demoMode: state.demoMode,
-      onToggleVisible: () => {
-        if (!win) return;
-        if (win.isVisible()) win.hide();
-        else {
-          win.show();
-          win.focus();
-        }
-      },
+      onToggleVisible: () => revealWindow(),
       onAlwaysOnTop: (value) => {
         void controller.setAlwaysOnTop(value);
       },
@@ -378,14 +379,10 @@ function publish(state: AppState, controller: WidgetController): void {
         void controller.setDemoMode(value);
       },
       onSettings: () => {
-        win?.show();
-        win?.focus();
+        revealWindow();
         win?.webContents.send(CHANNELS.openSettingsEvent);
       },
-      onQuit: () => {
-        quitting = true;
-        app.quit();
-      },
+      onQuit: () => quitApp(),
     }),
   );
 }
@@ -399,13 +396,16 @@ function arm(minutes: number, controller: WidgetController): void {
   }, minutes * 60_000);
 }
 
-function showTrayHint(controller: WidgetController): void {
-  if (process.platform !== "win32" || !tray) return;
-  if (!controller.consumeTrayHint()) return;
-  tray.displayBalloon({
-    title: "Strap Stats",
-    content: "The widget is still running in the system tray. Right-click the icon to quit.",
-  });
+function revealWindow(): void {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function quitApp(): void {
+  quitting = true;
+  app.quit();
 }
 
 function wireIpc(controller: WidgetController): void {
@@ -425,8 +425,8 @@ function wireIpc(controller: WidgetController): void {
   ipcMain.handle(CHANNELS.connect, () => controller.connect());
   ipcMain.handle(CHANNELS.disconnect, () => controller.disconnect());
   ipcMain.handle(CHANNELS.hide, () => {
-    win?.hide();
-    showTrayHint(controller);
+    if (!win || win.isDestroyed() || win.isMinimized()) return;
+    win.minimize();
   });
   ipcMain.handle(CHANNELS.copyText, (_event, value: unknown) => {
     if (typeof value === "string") clipboard.writeText(value.slice(0, 500));
@@ -490,5 +490,5 @@ app.on("window-all-closed", () => {
 });
 
 app.on("activate", () => {
-  win?.show();
+  revealWindow();
 });
