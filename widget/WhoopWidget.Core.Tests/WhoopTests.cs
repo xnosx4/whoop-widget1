@@ -144,6 +144,8 @@ public class CardTests
         Assert.Contains("data:image/png;base64,", card.DataJson, StringComparison.Ordinal);
         Assert.DoesNotContain("Not Shown", card.DataJson, StringComparison.Ordinal);
         Assert.Contains("style-glossy", WidgetCard.Template, StringComparison.Ordinal);
+        Assert.Contains("\"color\": \"light\"", WidgetCard.Template, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"color\": \"dark\"", card.DataJson, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -151,9 +153,9 @@ public class CardTests
     {
         var low = ArtModel.From(WhoopData.Demo with { Recovery = 18 }, "Updated just now");
         var high = ArtModel.From(WhoopData.Demo with { Recovery = 78 }, "Updated just now");
-        var lowPng = GaugeImage.Png(WidgetVisualStyle.Glossy, low, GaugeImage.SmallWidth, GaugeImage.SmallHeight);
-        var highPng = GaugeImage.Png(WidgetVisualStyle.Glossy, high, GaugeImage.SmallWidth, GaugeImage.SmallHeight);
-        Assert.Equal(GaugeImage.SmallWidth, SkiaSharp.SKBitmap.Decode(lowPng).Width);
+        var lowPng = GaugeImage.RingPng(WidgetVisualStyle.Glass, low.Recovery, GaugeImage.ColorForZone(low.Zone), GaugeImage.SmallRing);
+        var highPng = GaugeImage.RingPng(WidgetVisualStyle.Glass, high.Recovery, GaugeImage.ColorForZone(high.Zone), GaugeImage.SmallRing);
+        Assert.Equal(GaugeImage.SmallRing, SkiaSharp.SKBitmap.Decode(lowPng).Width);
         Assert.True(Reddish(lowPng) > Reddish(highPng));
         Assert.True(Greenish(highPng) > Greenish(lowPng));
     }

@@ -6,40 +6,92 @@ Directory.CreateDirectory(output);
 
 var low = Sample(18, 5.6, 51, (6 * 60 + 15) * 60_000);
 var high = Sample(78, 12.4, 91, (7 * 60 + 42) * 60_000);
-var styles = new[]
-{
-    WidgetVisualStyle.Glossy,
-    WidgetVisualStyle.Glass,
-    WidgetVisualStyle.Dial,
-    WidgetVisualStyle.Pills,
-};
+using var face = SKTypeface.FromFile("widget/WhoopWidget.Core/Fonts/Inter-SemiBold.ttf") ?? SKTypeface.Default;
 
 foreach (var (label, model) in new[] { ("18", low), ("78", high) })
 {
-    var frames = new List<byte[]>();
-    foreach (var style in styles)
-    {
-        if (style == WidgetVisualStyle.Glass) continue;
-        foreach (var scale in new[] { 1, 2 })
-        {
-            var art = GaugeImage.Png(style, model, GaugeImage.SmallWidth * GaugeImage.RenderScale, GaugeImage.SmallHeight * GaugeImage.RenderScale);
-            var framed = Frame(art, scale, lightCard: true);
-            var name = WidgetStyles.Name(style) + "-" + label + "-" + scale + "x.png";
-            File.WriteAllBytes(Path.Combine(output, name), framed);
-            if (scale == 2) frames.Add(framed);
-        }
-    }
-    foreach (var scale in new[] { 1, 2 })
-    {
-        var art = GaugeImage.Png(WidgetVisualStyle.Glass, model, GaugeImage.SmallWidth * GaugeImage.RenderScale, GaugeImage.SmallHeight * GaugeImage.RenderScale);
-        var framed = Frame(art, scale, lightCard: true);
-        File.WriteAllBytes(Path.Combine(output, "glass-" + label + "-" + scale + "x.png"), framed);
-        if (scale == 2) frames.Insert(1, framed);
-    }
-    File.WriteAllBytes(Path.Combine(output, "comparison-" + label + ".png"), Row(frames, styles));
+    var card = SimulateHost(model, face);
+    File.WriteAllBytes(Path.Combine(output, "glass-" + label + "-1x.png"), card);
+    File.WriteAllBytes(Path.Combine(output, "glass-" + label + "-crop.png"), Crop(card, 8, 28, 100, 100));
+    File.WriteAllBytes(Path.Combine(output, "glass-" + label + "-2x.png"), Magnify(card, 2));
 }
 
 Console.WriteLine("Wrote previews to " + Path.GetFullPath(output));
+
+static byte[] SimulateHost(ArtModel model, SKTypeface face)
+{
+    const int width = 300;
+    const int height = 146;
+    var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+    using var surface = SKSurface.Create(info);
+    var canvas = surface.Canvas;
+    DrawWallpaper(canvas, width, height, 1);
+    var plate = new SKRoundRect(SKRect.Create(0, 0, width, height), 16, 16);
+    using (var fill = new SKPaint { IsAntialias = true, Color = new SKColor(214, 220, 228, 214) })
+        canvas.DrawRoundRect(plate, fill);
+    using (var edge = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1, Color = new SKColor(255, 255, 255, 170) })
+        canvas.DrawRoundRect(plate, edge);
+    using var title = new SKPaint { IsAntialias = true, Color = new SKColor(24, 28, 34), TextSize = 13, Typeface = face, HintingLevel = SKPaintHinting.Full };
+    canvas.DrawCircle(16, 20, 4.5f, new SKPaint { Color = new SKColor(47, 224, 154), IsAntialias = true });
+    canvas.DrawText("WHOOP", 26, 25, title);
+
+    var rings = new (double progress, SKColor color, string value, string label)[]
+    {
+        (model.Recovery, GaugeImage.ColorForZone(model.Zone), model.RecoveryValue, "REC"),
+        (model.Strain, GaugeImage.StrainPaint, model.StrainValue, "STR"),
+        (model.Sleep, GaugeImage.SleepPaint, model.SleepValue, model.SleepCaption),
+    };
+    for (var i = 0; i < rings.Length; i++)
+    {
+        var png = GaugeImage.RingPng(WidgetVisualStyle.Glass, rings[i].progress, rings[i].color, GaugeImage.SmallRing);
+        using var bitmap = SKBitmap.Decode(png);
+        var x = 12 + i * 96;
+        const int y = 32;
+        canvas.DrawBitmap(bitmap, x, y);
+        DrawHostText(canvas, face, rings[i].value, x + 44, y + 36, 22, SKColors.White);
+        DrawHostText(canvas, face, rings[i].label, x + 44, y + 50, 10, SKColors.White);
+    }
+    DrawHostText(canvas, face, model.Updated, width / 2f, 136, 13, new SKColor(24, 28, 34));
+    using var image = surface.Snapshot();
+    using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+    return data.ToArray();
+}
+
+static void DrawHostText(SKCanvas canvas, SKTypeface face, string text, float x, float baseline, float size, SKColor color)
+{
+    using var paint = new SKPaint
+    {
+        IsAntialias = true,
+        HintingLevel = SKPaintHinting.Full,
+        Color = color,
+        Typeface = face,
+        TextSize = size,
+        TextAlign = SKTextAlign.Center,
+        FakeBoldText = false,
+    };
+    canvas.DrawText(text, x, baseline, paint);
+}
+
+static byte[] Crop(byte[] png, int x, int y, int width, int height)
+{
+    using var bitmap = SKBitmap.Decode(png);
+    using var subset = new SKBitmap(width, height);
+    bitmap.ExtractSubset(subset, SKRectI.Create(x, y, width, height));
+    using var image = SKImage.FromBitmap(subset);
+    using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+    return data.ToArray();
+}
+
+static byte[] Magnify(byte[] png, int factor)
+{
+    using var bitmap = SKBitmap.Decode(png);
+    var info = new SKImageInfo(bitmap.Width * factor, bitmap.Height * factor);
+    using var surface = SKSurface.Create(info);
+    surface.Canvas.DrawBitmap(bitmap, SKRect.Create(0, 0, info.Width, info.Height), new SKPaint { FilterQuality = SKFilterQuality.None, IsAntialias = false });
+    using var image = surface.Snapshot();
+    using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+    return data.ToArray();
+}
 
 static ArtModel Sample(double recovery, double strain, double sleep, double sleepMs) =>
     ArtModel.From(new Metrics(null, recovery, strain, sleep, sleepMs, 42, 58, 15.2, 1800, false, false), "Updated just now");

@@ -65,6 +65,6 @@ test("the lock screen package declares a small widget and the install script", (
   assert.match(script, /nuget\.org/);
   assert.match(script, /WhoopWidget\*\.msix/);
   assert.match(script, /Skipping CurrentUser\\Root/);
-  assert.match(manifest, /1\.0\.2\.0/);
+  assert.match(manifest, /1\.0\.3\.0/);
   assert.match(script, /ForceUpdateFromAnyVersion/);
 });

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using SkiaSharp;
 
 namespace WhoopWidget;
 
@@ -23,20 +24,105 @@ public static class WidgetCard
           "$when": "${mode == \"connect\"}"
         },
         {
-          "type": "Image",
-          "url": "${art}",
-          "altText": "${speak}",
-          "width": "300px",
-          "height": "100px",
-          "$when": "${mode == \"art\" && $host.widgetSize == \"small\"}"
+          "type": "ColumnSet",
+          "spacing": "none",
+          "$when": "${mode == \"rings\" && $host.widgetSize == \"small\"}",
+          "columns": [
+            { "type": "Column", "width": "88px", "items": [ { "type": "Container", "minHeight": "88px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring1}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
+              { "type": "TextBlock", "text": "${value1}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false },
+              { "type": "TextBlock", "text": "${label1}", "size": "small", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+            ] } ] },
+            { "type": "Column", "width": "88px", "items": [ { "type": "Container", "minHeight": "88px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring2}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
+              { "type": "TextBlock", "text": "${value2}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false },
+              { "type": "TextBlock", "text": "${label2}", "size": "small", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+            ] } ] },
+            { "type": "Column", "width": "88px", "items": [ { "type": "Container", "minHeight": "88px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring3}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
+              { "type": "TextBlock", "text": "${value3}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false },
+              { "type": "TextBlock", "text": "${label3}", "size": "small", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+            ] } ] }
+          ]
         },
         {
-          "type": "Image",
-          "url": "${artMedium}",
-          "altText": "${speak}",
-          "width": "620px",
-          "height": "240px",
-          "$when": "${mode == \"art\" && $host.widgetSize != \"small\"}"
+          "type": "ColumnSet",
+          "spacing": "none",
+          "$when": "${mode == \"rings\" && $host.widgetSize != \"small\"}",
+          "columns": [
+            { "type": "Column", "width": "160px", "items": [ { "type": "Container", "minHeight": "160px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring1m}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
+              { "type": "TextBlock", "text": "${value1}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false },
+              { "type": "TextBlock", "text": "${label1}", "size": "medium", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+            ] } ] },
+            { "type": "Column", "width": "160px", "items": [ { "type": "Container", "minHeight": "160px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring2m}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
+              { "type": "TextBlock", "text": "${value2}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false },
+              { "type": "TextBlock", "text": "${label2}", "size": "medium", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+            ] } ] },
+            { "type": "Column", "width": "160px", "items": [ { "type": "Container", "minHeight": "160px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring3m}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
+              { "type": "TextBlock", "text": "${value3}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false },
+              { "type": "TextBlock", "text": "${label3}", "size": "medium", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+            ] } ] }
+          ]
+        },
+        {
+          "type": "ColumnSet",
+          "spacing": "none",
+          "$when": "${mode == \"dial\" && $host.widgetSize == \"small\"}",
+          "columns": [
+            { "type": "Column", "width": "88px", "items": [ { "type": "Container", "minHeight": "88px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring1}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
+              { "type": "TextBlock", "text": "${value1}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false },
+              { "type": "TextBlock", "text": "${label1}", "size": "small", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+            ] } ] },
+            { "type": "Column", "width": "stretch", "verticalContentAlignment": "center", "items": [
+              { "type": "ColumnSet", "spacing": "none", "columns": [
+                { "type": "Column", "width": "40px", "items": [ { "type": "Image", "url": "${ring2}", "width": "40px", "height": "40px", "altText": "Strain" } ] },
+                { "type": "Column", "width": "stretch", "verticalContentAlignment": "center", "items": [
+                  { "type": "TextBlock", "text": "${value2}", "weight": "bolder", "spacing": "none", "wrap": false },
+                  { "type": "TextBlock", "text": "${label2}", "size": "small", "spacing": "none", "wrap": false }
+                ] }
+              ] },
+              { "type": "ColumnSet", "spacing": "small", "columns": [
+                { "type": "Column", "width": "40px", "items": [ { "type": "Image", "url": "${ring3}", "width": "40px", "height": "40px", "altText": "Sleep" } ] },
+                { "type": "Column", "width": "stretch", "verticalContentAlignment": "center", "items": [
+                  { "type": "TextBlock", "text": "${value3}", "weight": "bolder", "spacing": "none", "wrap": false },
+                  { "type": "TextBlock", "text": "${label3}", "size": "small", "spacing": "none", "wrap": false }
+                ] }
+              ] }
+            ] }
+          ]
+        },
+        {
+          "type": "Container",
+          "spacing": "none",
+          "minHeight": "28px",
+          "verticalContentAlignment": "center",
+          "$when": "${mode == \"pills\"}",
+          "backgroundImage": { "url": "${ring1}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" },
+          "items": [ { "type": "ColumnSet", "columns": [
+            { "type": "Column", "width": "stretch", "items": [ { "type": "TextBlock", "text": "${label1}", "color": "light", "weight": "bolder", "spacing": "none" } ] },
+            { "type": "Column", "width": "auto", "items": [ { "type": "TextBlock", "text": "${value1}", "color": "light", "weight": "bolder", "horizontalAlignment": "right", "spacing": "none" } ] }
+          ] } ]
+        },
+        {
+          "type": "Container",
+          "spacing": "small",
+          "minHeight": "28px",
+          "verticalContentAlignment": "center",
+          "$when": "${mode == \"pills\"}",
+          "backgroundImage": { "url": "${ring2}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" },
+          "items": [ { "type": "ColumnSet", "columns": [
+            { "type": "Column", "width": "stretch", "items": [ { "type": "TextBlock", "text": "${label2}", "color": "light", "weight": "bolder", "spacing": "none" } ] },
+            { "type": "Column", "width": "auto", "items": [ { "type": "TextBlock", "text": "${value2}", "color": "light", "weight": "bolder", "horizontalAlignment": "right", "spacing": "none" } ] }
+          ] } ]
+        },
+        {
+          "type": "Container",
+          "spacing": "small",
+          "minHeight": "28px",
+          "verticalContentAlignment": "center",
+          "$when": "${mode == \"pills\"}",
+          "backgroundImage": { "url": "${ring3}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" },
+          "items": [ { "type": "ColumnSet", "columns": [
+            { "type": "Column", "width": "stretch", "items": [ { "type": "TextBlock", "text": "${label3}", "color": "light", "weight": "bolder", "spacing": "none" } ] },
+            { "type": "Column", "width": "auto", "items": [ { "type": "TextBlock", "text": "${value3}", "color": "light", "weight": "bolder", "horizontalAlignment": "right", "spacing": "none" } ] }
+          ] } ]
         },
         {
           "type": "ColumnSet",
@@ -82,16 +168,16 @@ public static class WidgetCard
           { "type": "Action.Execute", "title": "3D pills", "verb": "style-pills" },
           { "type": "Action.Execute", "title": "Text", "verb": "style-text" }
         ] },
-        { "type": "TextBlock", "text": "${updated}", "wrap": true, "size": "small", "isSubtle": true, "spacing": "small", "$when": "${mode != \"art\"}" }
+        { "type": "TextBlock", "text": "${updated}", "wrap": false, "size": "small", "horizontalAlignment": "center", "spacing": "small", "$when": "${mode != \"customize\"}" }
       ]
     }
     """;
 
     public static CardModel Connect(string message) =>
-        Build("connect", message, "\u2014", "unknown", "", "", "", "", "", "Not updated yet", placeholder: true, customState: "", art: "", artMedium: "");
+        Build("connect", message, "\u2014", "unknown", "", "", "", "", "", "Not updated yet", placeholder: true, customState: "");
 
     public static CardModel Customize() =>
-        Build("customize", "Choose a look", "", "unknown", "", "", "", "", "", "", placeholder: false, customState: "customize", art: "", artMedium: "");
+        Build("customize", "Choose a look", "", "unknown", "", "", "", "", "", "", placeholder: false, customState: "customize");
 
     public static CardModel From(
         ShareDocument document,
@@ -131,12 +217,10 @@ public static class WidgetCard
         var extra = "HRV " + Formatting.FormatWhole(metrics.HrvMs) + " ms \u00b7 RHR " + Formatting.FormatWhole(metrics.RestingHeartRate) + " bpm";
         var detail = "Resp. " + Formatting.FormatRespiratory(metrics.RespiratoryRate) + " rpm \u00b7 " + Formatting.FormatWhole(metrics.Calories) + " kcal";
         var updated = Formatting.FormatUpdated(updatedAt, now);
-        if (style == WidgetVisualStyle.Text)
-            return Build("text", "", recoveryText, zone, subtitle, strain, sleep, extra, detail, updated, placeholder, updatedAt ?? "", "", "");
         var art = ArtModel.From(metrics, updated);
-        var smallPng = GaugeImage.Png(style, art, GaugeImage.SmallWidth * GaugeImage.RenderScale, GaugeImage.SmallHeight * GaugeImage.RenderScale);
-        var mediumPng = GaugeImage.Png(style, art, GaugeImage.MediumWidth * GaugeImage.RenderScale, GaugeImage.MediumHeight * GaugeImage.RenderScale);
-        return Build("art", "", recoveryText, zone, subtitle, strain, sleep, extra, detail, updated, placeholder, updatedAt ?? "", GaugeImage.DataUri(smallPng), GaugeImage.DataUri(mediumPng));
+        if (style == WidgetVisualStyle.Text)
+            return Build("text", "", recoveryText, zone, subtitle, strain, sleep, extra, detail, updated, placeholder, updatedAt ?? "", art, empty: true);
+        return Build(style == WidgetVisualStyle.Pills ? "pills" : style == WidgetVisualStyle.Dial ? "dial" : "rings", "", recoveryText, zone, subtitle, strain, sleep, extra, detail, updated, placeholder, updatedAt ?? "", art, empty: false, style);
     }
 
     private static CardModel Build(
@@ -152,9 +236,45 @@ public static class WidgetCard
         string updated,
         bool placeholder,
         string customState,
-        string art,
-        string artMedium)
+        ArtModel? art = null,
+        bool empty = true,
+        WidgetVisualStyle style = WidgetVisualStyle.Text)
     {
+        var model = art ?? ArtModel.From(WhoopData.Demo, updated);
+        string Uri(byte[] png) => empty ? "" : GaugeImage.DataUri(png);
+        byte[] Ring(double progress, SKColor color, int size) =>
+            empty ? [] : GaugeImage.RingPng(style == WidgetVisualStyle.Glass ? WidgetVisualStyle.Glass : style, progress, color, size);
+        byte[] Bar(double progress, SKColor color, int width, int height) =>
+            empty ? [] : GaugeImage.PillPng(progress, color, width, height);
+        var recoveryColor = GaugeImage.ColorForZone(model.Zone);
+        string ring1, ring2, ring3, ring1m, ring2m, ring3m;
+        if (style == WidgetVisualStyle.Pills && !empty)
+        {
+            ring1 = Uri(Bar(model.Recovery, recoveryColor, 280, 28));
+            ring2 = Uri(Bar(model.Strain, GaugeImage.StrainPaint, 280, 28));
+            ring3 = Uri(Bar(model.Sleep, GaugeImage.SleepPaint, 280, 28));
+            ring1m = Uri(Bar(model.Recovery, recoveryColor, 600, 36));
+            ring2m = Uri(Bar(model.Strain, GaugeImage.StrainPaint, 600, 36));
+            ring3m = Uri(Bar(model.Sleep, GaugeImage.SleepPaint, 600, 36));
+        }
+        else if (style == WidgetVisualStyle.Dial && !empty)
+        {
+            ring1 = Uri(Ring(model.Recovery, recoveryColor, GaugeImage.SmallRing));
+            ring2 = Uri(Ring(model.Strain, GaugeImage.StrainPaint, 40));
+            ring3 = Uri(Ring(model.Sleep, GaugeImage.SleepPaint, 40));
+            ring1m = Uri(Ring(model.Recovery, recoveryColor, GaugeImage.MediumRing));
+            ring2m = Uri(Ring(model.Strain, GaugeImage.StrainPaint, 72));
+            ring3m = Uri(Ring(model.Sleep, GaugeImage.SleepPaint, 72));
+        }
+        else
+        {
+            ring1 = Uri(Ring(model.Recovery, recoveryColor, GaugeImage.SmallRing));
+            ring2 = Uri(Ring(model.Strain, GaugeImage.StrainPaint, GaugeImage.SmallRing));
+            ring3 = Uri(Ring(model.Sleep, GaugeImage.SleepPaint, GaugeImage.SmallRing));
+            ring1m = Uri(Ring(model.Recovery, recoveryColor, GaugeImage.MediumRing));
+            ring2m = Uri(Ring(model.Strain, GaugeImage.StrainPaint, GaugeImage.MediumRing));
+            ring3m = Uri(Ring(model.Sleep, GaugeImage.SleepPaint, GaugeImage.MediumRing));
+        }
         var data = JsonSerializer.Serialize(new Dictionary<string, string>
         {
             ["mode"] = mode,
@@ -167,9 +287,19 @@ public static class WidgetCard
             ["extra"] = extra,
             ["detail"] = detail,
             ["updated"] = updated,
-            ["art"] = art,
-            ["artMedium"] = artMedium,
-            ["speak"] = mode == "connect" || mode == "customize" ? message : "Recovery " + recovery + ". " + strain + ". " + sleep + ". " + updated + ".",
+            ["value1"] = model.RecoveryValue,
+            ["value2"] = model.StrainValue,
+            ["value3"] = model.SleepValue,
+            ["label1"] = "REC",
+            ["label2"] = "STR",
+            ["label3"] = model.SleepCaption,
+            ["ring1"] = ring1,
+            ["ring2"] = ring2,
+            ["ring3"] = ring3,
+            ["ring1m"] = ring1m,
+            ["ring2m"] = ring2m,
+            ["ring3m"] = ring3m,
+            ["speak"] = mode == "connect" || mode == "customize" ? message : "Recovery " + model.RecoveryValue + " percent. Strain " + model.StrainValue + ". Sleep " + model.SleepValue + " percent, " + model.SleepCaption + ". " + updated + ".",
         }, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         return new CardModel(Template, data, placeholder, customState);
     }

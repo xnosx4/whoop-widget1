@@ -76,9 +76,9 @@ public static class GaugeImage
         var span = width / 3f;
         var radius = Math.Min(span * 0.5f - s, (height - footer) * 0.5f);
         var cy = radius + 0.5f * s;
-        GlassRing(canvas, span * 0.5f, cy, radius, model.Recovery, ZoneColor(model.Zone), model.RecoveryValue, "REC");
-        GlassRing(canvas, span * 1.5f, cy, radius, model.Strain, StrainColor, model.StrainValue, "STRAIN");
-        GlassRing(canvas, span * 2.5f, cy, radius, model.Sleep, SleepColor, model.SleepValue, model.SleepCaption);
+        GlassRing(canvas, span * 0.5f, cy, radius, model.Recovery, ZoneColor(model.Zone));
+        GlassRing(canvas, span * 1.5f, cy, radius, model.Strain, StrainColor);
+        GlassRing(canvas, span * 2.5f, cy, radius, model.Sleep, SleepColor);
         Caption(canvas, width / 2f, height - 1.2f * s, updated, model.Updated, Footer);
     }
 
@@ -189,26 +189,50 @@ public static class GaugeImage
             canvas.DrawArc(rect, 200, 70, false, spec);
         }
 
-        var valueSize = radius * 0.62f;
-        if (value.Length >= 4) valueSize *= 0.78f;
-        Text(canvas, value, cx, cy - captionSize * 0.35f, valueSize, Ink, true);
-        Text(canvas, caption, cx, cy + valueSize * 0.42f, captionSize, Muted, false);
     }
 
-    static void GlassRing(SKCanvas canvas, float cx, float cy, float radius, double progress, SKColor color, string value, string caption)
+    public const int SmallRing = 88;
+    public const int MediumRing = 160;
+
+    public static byte[] RingPng(WidgetVisualStyle style, double progress, SKColor color, int size)
     {
-        var arcRadius = radius * 0.9f;
-        var thickness = Math.Max(3.5f, radius * 0.16f);
-        var disc = arcRadius - thickness * 0.42f;
-        using (var bloom = new SKPaint
-        {
-            IsAntialias = true,
-            Color = color.WithAlpha(70),
-            MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, thickness * 0.9f),
-        })
-        {
-            canvas.DrawCircle(cx, cy, arcRadius, bloom);
-        }
+        var info = new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info);
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColors.Transparent);
+        var radius = size / 2f - 4f;
+        if (style == WidgetVisualStyle.Glass)
+            GlassRing(canvas, size / 2f, size / 2f, radius, progress, color);
+        else
+            Ring(canvas, size / 2f, size / 2f, radius, Math.Max(5f, radius * 0.18f), progress, color, "", "", true, 1f);
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    public static byte[] PillPng(double progress, SKColor color, int width, int height)
+    {
+        var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info);
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColors.Transparent);
+        Pill(canvas, 1, 1, width - 2, height - 2, progress, color, "", "");
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    public static SKColor ColorForZone(string zone) => ZoneColor(zone);
+    public static SKColor StrainPaint => StrainColor;
+    public static SKColor SleepPaint => SleepColor;
+
+    static void GlassRing(SKCanvas canvas, float cx, float cy, float radius, double progress, SKColor color)
+    {
+        var tight = radius < 70f;
+        var arcRadius = MathF.Round(radius * 0.86f);
+        var thickness = tight ? 6f : MathF.Round(radius * 0.12f);
+        var disc = arcRadius - thickness * 0.55f;
+        var blur = tight ? 2.2f : 3.2f;
         using (var well = new SKPaint
         {
             IsAntialias = true,
@@ -260,22 +284,12 @@ public static class GaugeImage
             {
                 IsAntialias = true,
                 Style = SKPaintStyle.Stroke,
-                StrokeWidth = thickness * 2.4f,
+                StrokeWidth = thickness + blur * 2f,
                 StrokeCap = SKStrokeCap.Round,
-                Color = color.WithAlpha(150),
-                MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, thickness * 0.85f),
+                Color = color.WithAlpha(tight ? (byte)200 : (byte)170),
+                MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, blur),
             };
             canvas.DrawArc(arcRect, 120, sweep, false, wide);
-            using var mid = new SKPaint
-            {
-                IsAntialias = true,
-                Style = SKPaintStyle.Stroke,
-                StrokeWidth = thickness * 1.35f,
-                StrokeCap = SKStrokeCap.Round,
-                Color = color.WithAlpha(210),
-                MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, thickness * 0.28f),
-            };
-            canvas.DrawArc(arcRect, 120, sweep, false, mid);
             using var arc = new SKPaint
             {
                 IsAntialias = true,
@@ -302,11 +316,8 @@ public static class GaugeImage
             };
             canvas.DrawCircle(ex, ey, thickness * 0.72f, capGlow);
             using var cap = new SKPaint { IsAntialias = true, Color = new SKColor(255, 255, 255, 235) };
-            canvas.DrawCircle(ex, ey, thickness * 0.28f, cap);
+            canvas.DrawCircle(ex, ey, Math.Max(1.5f, thickness * 0.22f), cap);
         }
-
-        var innerWidth = disc * 1.35f;
-        StackText(canvas, cx, cy, innerWidth, value, caption);
     }
 
     static void Mini(SKCanvas canvas, float cx, float cy, float radius, double progress, SKColor color, string value, string caption)
