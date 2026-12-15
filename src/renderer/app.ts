@@ -50,6 +50,12 @@ const overlayShortcutInput = byId<HTMLInputElement>("overlayShortcut");
 const overlayShortcutHint = byId<HTMLElement>("overlayShortcutHint");
 const overlayOpacitySlider = byId<HTMLInputElement>("overlayOpacity");
 const overlayOpacityValue = byId<HTMLElement>("overlayOpacityValue");
+const bpmPopoutToggle = byId<HTMLInputElement>("bpmPopoutToggle");
+const bpmPopoutOpacitySlider = byId<HTMLInputElement>("bpmPopoutOpacity");
+const bpmPopoutOpacityValue = byId<HTMLElement>("bpmPopoutOpacityValue");
+const strainPopoutToggle = byId<HTMLInputElement>("strainPopoutToggle");
+const strainPopoutOpacitySlider = byId<HTMLInputElement>("strainPopoutOpacity");
+const strainPopoutOpacityValue = byId<HTMLElement>("strainPopoutOpacityValue");
 const banner = byId<HTMLElement>("banner");
 const ringScore = byId<HTMLElement>("ringScore");
 const percentSign = byId<HTMLElement>("percentSign");
@@ -236,6 +242,16 @@ function render(state: AppState): void {
   if (document.activeElement !== overlayOpacitySlider) {
     overlayOpacitySlider.value = String(state.overlayOpacity);
     overlayOpacityValue.textContent = `${state.overlayOpacity}%`;
+  }
+  if (document.activeElement !== bpmPopoutToggle) bpmPopoutToggle.checked = state.bpmPopoutEnabled;
+  if (document.activeElement !== bpmPopoutOpacitySlider) {
+    bpmPopoutOpacitySlider.value = String(state.bpmPopoutOpacity);
+    bpmPopoutOpacityValue.textContent = `${state.bpmPopoutOpacity}%`;
+  }
+  if (document.activeElement !== strainPopoutToggle) strainPopoutToggle.checked = state.strainPopoutEnabled;
+  if (document.activeElement !== strainPopoutOpacitySlider) {
+    strainPopoutOpacitySlider.value = String(state.strainPopoutOpacity);
+    strainPopoutOpacityValue.textContent = `${state.strainPopoutOpacity}%`;
   }
   if (document.activeElement !== opacitySlider) opacitySlider.value = String(state.opacity);
   opacityValue.textContent = `${state.opacity}% solid`;
@@ -591,6 +607,24 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     overlayOpacityValue.textContent = `${percent}%`;
     void api.setOverlayOpacity(percent);
   });
+  bpmPopoutToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPopoutEnabled("bpm", bpmPopoutToggle.checked);
+  });
+  bpmPopoutOpacitySlider.addEventListener("input", () => {
+    const percent = Number(bpmPopoutOpacitySlider.value);
+    bpmPopoutOpacityValue.textContent = `${percent}%`;
+    void api.setPopoutOpacity("bpm", percent);
+  });
+  strainPopoutToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPopoutEnabled("strain", strainPopoutToggle.checked);
+  });
+  strainPopoutOpacitySlider.addEventListener("input", () => {
+    const percent = Number(strainPopoutOpacitySlider.value);
+    strainPopoutOpacityValue.textContent = `${percent}%`;
+    void api.setPopoutOpacity("strain", percent);
+  });
   healthBack.addEventListener("click", () => setView("dashboard"));
   sleepGauge.addEventListener("click", () => setView("sleep"));
   sleepBack.addEventListener("click", () => setView("dashboard"));
@@ -748,7 +782,7 @@ function paintHeart(state: AppState): void {
   const key = `${liveBpm}:${live}`;
   if (key !== publishedLive && window.whoop) {
     publishedLive = key;
-    window.whoop.setLiveHeartRate({ bpm: live ? liveBpm : null, connected: live });
+    window.whoop.setLiveHeartRate({ bpm: live ? liveBpm : null, connected: live, synthetic: demoLive });
   }
 }
 

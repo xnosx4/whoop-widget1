@@ -6,7 +6,7 @@
 import { BrowserWindow, globalShortcut, ipcMain, screen, type IpcMainEvent } from "electron";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { OVERLAY_HEIGHT, OVERLAY_WIDTH } from "../shared/constants";
+import { MINI_WIDGET_NAME, OVERLAY_HEIGHT, OVERLAY_WIDTH } from "../shared/constants";
 import type { LiveHeartRate, OverlayModel } from "../shared/bridge";
 import { OVERLAY_LOCK_SHORTCUT, overlayDragBounds, overlayIgnoresMouse, overlayOrigin, overlayStats, snapDip } from "../shared/overlay-metrics";
 import { isRecord } from "../shared/parse";
@@ -52,6 +52,7 @@ export function createBpmOverlay(host: Host): void {
     maxWidth: rect.width,
     maxHeight: rect.height,
     useContentSize: true,
+    title: MINI_WIDGET_NAME,
     show: false,
     frame: false,
     transparent: true,
@@ -90,7 +91,7 @@ export function createBpmOverlay(host: Host): void {
       overlay.setBounds(rect);
       overlay.setBackgroundColor("#00000000");
     } catch (error) {
-      console.error("[whoop-widget] overlay bounds failed", error);
+      console.error("[whoop-widget] Mini widget bounds failed", error);
     }
     ready = true;
     pushOverlay();

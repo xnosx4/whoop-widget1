@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'" />
+    <title>BPM pop-out</title>
+    <link rel="stylesheet" href="./popout.css" />
+  </head>
+  <body data-popout="bpm">
+    <div id="card" class="card disconnected">
+      <div class="stack">
+        <svg id="heart" class="heart" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 19.2c-4.4-2.7-6.6-5.4-6.6-8.2A3.4 3.4 0 0 1 12 8.5a3.4 3.4 0 0 1 6.6 2.5c0 2.8-2.2 5.5-6.6 8.2z" />
+        </svg>
+        <div id="bpm" class="bpm">--</div>
+        <div id="label" class="label">Not connected</div>
+      </div>
+      <p id="lockHint" class="lock-hint" hidden>Hover the BPM pop-out and click the pin to unpin.</p>
+      <button type="button" id="pinBtn" class="pin-btn" aria-label="Pin BPM pop-out" title="Pin BPM pop-out">
+        <svg viewBox="6 1.5 12 21" aria-hidden="true">
+          <circle class="pin-head" cx="12" cy="6.2" r="4"></circle>
+          <path class="pin-needle" d="M12 10.2v10.2"></path>
+        </svg>
+      </button>
+    </div>
+    <script src="./popout.js"></script>
+  </body>
+</html>

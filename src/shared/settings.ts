@@ -34,6 +34,18 @@ export interface PersistedSettings {
   overlayShowSleep: boolean;
   /** Shown once, the first time the mini widget is locked. */
   sawOverlayLockHint: boolean;
+  bpmPopoutEnabled: boolean;
+  bpmPopoutX: number | null;
+  bpmPopoutY: number | null;
+  bpmPopoutOpacity: number;
+  bpmPopoutPinned: boolean;
+  sawBpmPopoutHint: boolean;
+  strainPopoutEnabled: boolean;
+  strainPopoutX: number | null;
+  strainPopoutY: number | null;
+  strainPopoutOpacity: number;
+  strainPopoutPinned: boolean;
+  sawStrainPopoutHint: boolean;
   sawTrayHint: boolean;
   cache: CachedMetrics | null;
 }
@@ -69,6 +81,18 @@ export function defaultSettings(): PersistedSettings {
     overlayShowRecovery: true,
     overlayShowSleep: true,
     sawOverlayLockHint: false,
+    bpmPopoutEnabled: false,
+    bpmPopoutX: null,
+    bpmPopoutY: null,
+    bpmPopoutOpacity: 100,
+    bpmPopoutPinned: false,
+    sawBpmPopoutHint: false,
+    strainPopoutEnabled: false,
+    strainPopoutX: null,
+    strainPopoutY: null,
+    strainPopoutOpacity: 100,
+    strainPopoutPinned: false,
+    sawStrainPopoutHint: false,
     sawTrayHint: false,
     cache: null,
   };
@@ -200,6 +224,18 @@ export function normalizeSettings(input: unknown): PersistedSettings {
     overlayShowRecovery: input.overlayShowRecovery !== false,
     overlayShowSleep: input.overlayShowSleep !== false,
     sawOverlayLockHint: input.sawOverlayLockHint === true,
+    bpmPopoutEnabled: input.bpmPopoutEnabled === true,
+    bpmPopoutX: finiteCoord(input.bpmPopoutX),
+    bpmPopoutY: finiteCoord(input.bpmPopoutY),
+    bpmPopoutOpacity: clampOpacity(input.bpmPopoutOpacity),
+    bpmPopoutPinned: input.bpmPopoutPinned === true,
+    sawBpmPopoutHint: input.sawBpmPopoutHint === true,
+    strainPopoutEnabled: input.strainPopoutEnabled === true,
+    strainPopoutX: finiteCoord(input.strainPopoutX),
+    strainPopoutY: finiteCoord(input.strainPopoutY),
+    strainPopoutOpacity: clampOpacity(input.strainPopoutOpacity),
+    strainPopoutPinned: input.strainPopoutPinned === true,
+    sawStrainPopoutHint: input.sawStrainPopoutHint === true,
     sawTrayHint: input.sawTrayHint === true,
     cache: parseCachedMetrics(input.cache),
   };

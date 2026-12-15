@@ -1,3 +1,4 @@
+import type { PopoutId } from "../shared/bridge";
 import { MAX_OPACITY, MIN_OPACITY, REDIRECT_URI, WHOOP_SCOPES, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "../shared/constants";
 import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
 import { demoHealth, emptyHealth } from "../shared/health";
@@ -196,6 +197,53 @@ export class WidgetController {
   setOverlayShortcut(value: string): AppState {
     this.settings = this.deps.store.save({ ...this.settings, overlayShortcut: normalizeShortcut(value) });
     return this.emit();
+  }
+
+  setPopoutEnabled(id: PopoutId, value: boolean): AppState {
+    const enabled = value === true;
+    this.settings = this.deps.store.save(
+      id === "bpm" ? { ...this.settings, bpmPopoutEnabled: enabled } : { ...this.settings, strainPopoutEnabled: enabled },
+    );
+    return this.emit();
+  }
+
+  setPopoutOpacity(id: PopoutId, value: number): AppState {
+    const current = id === "bpm" ? this.settings.bpmPopoutOpacity : this.settings.strainPopoutOpacity;
+    const opacity = Number.isFinite(value) ? Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(value))) : current;
+    this.settings = this.deps.store.save(
+      id === "bpm" ? { ...this.settings, bpmPopoutOpacity: opacity } : { ...this.settings, strainPopoutOpacity: opacity },
+    );
+    return this.emit();
+  }
+
+  private popoutHints: Record<PopoutId, boolean> = { bpm: false, strain: false };
+
+  setPopoutPinned(id: PopoutId, value: boolean): AppState {
+    const pinning = value === true;
+    const seen = id === "bpm" ? this.settings.sawBpmPopoutHint : this.settings.sawStrainPopoutHint;
+    const was = id === "bpm" ? this.settings.bpmPopoutPinned : this.settings.strainPopoutPinned;
+    this.popoutHints[id] = pinning && !was && !seen;
+    this.settings = this.deps.store.save(
+      id === "bpm"
+        ? { ...this.settings, bpmPopoutPinned: pinning, sawBpmPopoutHint: seen || this.popoutHints.bpm }
+        : { ...this.settings, strainPopoutPinned: pinning, sawStrainPopoutHint: seen || this.popoutHints.strain },
+    );
+    return this.emit();
+  }
+
+  consumePopoutHint(id: PopoutId): boolean {
+    const show = this.popoutHints[id];
+    this.popoutHints[id] = false;
+    return show;
+  }
+
+  setPopoutPosition(id: PopoutId, x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    this.settings = this.deps.store.save(
+      id === "bpm"
+        ? { ...this.settings, bpmPopoutX: Math.round(x), bpmPopoutY: Math.round(y) }
+        : { ...this.settings, strainPopoutX: Math.round(x), strainPopoutY: Math.round(y) },
+    );
   }
 
   setOverlayParts(parts: { showBpm?: boolean; showRecovery?: boolean; showSleep?: boolean }): AppState {
@@ -457,6 +505,12 @@ export class WidgetController {
       overlayShowBpm: this.settings.overlayShowBpm,
       overlayShowRecovery: this.settings.overlayShowRecovery,
       overlayShowSleep: this.settings.overlayShowSleep,
+      bpmPopoutEnabled: this.settings.bpmPopoutEnabled,
+      bpmPopoutOpacity: this.settings.bpmPopoutOpacity,
+      bpmPopoutPinned: this.settings.bpmPopoutPinned,
+      strainPopoutEnabled: this.settings.strainPopoutEnabled,
+      strainPopoutOpacity: this.settings.strainPopoutOpacity,
+      strainPopoutPinned: this.settings.strainPopoutPinned,
       redirectUri: this.deps.redirectUri ?? REDIRECT_URI,
       connectionError: this.connectionError,
       busy: this.busy,

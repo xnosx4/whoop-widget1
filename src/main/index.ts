@@ -2,12 +2,12 @@
  * Electron entry: frameless window, tray, and the local WHOOP sign-in server.
  * The page talks to this process only through the preload bridge.
  */
-import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, session as electronSession, shell } from "electron";
+import { app, BrowserWindow, Menu, Tray, clipboard, desktopCapturer, ipcMain, nativeImage, powerMonitor, screen, session as electronSession, shell } from "electron";
 import { execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { APP_USER_MODEL_ID, CALLBACK_PORT, OVERLAY_HEIGHT, OVERLAY_WIDTH, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
+import { APP_USER_MODEL_ID, CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
@@ -17,6 +17,7 @@ import { isResizeEdge, resizeBounds, restoreWindowRect, type Rect, type ResizeEd
 import type { ResizeGesture } from "../shared/bridge";
 import { startAppLog, appLog } from "./app-log";
 import { bpmOverlayWindow, createBpmOverlay, registerOverlayShortcut, syncBpmOverlay, unregisterOverlayShortcut } from "./bpm-overlay";
+import { createPopouts, popoutWindow, syncPopouts } from "./popouts";
 import { listenForCallback } from "./callback-server";
 import { CallbackError } from "../shared/errors";
 import { parseOAuthRedirect } from "../shared/oauth";
@@ -45,6 +46,8 @@ app.setAppUserModelId(APP_USER_MODEL_ID);
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let trayMenu: Menu | null = null;
+let widgetController: WidgetController | null = null;
 let quitting = false;
 let timer: NodeJS.Timeout | null = null;
 let armedFor = 0;
@@ -211,12 +214,15 @@ async function start(): Promise<void> {
     callback(true);
   });
   createWindow(controller);
-  createBpmOverlay({
+  widgetController = controller;
+  const floatingHost = {
     controller,
     screenshot: screenshotPath != null || dragTestPath != null,
     isQuitting: () => quitting,
     getState: () => latestState,
-  });
+  };
+  createBpmOverlay(floatingHost);
+  createPopouts(floatingHost);
   attachBluetoothPicker();
   createTray(controller);
   publish(controller.getState(), controller);
@@ -230,7 +236,7 @@ async function start(): Promise<void> {
   await controller.refresh();
 
   if (dragTestPath) {
-    await runOverlayDragTest(dragTestPath);
+    await runAllDragTests(dragTestPath);
   }
   if (screenshotPath && win) {
     await captureAndQuit(win, screenshotPath);
@@ -460,17 +466,17 @@ function publish(state: AppState, controller: WidgetController): void {
   latestState = state;
   applyPresence(state);
   for (const window of BrowserWindow.getAllWindows()) {
-    if (window.isDestroyed() || window === bpmOverlayWindow()) continue;
+    if (window.isDestroyed() || window === bpmOverlayWindow() || window === popoutWindow("bpm") || window === popoutWindow("strain")) continue;
     window.webContents.send(CHANNELS.stateEvent, state);
   }
   syncBpmOverlay(state);
+  syncPopouts(state);
   arm(state.refreshIntervalMinutes, controller);
   void syncShare();
   if (!tray || !win) return;
   const recovery = roundRecovery(state.dashboard.recovery);
   tray.setToolTip(recovery == null ? "Strap Stats" : `Strap Stats · Recovery ${recovery}%`);
-  tray.setContextMenu(
-    buildTrayMenu({
+  trayMenu = buildTrayMenu({
       visible: win.isVisible(),
       alwaysOnTop: state.alwaysOnTop,
       opacity: state.opacity,
@@ -503,13 +509,29 @@ function publish(state: AppState, controller: WidgetController): void {
       onOverlayClickThrough: (value) => {
         controller.setOverlayClickThrough(value);
       },
+      bpmPopoutEnabled: state.bpmPopoutEnabled,
+      bpmPopoutPinned: state.bpmPopoutPinned,
+      strainPopoutEnabled: state.strainPopoutEnabled,
+      strainPopoutPinned: state.strainPopoutPinned,
+      onBpmPopout: (value) => {
+        controller.setPopoutEnabled("bpm", value);
+      },
+      onBpmPopoutPinned: (value) => {
+        controller.setPopoutPinned("bpm", value);
+      },
+      onStrainPopout: (value) => {
+        controller.setPopoutEnabled("strain", value);
+      },
+      onStrainPopoutPinned: (value) => {
+        controller.setPopoutPinned("strain", value);
+      },
       onSettings: () => {
         revealWindow();
         win?.webContents.send(CHANNELS.openSettingsEvent);
       },
       onQuit: () => quitApp(),
-    }),
-  );
+    });
+  tray.setContextMenu(trayMenu);
 }
 
 function arm(minutes: number, controller: WidgetController): void {
@@ -609,6 +631,21 @@ function wireIpc(controller: WidgetController): void {
       showRecovery: typeof record.showRecovery === "boolean" ? record.showRecovery : undefined,
       showSleep: typeof record.showSleep === "boolean" ? record.showSleep : undefined,
     });
+  });
+  ipcMain.handle(CHANNELS.popoutEnabled, (_event, value: unknown) => {
+    const record = isRecord(value) ? value : {};
+    const id = record.id === "strain" ? "strain" : "bpm";
+    return controller.setPopoutEnabled(id, record.value === true);
+  });
+  ipcMain.handle(CHANNELS.popoutOpacity, (_event, value: unknown) => {
+    const record = isRecord(value) ? value : {};
+    const id = record.id === "strain" ? "strain" : "bpm";
+    return controller.setPopoutOpacity(id, typeof record.percent === "number" ? record.percent : Number(record.percent));
+  });
+  ipcMain.handle(CHANNELS.popoutPinned, (_event, value: unknown) => {
+    const record = isRecord(value) ? value : {};
+    const id = record.id === "strain" ? "strain" : "bpm";
+    return controller.setPopoutPinned(id, record.value === true);
   });
   ipcMain.handle(CHANNELS.overlayShortcut, (_event, value: unknown) => {
     const shortcut = normalizeShortcut(value);
@@ -748,13 +785,13 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     await delay(250);
     const healthDest = path.join(path.dirname(dest), "whoop-widget-health.png");
     fs.writeFileSync(healthDest, (await window.webContents.capturePage()).toPNG());
+    const shotDir = path.dirname(dest);
+    const tag = process.env.WHOOP_SHOT_TAG ?? "";
     const overlay = bpmOverlayWindow();
     if (overlay && !overlay.isDestroyed()) {
       overlay.showInactive();
       overlay.setOpacity(1);
       await delay(400);
-      const shotDir = path.dirname(dest);
-      const tag = process.env.WHOOP_SHOT_TAG ?? "";
       const scale = await overlay.webContents.executeJavaScript("window.devicePixelRatio");
       const bounds = overlay.getContentBounds();
       console.error("[whoop-widget] overlay bounds", bounds, "dpr", scale);
@@ -774,6 +811,43 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
       `);
       await delay(80);
       fs.writeFileSync(path.join(shotDir, `whoop-widget-overlay-locked${tag}.png`), (await overlay.webContents.capturePage()).toPNG());
+      for (const id of ["bpm", "strain"] as const) {
+        const pop = popoutWindow(id);
+        if (!pop || pop.isDestroyed()) continue;
+        pop.showInactive();
+        await delay(200);
+        fs.writeFileSync(path.join(shotDir, `whoop-widget-${id}-popout${tag}.png`), (await pop.webContents.capturePage()).toPNG());
+        await pop.webContents.executeJavaScript(`document.getElementById("card")?.classList.add("show-tools")`);
+        await delay(80);
+        fs.writeFileSync(path.join(shotDir, `whoop-widget-${id}-popout-hover${tag}.png`), (await pop.webContents.capturePage()).toPNG());
+        console.error(`[whoop-widget] ${id} pop-out`, pop.getTitle(), pop.getBounds());
+      }
+    }
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const settings = document.getElementById("settings");
+        const dashboard = document.getElementById("dashboard");
+        const health = document.getElementById("health");
+        const sleep = document.getElementById("sleepView");
+        if (dashboard) dashboard.hidden = true;
+        if (health) health.hidden = true;
+        if (sleep) sleep.hidden = true;
+        if (settings) settings.hidden = false;
+        document.getElementById("overlayToggle")?.scrollIntoView({ block: "start" });
+        return "ok";
+      })()
+    `);
+    await delay(200);
+    fs.writeFileSync(path.join(shotDir, `whoop-widget-popout-settings${tag}.png`), (await window.webContents.capturePage()).toPNG());
+    try {
+      trayMenu?.popup({ window, x: 240, y: 160 });
+      await delay(700);
+      const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1280, height: 800 } });
+      const shot = sources[0]?.thumbnail;
+      if (shot && !shot.isEmpty()) fs.writeFileSync(path.join(shotDir, `whoop-widget-tray${tag}.png`), shot.toPNG());
+      else console.error("[whoop-widget] tray menu capture was empty");
+    } catch (error) {
+      console.error("[whoop-widget] tray menu capture failed", error);
     }
     await window.webContents.executeJavaScript(`
       (() => {
@@ -808,18 +882,17 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T | "timeou
   return Promise.race([work, delay(ms).then(() => "timeout" as const)]);
 }
 
-async function runOverlayDragTest(dest: string): Promise<void> {
+async function runOverlayDragTest(dest: string, target?: BrowserWindow | null): Promise<boolean> {
   const started = Date.now();
-  let overlay: BrowserWindow | null = null;
+  let overlay: BrowserWindow | null = target ?? null;
   while (Date.now() - started < 8000) {
-    overlay = bpmOverlayWindow();
+    if (!overlay) overlay = bpmOverlayWindow();
     if (overlay && !overlay.isDestroyed() && !overlay.webContents.isLoading() && overlay.isVisible()) break;
     await delay(50);
   }
   if (!overlay || overlay.isDestroyed()) {
     fs.writeFileSync(dest, JSON.stringify({ ok: false, reason: "no overlay" }));
-    app.exit(1);
-    return;
+    return false;
   }
   const before = overlay.getBounds();
   let thrown: string | null = null;
@@ -874,8 +947,8 @@ async function runOverlayDragTest(dest: string): Promise<void> {
       Math.abs(cursorEnd.x - cursorStart.x) > 20 &&
       Math.abs(after.x - expectedX) <= 2 &&
       Math.abs(after.y - expectedY) <= 2 &&
-      Math.abs(after.width - OVERLAY_WIDTH) <= 2 &&
-      Math.abs(after.height - OVERLAY_HEIGHT) <= 2,
+      Math.abs(after.width - before.width) <= 2 &&
+      Math.abs(after.height - before.height) <= 2,
     thrown,
     down,
     move,
@@ -892,7 +965,37 @@ async function runOverlayDragTest(dest: string): Promise<void> {
   fs.writeFileSync(dest, JSON.stringify(report, null, 2));
   console.error("[whoop-widget] drag test", JSON.stringify(report));
   process.off("uncaughtException", onError);
-  app.exit(report.ok ? 0 : 1);
+  return report.ok;
+}
+
+async function runAllDragTests(dest: string): Promise<void> {
+  const names: Array<{ name: string; win: BrowserWindow | null }> = [
+    { name: "Mini widget", win: bpmOverlayWindow() },
+    { name: "BPM pop-out", win: popoutWindow("bpm") },
+    { name: "Strain pop-out", win: popoutWindow("strain") },
+  ];
+  const results = [];
+  let ok = true;
+  for (const item of names) {
+    const reportPath = dest.replace(/\.json$/, "") + `-${item.name.replace(/\s+/g, "-").toLowerCase()}.json`;
+    const passed = item.win ? await runOverlayDragTest(reportPath, item.win) : false;
+    let pinned = false;
+    if (item.win && !item.win.isDestroyed()) {
+      await item.win.webContents.executeJavaScript(`document.getElementById("pinBtn")?.click()`);
+      await delay(150);
+      const settings = widgetController?.getSettings();
+      pinned = item.name === "Mini widget"
+        ? settings?.overlayClickThrough === true
+        : item.name === "BPM pop-out"
+          ? settings?.bpmPopoutPinned === true
+          : settings?.strainPopoutPinned === true;
+    }
+    results.push({ name: item.name, passed, pinned });
+    ok = ok && passed && pinned;
+  }
+  fs.writeFileSync(dest, JSON.stringify({ ok, results }, null, 2));
+  console.error("[whoop-widget] drag tests", JSON.stringify({ ok, results }));
+  app.exit(ok ? 0 : 1);
 }
 
 function readArg(flag: string): string | null {

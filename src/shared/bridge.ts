@@ -12,6 +12,19 @@ export interface ResizeGesture {
 export interface LiveHeartRate {
   bpm: number | null;
   connected: boolean;
+  /** True when the reading is the demo preview, not a strap broadcast. */
+  synthetic?: boolean;
+}
+
+export type PopoutId = "bpm" | "strain";
+
+export interface PopoutModel {
+  bpm: number | null;
+  connected: boolean;
+  strainText: string;
+  strainPercent: number;
+  pinned: boolean;
+  hint: boolean;
 }
 
 export interface OverlayModel {
@@ -68,6 +81,9 @@ export interface WhoopBridge {
   setOverlayClickThrough(value: boolean): Promise<AppState>;
   setOverlayShortcut(shortcut: string): Promise<{ ok: boolean; message: string | null; state: AppState }>;
   setOverlayParts(parts: { showBpm?: boolean; showRecovery?: boolean; showSleep?: boolean }): Promise<AppState>;
+  setPopoutEnabled(id: PopoutId, value: boolean): Promise<AppState>;
+  setPopoutOpacity(id: PopoutId, percent: number): Promise<AppState>;
+  setPopoutPinned(id: PopoutId, value: boolean): Promise<AppState>;
   chooseBluetoothDevice(id: string): void;
   cancelBluetooth(): void;
   onBluetoothDevices(listener: (devices: BluetoothChoice[]) => void): () => void;

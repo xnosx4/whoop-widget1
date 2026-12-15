@@ -118,6 +118,12 @@ export interface AppState {
   overlayShowBpm: boolean;
   overlayShowRecovery: boolean;
   overlayShowSleep: boolean;
+  bpmPopoutEnabled: boolean;
+  bpmPopoutOpacity: number;
+  bpmPopoutPinned: boolean;
+  strainPopoutEnabled: boolean;
+  strainPopoutOpacity: number;
+  strainPopoutPinned: boolean;
   redirectUri: string;
   connectionError: string | null;
   busy: boolean;

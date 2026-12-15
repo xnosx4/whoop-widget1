@@ -67,10 +67,8 @@ function paint(state: OverlayModel): void {
   if (wasLocked && !locked) api?.setUnlockHover(false);
   if (pinBtn) {
     pinBtn.classList.toggle("pinned", locked);
-    pinBtn.setAttribute("aria-label", locked ? "Unpin mini widget" : "Pin mini widget");
-    pinBtn.title = locked
-      ? "Unpin. Hover the widget and click the pin, or press Ctrl+Shift+L."
-      : "Pin the mini widget so clicks pass through.";
+    pinBtn.setAttribute("aria-label", locked ? "Unpin Mini widget" : "Pin Mini widget");
+    pinBtn.title = locked ? "Unpin Mini widget" : "Pin Mini widget";
     if (!locked) pinBtn.classList.remove("show");
   }
   if (lockHint && state.lockHint) {
