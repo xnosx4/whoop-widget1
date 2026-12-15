@@ -8,17 +8,26 @@
   </head>
   <body data-popout="strain">
     <div id="card" class="card">
-      <div class="disc" aria-hidden="false">
-        <svg class="ring" viewBox="0 0 118 118" aria-hidden="true">
-          <circle class="track" cx="59" cy="59" r="52"></circle>
-          <circle id="strainArc" class="value" cx="59" cy="59" r="52"></circle>
-        </svg>
-        <div class="stack">
-          <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 16.5 8.2 9.2 12 13.4 16.4 6.2 21 16.5" />
+      <div class="strain-layout">
+        <div class="disc">
+          <svg class="ring" viewBox="0 0 104 104" aria-hidden="true">
+            <circle class="track" cx="52" cy="52" r="44"></circle>
+            <circle id="strainArc" class="value" cx="52" cy="52" r="44"></circle>
           </svg>
-          <div id="strain" class="strain">—</div>
+          <div class="stack">
+            <svg class="pullup" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M1.2 3.2h21.6" />
+              <path d="M6.4 3.2v3.4" />
+              <path d="M17.6 3.2v3.4" />
+              <circle cx="12" cy="8.2" r="2.5" />
+              <path d="M12 10.8v4.6" />
+              <path d="M12 15.4 8.4 21.2" />
+              <path d="M12 15.4 15.6 21.2" />
+            </svg>
+            <div id="strain" class="strain">—</div>
+          </div>
         </div>
+        <div class="label">Strain</div>
       </div>
       <p id="lockHint" class="lock-hint" hidden>Hover the Strain pop-out and click the pin to unpin.</p>
       <button type="button" id="pinBtn" class="pin-btn" aria-label="Pin Strain pop-out" title="Pin Strain pop-out">
