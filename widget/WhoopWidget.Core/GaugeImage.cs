@@ -554,8 +554,7 @@ public sealed record ArtModel(
     string SleepCaption,
     string Updated,
     string StepsValue,
-    double Steps,
-    string SleepEnded)
+    double Steps)
 {
     public static ArtModel From(Metrics metrics, string updated)
     {
@@ -574,7 +573,6 @@ public sealed record ArtModel(
             duration == "\u2014" ? "SLEEP" : duration,
             updated,
             metrics.Steps is null ? "\u2014" : metrics.Steps.Value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture),
-            metrics.Steps is null ? 0 : Math.Clamp(metrics.Steps.Value / (double)GaugeImage.StepRingFull, 0, 1),
-            Formatting.FormatSleepEnded(metrics.SleepEnd));
+            metrics.Steps is null ? 0 : Math.Clamp(metrics.Steps.Value / (double)GaugeImage.StepRingFull, 0, 1));
     }
 }

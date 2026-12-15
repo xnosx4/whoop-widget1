@@ -40,6 +40,34 @@ export interface CachedMetrics {
   metrics: Metrics;
 }
 
+export interface SleepStage {
+  key: "deep" | "rem" | "light" | "awake";
+  label: string;
+  durationMs: number | null;
+  percent: number | null;
+}
+
+/** The night behind the recovery the main card shows. Wake time is for this view only. */
+export interface SleepDetail {
+  available: boolean;
+  pending: boolean;
+  nap: boolean;
+  performance: number | null;
+  hoursSleptMs: number | null;
+  sleepNeededMs: number | null;
+  stages: SleepStage[];
+  efficiency: number | null;
+  consistency: number | null;
+  disturbances: number | null;
+  cycles: number | null;
+  inBedMs: number | null;
+  bedtime: string | null;
+  wake: string | null;
+  restingHeartRate: number | null;
+  hrvMs: number | null;
+  respiratoryRate: number | null;
+}
+
 export type HealthStatus = "in-range" | "out-of-range" | "unavailable" | "learning";
 
 export interface HealthReading {
@@ -69,6 +97,7 @@ export interface HealthReport {
 export interface AppState {
   dashboard: DashboardModel;
   health: HealthReport;
+  sleep: SleepDetail;
   alwaysOnTop: boolean;
   aboveFullscreen: boolean;
   showOnScreensaver: boolean;

@@ -1,11 +1,12 @@
 import { MAX_OPACITY, MIN_OPACITY, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, REDIRECT_URI, WHOOP_SCOPES, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "../shared/constants";
 import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
 import { demoHealth, emptyHealth } from "../shared/health";
+import { demoSleepDetail, emptySleepDetail } from "../shared/sleep-detail";
 import { AuthError, CallbackError, OfflineError, WhoopRequestError } from "../shared/errors";
 import { buildAuthorizeUrl, createOAuthState } from "../shared/oauth";
 import { isRecord } from "../shared/parse";
 import { normalizeShortcut, type PersistedSettings } from "../shared/settings";
-import type { AppState, CachedMetrics, DashboardModel, HealthReport } from "../shared/types";
+import type { AppState, CachedMetrics, DashboardModel, HealthReport, SleepDetail } from "../shared/types";
 import { appLog } from "./app-log";
 import type { ListenForCallback, MetricsClient, SecretStore } from "./contracts";
 import type { AuthSession } from "./contracts";
@@ -47,6 +48,7 @@ export class WidgetController {
   private settings: PersistedSettings;
   private dashboard: DashboardModel;
   private health: HealthReport = emptyHealth();
+  private sleep: SleepDetail = emptySleepDetail();
   private connected = false;
   private hasSecret = false;
   private busy = false;
@@ -67,6 +69,7 @@ export class WidgetController {
       const nowIso = new Date(this.now()).toISOString();
       this.dashboard = demoDashboard(nowIso);
       this.health = this.settings.demoMode ? demoHealth(nowIso) : emptyHealth();
+      this.sleep = this.settings.demoMode ? demoSleepDetail() : emptySleepDetail();
     } else if (this.settings.cache) {
       this.dashboard = toDashboard(this.settings.cache.metrics, {
         source: "cache",
@@ -329,6 +332,7 @@ export class WidgetController {
     const nowIso = new Date(this.now()).toISOString();
     this.dashboard = demoDashboard(nowIso);
     this.health = demoHealth(nowIso);
+    this.sleep = demoSleepDetail();
   }
 
   private async refreshUnlocked(options?: { keepBusy?: boolean }): Promise<void> {
@@ -341,6 +345,7 @@ export class WidgetController {
         const nowIso = new Date(this.now()).toISOString();
         this.dashboard = demoDashboard(nowIso);
         this.health = demoHealth(nowIso);
+        this.sleep = demoSleepDetail();
         return;
       }
       if (!this.connected) {
@@ -351,9 +356,11 @@ export class WidgetController {
           updatedAt: null,
         });
         this.health = emptyHealth();
+        this.sleep = emptySleepDetail();
         return;
       }
       const metrics = await this.deps.client.loadMetrics();
+      this.sleep = this.deps.client.sleepDetail?.() ?? emptySleepDetail();
       const updatedAt = new Date(this.now()).toISOString();
       this.dashboard = toDashboard(metrics, {
         source: "live",
@@ -405,6 +412,7 @@ export class WidgetController {
     return {
       dashboard: this.dashboard,
       health: this.health,
+      sleep: this.sleep,
       alwaysOnTop: this.settings.alwaysOnTop,
       aboveFullscreen: this.settings.aboveFullscreen,
       showOnScreensaver: this.settings.showOnScreensaver,

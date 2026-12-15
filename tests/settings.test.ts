@@ -10,6 +10,7 @@ import { defaultWindowPosition, positionIsVisible, resizeBounds, restoreWindowRe
 import { present } from "../src/shared/present";
 import { demoDashboard } from "../src/shared/dashboard";
 import { emptyHealth } from "../src/shared/health";
+import { emptySleepDetail } from "../src/shared/sleep-detail";
 import type { AppState } from "../src/shared/types";
 
 test("settings drop secrets and repair bad values", () => {
@@ -168,6 +169,7 @@ test("presentation falls back to calories and surfaces connection errors", () =>
   const state: AppState = {
     dashboard,
     health: emptyHealth(),
+    sleep: emptySleepDetail(),
     heartRateDeviceId: null,
     heartRateDeviceName: null,
     overlayEnabled: false,

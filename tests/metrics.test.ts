@@ -4,8 +4,8 @@ import { DEMO_METRICS } from "../src/shared/dashboard";
 import {
   formatPercent,
   formatRespiratory,
+  formatLocalWhen,
   formatSleepDuration,
-  formatSleepEnded,
   formatStrain,
   formatUpdated,
   formatWhole,
@@ -43,15 +43,16 @@ test("strain, sleep, and calories format for the widget", () => {
   assert.equal(formatSleepDuration(null), "—");
   assert.equal(formatSleepDuration(-1), "—");
   assert.equal(formatSleepDuration((7 * 60 + 42) * 60 * 1000), "7h 42m");
-  assert.deepEqual(formatSleepEnded(null), { label: "", day: "" });
-  const ended = formatSleepEnded("2026-12-15T06:19:00.000Z");
+  assert.equal(formatLocalWhen(null), null);
   const local = new Date("2026-12-15T06:19:00.000Z");
+  const when = formatLocalWhen("2026-12-15T06:19:00.000Z");
   const hours = local.getHours() % 12 || 12;
   const minutes = String(local.getMinutes()).padStart(2, "0");
   const ampm = local.getHours() >= 12 ? "PM" : "AM";
-  assert.equal(ended.label.includes("UTC"), false);
-  assert.equal(ended.label.startsWith("ended "), true);
-  assert.ok(ended.label.includes(`${hours}:${minutes} ${ampm}`));
+  assert.ok(when);
+  assert.equal(when.text.includes("UTC"), false);
+  assert.equal(when.text.includes("ended"), false);
+  assert.ok(when.text.includes(`${hours}:${minutes} ${ampm}`));
   assert.equal(formatPercent(91.2), "91%");
   assert.equal(formatWhole(31.8), "32");
   assert.equal(formatRespiratory(14.84), "14.8");

@@ -357,6 +357,15 @@ main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
 }
+button.gauge-button {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+button.gauge-button:hover { border-color: rgba(255, 255, 255, 0.2); }
+button.gauge-button:focus-visible { outline: 2px solid var(--zone); outline-offset: 2px; }
 .gauge-face {
   position: relative;
   width: 104px;
@@ -784,11 +793,55 @@ footer {
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   -webkit-app-region: no-drag;
 }
+#sleepView {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  -webkit-app-region: no-drag;
+}
+.sleep-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+}
+.sleep-bar span { display: block; height: 100%; }
+.sleep-bar .deep { background: #7a6cff; }
+.sleep-bar .rem { background: #3ad4ff; }
+.sleep-bar .light { background: #8aa4c8; }
+.sleep-bar .awake { background: #5d6772; }
+.sleep-row, .sleep-fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+}
+.sleep-row strong, .sleep-fact strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.stage-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
+.stage-dot.deep { background: #7a6cff; }
+.stage-dot.rem { background: #3ad4ff; }
+.stage-dot.light { background: #8aa4c8; }
+.stage-dot.awake { background: #5d6772; }
+.sleep-row span, .sleep-fact span { display: inline-flex; align-items: center; gap: 8px; }
+.sleep-row .icon, .sleep-fact .icon { width: 15px; height: 15px; color: var(--faint); }
 #dashboard::-webkit-scrollbar,
 #health::-webkit-scrollbar,
+#sleepView::-webkit-scrollbar,
 #settings::-webkit-scrollbar { width: 8px; }
 #dashboard::-webkit-scrollbar-thumb,
 #health::-webkit-scrollbar-thumb,
+#sleepView::-webkit-scrollbar-thumb,
 #settings::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.16);
   border-radius: 99px;

@@ -1,9 +1,9 @@
 import { DEMO_LIVE_BPM } from "../shared/constants";
-import { formatLocalWhen } from "../shared/format";
+import { formatLocalWhen, formatPercent, formatSleepDuration } from "../shared/format";
 import { rangeMarker } from "../shared/health";
 import { heartRateZone, isLiveBeat } from "../shared/heart-rate";
 import { present } from "../shared/present";
-import type { AppState, HealthReading, HealthReport } from "../shared/types";
+import type { AppState, HealthReading, HealthReport, SleepDetail } from "../shared/types";
 import { isResizeEdge, windowScale } from "../shared/window-placement";
 import { bindStrap, reconnectSaved, type StrapReading } from "./strap";
 
@@ -56,7 +56,14 @@ const recovery = byId<HTMLElement>("recovery");
 const strainGauge = byId<HTMLElement>("strainGauge");
 const strainRing = byId<SVGCircleElement>("strainRing");
 const strainValue = byId<HTMLElement>("strainValue");
-const sleepGauge = byId<HTMLElement>("sleepGauge");
+const sleepGauge = byId<HTMLButtonElement>("sleepGauge");
+const sleepView = byId<HTMLElement>("sleepView");
+const sleepBack = byId<HTMLButtonElement>("sleepBack");
+const sleepLead = byId<HTMLElement>("sleepLead");
+const sleepHours = byId<HTMLElement>("sleepHours");
+const sleepNote = byId<HTMLElement>("sleepNote");
+const sleepStages = byId<HTMLElement>("sleepStages");
+const sleepFacts = byId<HTMLElement>("sleepFacts");
 const sleepRing = byId<SVGCircleElement>("sleepRing");
 const sleepPerformance = byId<HTMLElement>("sleepPerformance");
 const sleepDuration = byId<HTMLElement>("sleepDuration");
@@ -199,6 +206,7 @@ function render(state: AppState): void {
   pinBtn.setAttribute("aria-pressed", state.alwaysOnTop ? "true" : "false");
   settingsBtn.setAttribute("aria-pressed", settings.hidden ? "false" : "true");
   renderHealth(state.health);
+  renderSleep(state.sleep);
   paintHeart(state);
   if (!triedReconnect && !state.demoMode && state.heartRateDeviceId) {
     triedReconnect = true;
@@ -261,26 +269,30 @@ function bindSegment(buttons: HTMLButtonElement[], onPick: (minutes: number) => 
   });
 }
 
-const scrollMemory: Record<"dashboard" | "settings" | "health", number> = { dashboard: 0, settings: 0, health: 0 };
+type AppView = "dashboard" | "settings" | "health" | "sleep";
+const scrollMemory: Record<AppView, number> = { dashboard: 0, settings: 0, health: 0, sleep: 0 };
 
-function currentView(): "dashboard" | "settings" | "health" {
+function currentView(): AppView {
   if (!settings.hidden) return "settings";
   if (!healthPanel.hidden) return "health";
+  if (!sleepView.hidden) return "sleep";
   return "dashboard";
 }
 
-function viewElement(view: "dashboard" | "settings" | "health"): HTMLElement {
+function viewElement(view: AppView): HTMLElement {
   if (view === "settings") return settings;
   if (view === "health") return healthPanel;
+  if (view === "sleep") return sleepView;
   return dashboard;
 }
 
-function setView(view: "dashboard" | "settings" | "health"): void {
+function setView(view: AppView): void {
   const leaving = currentView();
   scrollMemory[leaving] = viewElement(leaving).scrollTop;
   dashboard.hidden = view !== "dashboard";
   settings.hidden = view !== "settings";
   healthPanel.hidden = view !== "health";
+  sleepView.hidden = view !== "sleep";
   healthBtn.hidden = view !== "dashboard";
   settingsBtn.setAttribute("aria-pressed", view === "settings" ? "true" : "false");
   healthBtn.setAttribute("aria-pressed", view === "health" ? "true" : "false");
@@ -307,6 +319,110 @@ const HEALTH_STATUS: Record<HealthReading["status"], string> = {
   unavailable: "No reading",
   learning: "Learning range",
 };
+
+function renderSleep(detail: SleepDetail): void {
+  if (detail.nap) {
+    sleepLead.textContent = "Nap";
+    sleepHours.textContent = "";
+    sleepNote.hidden = false;
+    sleepNote.textContent = "Naps are left out of this night view.";
+    sleepStages.replaceChildren();
+    sleepFacts.replaceChildren();
+    return;
+  }
+  if (detail.pending) {
+    sleepLead.textContent = "Scoring";
+    sleepHours.textContent = clockLine(detail);
+    sleepNote.hidden = false;
+    sleepNote.textContent = "This sleep is still scoring.";
+    sleepStages.replaceChildren();
+    sleepFacts.replaceChildren();
+    return;
+  }
+  if (!detail.available) {
+    sleepLead.textContent = "—";
+    sleepHours.textContent = "";
+    sleepNote.hidden = false;
+    sleepNote.textContent = "No scored sleep for the latest recovery.";
+    sleepStages.replaceChildren();
+    sleepFacts.replaceChildren();
+    return;
+  }
+  sleepNote.hidden = true;
+  sleepLead.textContent = detail.performance == null ? "—" : formatPercent(detail.performance);
+  const slept = formatSleepDuration(detail.hoursSleptMs);
+  const needed = formatSleepDuration(detail.sleepNeededMs);
+  sleepHours.textContent = `${slept} slept · ${needed} needed`;
+  const bar = document.createElement("div");
+  bar.className = "sleep-bar";
+  for (const stage of detail.stages) {
+    const piece = document.createElement("span");
+    piece.className = stage.key;
+    piece.style.width = `${Math.max(0, stage.percent ?? 0)}%`;
+    bar.append(piece);
+  }
+  const rows = detail.stages.map((stage) => {
+    const row = document.createElement("div");
+    row.className = "sleep-row";
+    const name = document.createElement("span");
+    const dot = document.createElement("span");
+    dot.className = `stage-dot ${stage.key}`;
+    name.append(dot, document.createTextNode(stage.label));
+    const value = document.createElement("strong");
+    const pct = stage.percent == null ? "—" : `${Math.round(stage.percent)}%`;
+    value.textContent = `${formatSleepDuration(stage.durationMs)} · ${pct}`;
+    row.append(name, value);
+    return row;
+  });
+  sleepStages.replaceChildren(bar, ...rows);
+  sleepFacts.replaceChildren(...sleepFactRows(detail));
+}
+
+const SLEEP_FACT_ICONS: Record<string, string> = {
+  efficiency: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle><path d="M12 8.5V12l2.2 1.4"></path></svg>`,
+  consistency: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="5" width="15" height="14" rx="2"></rect><path d="M8 3.5v3M16 3.5v3M8 12.5l2.2 2.2 5-5"></path></svg>`,
+  disturbances: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14l3-5 3 7 3-9 3 7 4-5"></path></svg>`,
+  cycles: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 12a7.2 7.2 0 1 1-2-5"></path><path d="M19.2 4.6V9h-4.4"></path></svg>`,
+  inBed: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V9.2A2.2 2.2 0 0 1 6.2 7H18"></path><path d="M3.5 16.5h17V19"></path><path d="M7 16.5v-3.2h6.2a3 3 0 0 1 3 3.2"></path></svg>`,
+  bedtime: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.2A6.6 6.6 0 1 0 19.8 13 5.4 5.4 0 0 1 14.5 4.2z"></path></svg>`,
+  wake: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"></circle><path d="M12 4.2v1.8M12 18v1.8M4.2 12H6M18 12h1.8M6.4 6.4l1.3 1.3M16.3 16.3l1.3 1.3M17.6 6.4l-1.3 1.3M7.7 16.3l-1.3 1.3"></path></svg>`,
+  rhr: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-6-3.6-6-7.6A3.2 3.2 0 0 1 12 8.6a3.2 3.2 0 0 1 6 2.8C18 15.4 12 19 12 19z"></path></svg>`,
+  hrv: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-5 3 10 2-5h8"></path></svg>`,
+  respiratory: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8c2.2 0 2.2 2.2 4.4 2.2S10.6 8 12.8 8 15 10.2 17.2 10.2 19.4 8 21 8"></path><path d="M4 14c2.2 0 2.2 2.2 4.4 2.2s2.2-2.2 4.4-2.2 2.2 2.2 4.4 2.2 2.2-2.2 3.8-2.2"></path></svg>`,
+};
+
+function sleepFactRows(detail: SleepDetail): HTMLElement[] {
+  const facts: { key: string; label: string; value: string }[] = [
+    { key: "efficiency", label: "Efficiency", value: detail.efficiency == null ? "—" : formatPercent(detail.efficiency) },
+    { key: "consistency", label: "Consistency", value: detail.consistency == null ? "—" : formatPercent(detail.consistency) },
+    { key: "disturbances", label: "Disturbances", value: detail.disturbances == null ? "—" : String(detail.disturbances) },
+    { key: "cycles", label: "Cycles", value: detail.cycles == null ? "—" : String(detail.cycles) },
+    { key: "inBed", label: "Time in bed", value: formatSleepDuration(detail.inBedMs) },
+    { key: "bedtime", label: "Bedtime", value: formatLocalWhen(detail.bedtime)?.text ?? "—" },
+    { key: "wake", label: "Wake", value: formatLocalWhen(detail.wake)?.text ?? "—" },
+    { key: "rhr", label: "Resting HR", value: detail.restingHeartRate == null ? "—" : `${Math.round(detail.restingHeartRate)} bpm` },
+    { key: "hrv", label: "HRV", value: detail.hrvMs == null ? "—" : `${detail.hrvMs.toFixed(1)} ms` },
+    { key: "respiratory", label: "Resp. rate", value: detail.respiratoryRate == null ? "—" : `${detail.respiratoryRate.toFixed(1)} rpm` },
+  ];
+  return facts.map((fact) => {
+    const row = document.createElement("div");
+    row.className = "sleep-fact";
+    const name = document.createElement("span");
+    name.innerHTML = SLEEP_FACT_ICONS[fact.key] ?? "";
+    name.append(document.createTextNode(fact.label));
+    const strong = document.createElement("strong");
+    strong.textContent = fact.value;
+    row.append(name, strong);
+    return row;
+  });
+}
+
+function clockLine(detail: SleepDetail): string {
+  const bed = formatLocalWhen(detail.bedtime)?.text;
+  const wake = formatLocalWhen(detail.wake)?.text;
+  if (bed && wake) return `${bed} – ${wake}`;
+  return bed ?? wake ?? "";
+}
 
 function renderHealth(report: HealthReport): void {
   healthSummary.textContent = report.summary;
@@ -458,6 +574,8 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     void api.setOverlayOpacity(percent);
   });
   healthBack.addEventListener("click", () => setView("dashboard"));
+  sleepGauge.addEventListener("click", () => setView("sleep"));
+  sleepBack.addEventListener("click", () => setView("dashboard"));
   bindResize(api);
   window.addEventListener("resize", applyWindowScale);
   applyWindowScale();

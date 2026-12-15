@@ -355,14 +355,13 @@ public class SleepSelectionTests
         Assert.Equal("2026-12-15T06:19:00.000Z", metrics.SleepEnd);
         Assert.Equal(64, metrics.SleepPerformance);
         Assert.Equal(18, metrics.Recovery);
-        var ended = Formatting.FormatSleepEnded("2026-12-15T06:19:00.000Z");
-        Assert.DoesNotContain("UTC", ended);
-        Assert.Contains(DateTimeOffset.Parse("2026-12-15T06:19:00.000Z").ToLocalTime().ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture), ended);
-        Assert.Contains(ended, WidgetCard.From(ShareDocument.Empty(DateTimeOffset.Parse("2026-12-15T12:00:00.000Z")) with
+        var card = WidgetCard.From(ShareDocument.Empty(DateTimeOffset.Parse("2026-12-15T12:00:00.000Z")) with
         {
             DemoMode = false,
             Cache = new CachedMetrics("2026-12-15T12:00:00.000Z", metrics),
-        }, DateTimeOffset.Parse("2026-12-15T12:00:00.000Z"), stale: false, signedOut: false).DataJson);
+        }, DateTimeOffset.Parse("2026-12-15T12:00:00.000Z"), stale: false, signedOut: false);
+        Assert.Contains("64%", card.DataJson);
+        Assert.DoesNotContain("ended", card.DataJson);
     }
 
     [Fact]

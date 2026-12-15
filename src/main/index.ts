@@ -661,6 +661,24 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     fs.writeFileSync(dest, (await window.webContents.capturePage()).toPNG());
     await window.webContents.executeJavaScript(`
       (() => {
+        document.getElementById("sleepGauge")?.click();
+        const view = document.getElementById("sleepView");
+        if (view) view.scrollTop = 0;
+        return "ok";
+      })()
+    `);
+    window.setContentSize(400, 980);
+    await delay(250);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-sleep.png"), (await window.webContents.capturePage()).toPNG());
+    window.setContentSize(380, 680);
+    await window.webContents.executeJavaScript(`
+      (() => {
+        document.getElementById("sleepBack")?.click();
+        return "ok";
+      })()
+    `);
+    await window.webContents.executeJavaScript(`
+      (() => {
         const dashboard = document.getElementById("dashboard");
         if (dashboard) dashboard.scrollTop = dashboard.scrollHeight;
         return "ok";

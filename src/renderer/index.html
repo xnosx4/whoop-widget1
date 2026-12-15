@@ -73,7 +73,7 @@
             </div>
             <div class="label">Strain</div>
           </section>
-          <section class="gauge" id="sleepGauge" aria-label="Sleep">
+          <button type="button" class="gauge gauge-button" id="sleepGauge" aria-label="Sleep, open details">
             <div class="gauge-face">
               <svg class="ring ring-mini ring-sleep" viewBox="0 0 88 88" aria-hidden="true">
                 <circle class="ring-track" cx="44" cy="44" r="36"></circle>
@@ -85,7 +85,7 @@
               </div>
             </div>
             <div class="label">Sleep</div>
-          </section>
+          </button>
         </div>
 
         <section class="bpm-card disconnected" id="bpmCard" aria-label="Heart rate">
@@ -330,6 +330,18 @@
         <p id="healthNote" class="health-note" hidden>Today's recovery is still scoring. Showing the last scored day.</p>
         <div id="healthList" class="health-list"></div>
         <p class="fine-print">Your normal range is the mean ± 1 SD of the previous 30 days. SpO2 and skin temperature stay blank when a strap doesn't record them.</p>
+      </section>
+      <section id="sleepView" hidden>
+        <div class="health-head">
+          <h2>Sleep</h2>
+          <button type="button" id="sleepBack" class="text-btn">Dashboard</button>
+        </div>
+        <p id="sleepLead" class="health-summary">—</p>
+        <p id="sleepHours" class="health-asof"></p>
+        <p id="sleepNote" class="health-note" hidden></p>
+        <div id="sleepStages" class="sleep-stages"></div>
+        <div id="sleepFacts" class="sleep-facts"></div>
+        <p class="fine-print">Per-minute heart rate and the stage timeline aren't in the public API.</p>
       </section>
     </main>
 

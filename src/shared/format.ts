@@ -45,12 +45,6 @@ export function formatLocalWhen(iso: string | null): { text: string; short: stri
   return { text: `${month} ${date.getDate()}, ${clock}`, short: `${month} ${date.getDate()}` };
 }
 
-export function formatSleepEnded(iso: string | null): { label: string; day: string } {
-  const when = formatLocalWhen(iso);
-  if (!when) return { label: "", day: "" };
-  return { label: `ended ${when.text}`, day: when.short };
-}
-
 export function formatPercent(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—";
   return `${Math.max(0, Math.min(100, Math.round(value)))}%`;

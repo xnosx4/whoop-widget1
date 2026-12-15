@@ -201,8 +201,7 @@ public static class WidgetCard
           { "type": "Action.Execute", "title": "Text", "verb": "style-text" },
           { "type": "Action.Execute", "title": "Steps", "verb": "style-steps" }
         ] },
-        { "type": "TextBlock", "text": "${sleepEnded}", "wrap": true, "size": "small", "horizontalAlignment": "center", "spacing": "small", "isSubtle": true, "$when": "${sleepEnded != \"\" && mode != \"customize\" && mode != \"connect\"}" },
-        { "type": "TextBlock", "text": "${updated}", "wrap": false, "size": "small", "horizontalAlignment": "center", "spacing": "none", "$when": "${mode != \"customize\"}" }
+        { "type": "TextBlock", "text": "${updated}", "wrap": false, "size": "small", "horizontalAlignment": "center", "spacing": "small", "$when": "${mode != \"customize\"}" }
       ]
     }
     """;
@@ -247,9 +246,7 @@ public static class WidgetCard
         var recoveryText = recovery is null ? "\u2014" : recovery.Value.ToString(CultureInfo.InvariantCulture) + "%";
         var zone = Formatting.RecoveryZone(metrics.Recovery);
         var strain = "Strain " + Formatting.FormatStrain(metrics.Strain);
-        var ended = Formatting.FormatSleepEnded(metrics.SleepEnd);
         var sleep = "Sleep " + Formatting.FormatPercent(metrics.SleepPerformance) + " \u00b7 " + Formatting.FormatSleep(metrics.SleepDurationMs);
-        if (ended.Length > 0) sleep += " \u00b7 " + ended;
         var extra = "HRV " + Formatting.FormatWhole(metrics.HrvMs) + " ms \u00b7 RHR " + Formatting.FormatWhole(metrics.RestingHeartRate) + " bpm";
         var detail = "Resp. " + Formatting.FormatRespiratory(metrics.RespiratoryRate) + " rpm \u00b7 " + Formatting.FormatWhole(metrics.Calories) + " kcal";
         var updated = Formatting.FormatUpdated(updatedAt, now);
@@ -334,7 +331,7 @@ public static class WidgetCard
             ? message
             : mode == "steps"
                 ? "Steps " + model.StepsValue + ". " + updated + "."
-                : "Recovery " + model.RecoveryValue + " percent. Strain " + model.StrainValue + ". Sleep " + model.SleepValue + " percent, " + model.SleepCaption + ". " + (model.SleepEnded.Length > 0 ? model.SleepEnded + ". " : "") + updated + ".";
+                : "Recovery " + model.RecoveryValue + " percent. Strain " + model.StrainValue + ". Sleep " + model.SleepValue + " percent, " + model.SleepCaption + ". " + updated + ".";
         var data = JsonSerializer.Serialize(new Dictionary<string, string>
         {
             ["mode"] = mode,
@@ -347,7 +344,6 @@ public static class WidgetCard
             ["extra"] = extra,
             ["detail"] = detail,
             ["updated"] = updated,
-            ["sleepEnded"] = model.SleepEnded,
             ["value1"] = mode == "steps" ? model.StepsValue : percent(model.RecoveryValue),
             ["value2"] = model.StrainValue,
             ["value3"] = percent(model.SleepValue),

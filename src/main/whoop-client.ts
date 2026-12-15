@@ -2,11 +2,18 @@ import { API_BASE, USER_AGENT } from "../shared/constants";
 import { AuthError, OfflineError, WhoopRequestError } from "../shared/errors";
 import { buildHealthReport } from "../shared/health";
 import { mapWhoopPayload, recoverySleepId } from "../shared/map-metrics";
+import { emptySleepDetail, mapSleepDetail } from "../shared/sleep-detail";
 import { asString, isRecord } from "../shared/parse";
-import type { HealthReport, Metrics } from "../shared/types";
+import type { HealthReport, Metrics, SleepDetail } from "../shared/types";
 import type { AccessSession, MetricsClient } from "./contracts";
 
 export class WhoopClient implements MetricsClient {
+  private night: SleepDetail = emptySleepDetail();
+
+  sleepDetail(): SleepDetail {
+    return this.night;
+  }
+
   constructor(
     private readonly session: AccessSession,
     private readonly fetchImpl: typeof fetch = fetch,
@@ -22,6 +29,7 @@ export class WhoopClient implements MetricsClient {
     const sleep = sleepId
       ? await this.getJson(`/v2/activity/sleep/${encodeURIComponent(sleepId)}`)
       : await this.getJson("/v2/activity/sleep?limit=25");
+    this.night = mapSleepDetail({ recovery, sleep });
     return mapWhoopPayload({ cycle, recovery, sleep, profile });
   }
 
