@@ -127,7 +127,7 @@ From this folder:
 powershell -ExecutionPolicy Bypass -File .\scripts\install-lockscreen-widget.ps1
 ```
 
-The script keeps the `WHOOP Widget Dev` certificate. If that certificate is already in LocalMachine\TrustedPeople, it does not touch CurrentUser\Root, so Windows does not pop a security warning. This build is 1.0.4.0. Numbers are Windows text. The moon, seated figure, lifter, and shoe are original line drawings for this app, not WHOOP's artwork. Steps come from the cycle's `step_count` (the `read:cycles` scope). The steps ring fills at 10,000. The public API does not include strap battery, so there is no battery widget. The script installs over the copy you have and restarts the widget host. Lock the PC to see it. You do not add the widget again. Your saved `widget-style.json` is left as it is.
+The script keeps the `WHOOP Widget Dev` certificate. If that certificate is already in LocalMachine\TrustedPeople, it does not touch CurrentUser\Root, so Windows does not pop a security warning. This build is 1.0.5.0. Numbers are Windows text. The moon, seated figure, lifter, and shoe are original line drawings for this app, not WHOOP's artwork. Steps come from the cycle's `step_count` (the `read:cycles` scope). The steps ring fills at 10,000. The public API does not include strap battery, so there is no battery widget. The script installs over the copy you have and restarts the widget host. Lock the PC to see it. You do not add the widget again. Your saved `widget-style.json` is left as it is.
 
 ### Install it on your PC
 

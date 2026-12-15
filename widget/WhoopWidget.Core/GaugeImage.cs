@@ -226,8 +226,8 @@ public static class GaugeImage
     public static SKColor StrainPaint => StrainColor;
     public static SKColor SleepPaint => SleepColor;
     public static SKColor StepsPaint => new(236, 242, 255);
-    public const int SmallIcon = 16;
-    public const int MediumIcon = 20;
+    public const int SmallIcon = 26;
+    public const int MediumIcon = 48;
     public const int StepRingFull = 10_000;
 
     public static byte[] IconPng(string name, int size)
@@ -251,11 +251,15 @@ public static class GaugeImage
         {
             IsAntialias = true,
             Style = SKPaintStyle.Stroke,
-            StrokeWidth = 1.4f,
+            StrokeWidth = 1.25f,
             StrokeCap = SKStrokeCap.Round,
             StrokeJoin = SKStrokeJoin.Round,
             Color = SKColors.White,
         };
+        canvas.Save();
+        canvas.Translate(8f, 8f);
+        canvas.Scale(1.28f);
+        canvas.Translate(-8f, -8f);
         switch (name)
         {
             case "strain":
@@ -271,6 +275,7 @@ public static class GaugeImage
                 DrawMeditation(canvas, pen);
                 break;
         }
+        canvas.Restore();
     }
 
     static void DrawMoon(SKCanvas canvas, SKPaint pen)

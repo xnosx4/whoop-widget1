@@ -29,16 +29,16 @@ public static class WidgetCard
           "$when": "${mode == \"rings\" && $host.widgetSize == \"small\"}",
           "columns": [
             { "type": "Column", "width": "88px", "items": [ { "type": "Container", "minHeight": "88px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring1}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
-              { "type": "Image", "url": "${icon1}", "width": "16px", "height": "16px", "horizontalAlignment": "center", "altText": "Recovery" },
-              { "type": "TextBlock", "text": "${value1}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+              { "type": "Image", "url": "${icon1}", "width": "26px", "height": "26px", "horizontalAlignment": "center", "altText": "Recovery" },
+              { "type": "TextBlock", "text": "${value1}", "size": "default", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
             ] } ] },
             { "type": "Column", "width": "88px", "items": [ { "type": "Container", "minHeight": "88px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring2}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
-              { "type": "Image", "url": "${icon2}", "width": "16px", "height": "16px", "horizontalAlignment": "center", "altText": "Strain" },
-              { "type": "TextBlock", "text": "${value2}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+              { "type": "Image", "url": "${icon2}", "width": "26px", "height": "26px", "horizontalAlignment": "center", "altText": "Strain" },
+              { "type": "TextBlock", "text": "${value2}", "size": "default", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
             ] } ] },
             { "type": "Column", "width": "88px", "items": [ { "type": "Container", "minHeight": "88px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring3}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
-              { "type": "Image", "url": "${icon3}", "width": "16px", "height": "16px", "horizontalAlignment": "center", "altText": "Sleep" },
-              { "type": "TextBlock", "text": "${value3}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+              { "type": "Image", "url": "${icon3}", "width": "26px", "height": "26px", "horizontalAlignment": "center", "altText": "Sleep" },
+              { "type": "TextBlock", "text": "${value3}", "size": "default", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
             ] } ] }
           ]
         },
@@ -48,16 +48,16 @@ public static class WidgetCard
           "$when": "${mode == \"rings\" && $host.widgetSize != \"small\"}",
           "columns": [
             { "type": "Column", "width": "160px", "items": [ { "type": "Container", "minHeight": "160px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring1m}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
-              { "type": "Image", "url": "${icon1m}", "width": "20px", "height": "20px", "horizontalAlignment": "center", "altText": "Recovery" },
-              { "type": "TextBlock", "text": "${value1}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+              { "type": "Image", "url": "${icon1m}", "width": "48px", "height": "48px", "horizontalAlignment": "center", "altText": "Recovery" },
+              { "type": "TextBlock", "text": "${value1}", "size": "default", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
             ] } ] },
             { "type": "Column", "width": "160px", "items": [ { "type": "Container", "minHeight": "160px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring2m}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
-              { "type": "Image", "url": "${icon2m}", "width": "20px", "height": "20px", "horizontalAlignment": "center", "altText": "Strain" },
-              { "type": "TextBlock", "text": "${value2}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+              { "type": "Image", "url": "${icon2m}", "width": "48px", "height": "48px", "horizontalAlignment": "center", "altText": "Strain" },
+              { "type": "TextBlock", "text": "${value2}", "size": "default", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
             ] } ] },
             { "type": "Column", "width": "160px", "items": [ { "type": "Container", "minHeight": "160px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring3m}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
-              { "type": "Image", "url": "${icon3m}", "width": "20px", "height": "20px", "horizontalAlignment": "center", "altText": "Sleep" },
-              { "type": "TextBlock", "text": "${value3}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false },
+              { "type": "Image", "url": "${icon3m}", "width": "48px", "height": "48px", "horizontalAlignment": "center", "altText": "Sleep" },
+              { "type": "TextBlock", "text": "${value3}", "size": "default", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false },
               { "type": "TextBlock", "text": "${sleepNote}", "size": "small", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false, "$when": "${sleepNote != \"\"}" }
             ] } ] }
           ]
@@ -68,8 +68,8 @@ public static class WidgetCard
           "$when": "${mode == \"dial\" && $host.widgetSize == \"small\"}",
           "columns": [
             { "type": "Column", "width": "88px", "items": [ { "type": "Container", "minHeight": "88px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring1}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
-              { "type": "Image", "url": "${icon1}", "width": "16px", "height": "16px", "horizontalAlignment": "center", "altText": "Recovery" },
-              { "type": "TextBlock", "text": "${value1}", "size": "large", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+              { "type": "Image", "url": "${icon1}", "width": "26px", "height": "26px", "horizontalAlignment": "center", "altText": "Recovery" },
+              { "type": "TextBlock", "text": "${value1}", "size": "default", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
             ] } ] },
             { "type": "Column", "width": "stretch", "verticalContentAlignment": "center", "items": [
               { "type": "ColumnSet", "spacing": "none", "columns": [
@@ -133,12 +133,25 @@ public static class WidgetCard
         {
           "type": "ColumnSet",
           "spacing": "none",
-          "$when": "${mode == \"steps\"}",
+          "$when": "${mode == \"steps\" && $host.widgetSize == \"small\"}",
           "columns": [
             { "type": "Column", "width": "stretch" },
             { "type": "Column", "width": "88px", "items": [ { "type": "Container", "minHeight": "88px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring1}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
-              { "type": "Image", "url": "${icon1}", "width": "16px", "height": "16px", "horizontalAlignment": "center", "altText": "Steps" },
-              { "type": "TextBlock", "text": "${value1}", "size": "medium", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+              { "type": "Image", "url": "${icon1}", "width": "26px", "height": "26px", "horizontalAlignment": "center", "altText": "Steps" },
+              { "type": "TextBlock", "text": "${value1}", "size": "small", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
+            ] } ] },
+            { "type": "Column", "width": "stretch" }
+          ]
+        },
+        {
+          "type": "ColumnSet",
+          "spacing": "none",
+          "$when": "${mode == \"steps\" && $host.widgetSize != \"small\"}",
+          "columns": [
+            { "type": "Column", "width": "stretch" },
+            { "type": "Column", "width": "160px", "items": [ { "type": "Container", "minHeight": "160px", "verticalContentAlignment": "center", "backgroundImage": { "url": "${ring1m}", "fillMode": "cover", "horizontalAlignment": "center", "verticalAlignment": "center" }, "items": [
+              { "type": "Image", "url": "${icon1m}", "width": "48px", "height": "48px", "horizontalAlignment": "center", "altText": "Steps" },
+              { "type": "TextBlock", "text": "${value1}", "size": "default", "weight": "bolder", "horizontalAlignment": "center", "color": "light", "spacing": "none", "wrap": false }
             ] } ] },
             { "type": "Column", "width": "stretch" }
           ]

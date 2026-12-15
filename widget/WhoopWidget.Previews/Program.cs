@@ -50,8 +50,8 @@ static byte[] SimulateHost(ArtModel model, SKTypeface face)
         canvas.DrawBitmap(bitmap, x, y);
         var icon = GaugeImage.IconPng(rings[i].icon, GaugeImage.SmallIcon);
         using var iconBitmap = SKBitmap.Decode(icon);
-        canvas.DrawBitmap(iconBitmap, x + 44 - 8, y + 22);
-        DrawHostText(canvas, face, rings[i].value, x + 44, y + 52, 18, SKColors.White);
+        canvas.DrawBitmap(iconBitmap, x + 44 - 13, y + 22);
+        DrawHostText(canvas, face, rings[i].value, x + 44, y + 60, 13, SKColors.White);
     }
     DrawHostText(canvas, face, model.Updated, width / 2f, 136, 13, new SKColor(24, 28, 34));
     using var image = surface.Snapshot();
