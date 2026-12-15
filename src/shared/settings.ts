@@ -69,7 +69,7 @@ function parseMetrics(value: unknown): Metrics | null {
   };
 }
 
-function parseCache(value: unknown): CachedMetrics | null {
+export function parseCachedMetrics(value: unknown): CachedMetrics | null {
   if (!isRecord(value) || typeof value.updatedAt !== "string") return null;
   if (Number.isNaN(Date.parse(value.updatedAt))) return null;
   const metrics = parseMetrics(value.metrics);
@@ -94,6 +94,6 @@ export function normalizeSettings(input: unknown): PersistedSettings {
     demoMode: typeof input.demoMode === "boolean" ? input.demoMode : defaults.demoMode,
     clientId: cleanClientId(input.clientId),
     sawTrayHint: input.sawTrayHint === true,
-    cache: parseCache(input.cache),
+    cache: parseCachedMetrics(input.cache),
   };
 }

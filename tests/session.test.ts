@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { API_BASE, TOKEN_URL } from "../src/shared/constants";
 import { AuthError } from "../src/shared/errors";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { MemoryTokenRepository } from "../src/main/memory-stores";
+import { createSyncingTokenRepository, createWidgetShare } from "../src/main/widget-share-store";
+import type { Protector } from "../src/main/dpapi";
 import { WhoopClient } from "../src/main/whoop-client";
 import { WhoopSession } from "../src/main/whoop-session";
 import type { TokenSet } from "../src/shared/types";
@@ -143,4 +148,56 @@ test("a 401 refreshes once and retries with the new access token", async () => {
   assert.equal(metrics.strain, 8);
   assert.equal(metrics.calories, 1000);
   assert.equal(metrics.profileName, "John");
+});
+
+function testProtector(): Protector {
+  return {
+    async protect(plain) {
+      return Buffer.concat([Buffer.from([1]), plain]);
+    },
+    async unprotect(blob) {
+      if (blob[0] !== 1) throw new Error("bad share");
+      return Buffer.from(blob.subarray(1));
+    },
+  };
+}
+
+test("a refresh updates the shared lock screen tokens without deadlocking", { timeout: 5_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "whoop-share-session-"));
+  try {
+    const share = createWidgetShare({ directory: dir, protector: testProtector(), now: () => NOW });
+    const inner = new MemoryTokenRepository();
+    await inner.save(savedToken({ expiresAt: 0 }));
+    const tokens = createSyncingTokenRepository({
+      inner,
+      share,
+      generationFile: path.join(dir, "secrets", "token-generation.json"),
+      now: () => NOW,
+    });
+    const session = new WhoopSession({
+      tokens,
+      exclusive: (run) => share.exclusive(run),
+      credentials: async () => ({ clientId: "client-id", clientSecret: "super-secret-value" }),
+      now: () => NOW,
+      fetchImpl: async () => json({ access_token: "new-access", refresh_token: "new-refresh", expires_in: 3600, scope: "offline" }),
+    });
+    assert.equal(await session.getAccessToken(), "new-access");
+    const snap = await share.read();
+    assert.equal(snap?.tokens?.refreshToken, "new-refresh");
+    assert.equal(snap?.clientSecret, "");
+    assert.ok((snap?.tokenGeneration ?? 0) >= 2);
+    await share.publishMetadata({
+      clientId: "client-id",
+      clientSecret: "super-secret-value",
+      demoMode: false,
+      refreshIntervalMinutes: 15,
+      cache: null,
+    });
+    const published = await share.read();
+    assert.equal(published?.clientSecret, "super-secret-value");
+    assert.equal(published?.tokens?.refreshToken, "new-refresh");
+    assert.equal(published?.demoMode, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

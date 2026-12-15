@@ -14,9 +14,11 @@ import type { AppState } from "../shared/types";
 import { defaultWindowPosition, positionIsVisible } from "../shared/window-placement";
 import { listenForCallback } from "./callback-server";
 import { WidgetController } from "./controller";
+import { createWindowsProtector } from "./dpapi";
 import { createSecureStores } from "./secure-store";
 import { SettingsStore } from "./settings-store";
 import { buildTrayMenu } from "./tray";
+import { createSyncingTokenRepository, createWidgetShare, type WidgetShare } from "./widget-share-store";
 import { WhoopClient } from "./whoop-client";
 import { WhoopSession } from "./whoop-session";
 
@@ -37,6 +39,9 @@ let timer: NodeJS.Timeout | null = null;
 let armedFor = 0;
 let latestState: AppState | null = null;
 let moveTimer: NodeJS.Timeout | null = null;
+let syncShare: () => Promise<void> = async () => {};
+let beforeRefresh: () => Promise<void> = async () => {};
+let closeShareWatch: () => void = () => {};
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -55,8 +60,20 @@ async function start(): Promise<void> {
   const userData = app.getPath("userData");
   const settingsStore = new SettingsStore(path.join(userData, "settings.json"));
   const secure = createSecureStores(path.join(userData, "secrets"));
+  const share: WidgetShare | null =
+    process.platform === "win32"
+      ? createWidgetShare({ directory: userData, protector: createWindowsProtector() })
+      : null;
+  const tokens = share
+    ? createSyncingTokenRepository({
+        inner: secure.tokens,
+        share,
+        generationFile: path.join(userData, "secrets", "token-generation.json"),
+      })
+    : secure.tokens;
   const session = new WhoopSession({
-    tokens: secure.tokens,
+    tokens,
+    exclusive: share ? (run) => share.exclusive(run) : undefined,
     credentials: async () => {
       const settings = settingsStore.load();
       const clientSecret = await secure.secrets.getClientSecret();
@@ -80,6 +97,45 @@ async function start(): Promise<void> {
   });
 
   await controller.init();
+  if (share) {
+    try {
+      const snap = await share.read();
+      controller.adoptExternalCache(snap?.cache ?? null);
+    } catch {
+      console.error("[whoop-widget] Couldn't read the lock screen share.");
+    }
+    closeShareWatch = share.watch(() => {
+      void share
+        .read()
+        .then((doc) => controller.adoptExternalCache(doc?.cache ?? null))
+        .catch(() => undefined);
+    });
+  }
+  syncShare = async () => {
+    if (!share) return;
+    try {
+      const settings = settingsStore.load();
+      const clientSecret = (await secure.secrets.getClientSecret()) ?? "";
+      await share.publishMetadata({
+        clientId: settings.clientId,
+        clientSecret,
+        demoMode: settings.demoMode,
+        refreshIntervalMinutes: settings.refreshIntervalMinutes,
+        cache: settings.cache,
+      });
+    } catch {
+      console.error("[whoop-widget] Couldn't update the lock screen share.");
+    }
+  };
+  beforeRefresh = async () => {
+    if (!share) return;
+    try {
+      const snap = await share.read();
+      controller.adoptExternalCache(snap?.cache ?? null);
+    } catch {
+      console.error("[whoop-widget] Couldn't read the lock screen share.");
+    }
+  };
   controller.onChange = (state) => publish(state, controller);
   createWindow(controller);
   createTray(controller);
@@ -236,6 +292,7 @@ function publish(state: AppState, controller: WidgetController): void {
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.stateEvent, state);
   }
   arm(state.refreshIntervalMinutes, controller);
+  void syncShare();
   if (!tray || !win) return;
   const recovery = roundRecovery(state.dashboard.recovery);
   tray.setToolTip(recovery == null ? "WHOOP Widget" : `WHOOP Widget · Recovery ${recovery}%`);
@@ -286,7 +343,7 @@ function arm(minutes: number, controller: WidgetController): void {
   if (timer) clearInterval(timer);
   armedFor = minutes;
   timer = setInterval(() => {
-    void controller.refresh();
+    void beforeRefresh().then(() => controller.refresh());
   }, minutes * 60_000);
 }
 
@@ -373,6 +430,7 @@ function readArg(flag: string): string | null {
 app.on("before-quit", () => {
   quitting = true;
   if (timer) clearInterval(timer);
+  closeShareWatch();
 });
 
 app.on("window-all-closed", () => {

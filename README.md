@@ -83,10 +83,50 @@ Settings and the tray **Show on** menu choose where the widget stays visible:
 - **Always on Top** — above ordinary windows.
 - **Fullscreen apps** — above fullscreen video and games.
 - **Screensaver** — keeps the same window above the Windows screensaver. It does not grow to fill the screen.
-- **Lock screen** — the widget comes back as soon as you unlock. Windows draws the sign-in view on a secure desktop, so the widget cannot sit on top of that view itself.
+- **Lock screen** — this window comes back as soon as you unlock. It still cannot draw on the sign-in view. The lock screen widget below is what appears next to Weather and Watchlist.
 - **Every desktop** — stays put when you switch virtual desktops.
 
 The header has the same actions: refresh, settings, pin, compact or expanded layout, minimize to tray, and hide to tray. A left-click on the tray icon shows the window.
+
+## Lock screen widget
+
+Windows 11 only puts a widget on the lock screen when it comes from the Widgets catalog and it supports the **small** size. An Electron window cannot do that. This repo includes a separate packaged widget provider, `WhoopWidget.LockScreen`, that Windows can show in the widget row next to Weather and Watchlist.
+
+You sign in once, in the desktop app. The provider does not ask you to approve WHOOP again. Whenever the desktop app saves your client id, client secret, tokens, or the latest numbers, it also writes `%APPDATA%\WHOOP Widget\widget-share.bin`. That file is encrypted with Windows DPAPI for your Windows user, the same kind of protection the desktop app already uses. The provider reads it, calls WHOOP on the same schedule you picked (5, 15, 30, or 60 minutes), and writes new tokens and numbers back. A lock file stops the two from refreshing the sign-in at the same time. The next time the desktop app loads, it picks up a newer token or a newer saved day.
+
+The small card shows recovery, strain, sleep, and when the numbers were updated. The medium size, on the Widgets board, also shows HRV, resting heart rate, respiratory rate, and calories. If a refresh fails, the card keeps the last numbers and the time they were saved.
+
+### Install it on your PC
+
+You need Windows 11, [the .NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), and Developer Mode (Settings, System, For developers). Smart App Control should stay off. Open the desktop app and connect WHOOP once before you expect live numbers.
+
+In PowerShell, from this folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install-lockscreen-widget.ps1
+```
+
+The script builds the provider, creates a certificate named `WHOOP Widget Dev` if you do not already have one, trusts that certificate for your Windows user, signs the MSIX, and installs it.
+
+### Add it to the lock screen
+
+1. Open Settings, Personalization, Lock screen.
+2. Under Widgets, choose Add widget.
+3. Choose WHOOP.
+
+Windows only lists widgets that support the small size. This one does. It also shows up on the Widgets board (Windows key + W). If WHOOP is missing from the list, sign out of Windows and sign back in once. Locking the screen is not enough for Windows to rescan providers. You can confirm the package with:
+
+```powershell
+Get-AppxPackage WhoopWidget.LockScreen
+```
+
+### After a reboot, before you sign in
+
+Right after a restart, before the first sign-in, Windows has not loaded your profile. The provider cannot start, cannot decrypt the saved WHOOP sign-in, and cannot call WHOOP. The lock screen shows the last card Windows kept from the previous session, including that card's "Updated …" time. It does not fetch new numbers until you have signed in.
+
+After that first sign-in, locking the PC with Windows+L leaves your session running. The provider can refresh in the background while the screen is locked. A failed refresh still leaves the last numbers and the time they were saved.
+
+The recovery, strain, and sleep figures are visible to anyone who can see the lock screen.
 
 ## Package an installer
 
@@ -121,6 +161,7 @@ Recovery color uses the integer on screen: **67% and above is green**, **34–66
 ## Privacy
 
 - The client secret and OAuth tokens are encrypted with Electron `safeStorage` (DPAPI on Windows) under the app data folder, `%APPDATA%\WHOOP Widget\secrets\`.
+- The lock screen provider shares that sign-in through `%APPDATA%\WHOOP Widget\widget-share.bin`, also encrypted with DPAPI for the current Windows user. Any program running as you can decrypt it, which is the same boundary as the desktop app's secret store.
 - `settings.json` stores preferences, the client ID, and the last successful metrics. It does not store the secret or the tokens.
 - The sign-in page listens only on localhost port 8765 and checks the OAuth `state` value before accepting a code.
 - The widget reads recovery, cycle, sleep, and basic profile (first name). It requests the workout and body-measurement scopes listed above and does not display that data.
@@ -130,7 +171,8 @@ Recovery color uses the integer on screen: **67% and above is green**, **34–66
 - **Redirect URI mismatch.** This is the usual sign-in failure. The WHOOP app and the widget must both use exactly `http://localhost:8765/callback`.
 - **Port 8765 is already in use.** Close the other program, then click Connect WHOOP again.
 - **The widget still shows sample data.** Demo Mode is on. Turn it off in the tray, or connect. A successful connection turns it off.
-- **Session expired.** Open Settings and click Connect WHOOP again. Refresh tokens rotate; the widget stores the new one each time.
+- **Session expired.** Open Settings and click Connect WHOOP again. Refresh tokens rotate; the widget stores the new one each time. The lock screen provider reads that same saved sign-in.
+- **WHOOP is missing from Add widget.** Confirm `Get-AppxPackage WhoopWidget.LockScreen` shows the package, then sign out and back in. The provider log is `%LOCALAPPDATA%\WHOOP Widget\lock-screen.log`.
 - **Secure storage isn't available.** Windows DPAPI needs a normal user profile. Demo Mode still works without it.
 - **SmartScreen warning.** Expected for an unsigned local build. See the package section above.
 

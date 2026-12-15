@@ -12,6 +12,8 @@ export interface WhoopSessionOptions {
   credentials: () => Promise<{ clientId: string; clientSecret: string } | null>;
   fetchImpl?: typeof fetch;
   now?: () => number;
+  /** Held across a token refresh so the lock screen provider cannot rotate the same refresh token. Reentrant on the same call. */
+  exclusive?: <T>(run: () => Promise<T>) => Promise<T>;
 }
 
 export class WhoopSession implements AuthSession {
@@ -19,6 +21,7 @@ export class WhoopSession implements AuthSession {
   private readonly credentials: WhoopSessionOptions["credentials"];
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
+  private readonly exclusive: <T>(run: () => Promise<T>) => Promise<T>;
   private inFlight: Promise<TokenSet> | null = null;
 
   constructor(options: WhoopSessionOptions) {
@@ -26,6 +29,7 @@ export class WhoopSession implements AuthSession {
     this.credentials = options.credentials;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.now = options.now ?? (() => Date.now());
+    this.exclusive = options.exclusive ?? ((run) => run());
   }
 
   async hasTokens(): Promise<boolean> {
@@ -45,35 +49,39 @@ export class WhoopSession implements AuthSession {
 
   async exchangeAuthorizationCode(code: string): Promise<void> {
     const creds = await this.requireCredentials();
-    await this.postToken(
-      authorizationCodeBody({
-        code,
-        clientId: creds.clientId,
-        clientSecret: creds.clientSecret,
-        redirectUri: REDIRECT_URI,
-      }),
+    await this.exclusive(() =>
+      this.postToken(
+        authorizationCodeBody({
+          code,
+          clientId: creds.clientId,
+          clientSecret: creds.clientSecret,
+          redirectUri: REDIRECT_URI,
+        }),
+      ),
     );
   }
 
   async disconnect(): Promise<void> {
-    const existing = await this.tokens.load();
-    if (existing) {
-      try {
-        const token =
-          existing.expiresAt - this.now() > REFRESH_SKEW_MS ? existing.accessToken : (await this.refreshLocked()).accessToken;
-        await this.fetchImpl(`${API_BASE}/v2/user/access`, {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "User-Agent": USER_AGENT,
-          },
-          signal: AbortSignal.timeout(10_000),
-        });
-      } catch {
-        // Local sign-out still removes the saved session.
+    await this.exclusive(async () => {
+      const existing = await this.tokens.load();
+      if (existing) {
+        try {
+          const token =
+            existing.expiresAt - this.now() > REFRESH_SKEW_MS ? existing.accessToken : (await this.refreshLocked()).accessToken;
+          await this.fetchImpl(`${API_BASE}/v2/user/access`, {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "User-Agent": USER_AGENT,
+            },
+            signal: AbortSignal.timeout(10_000),
+          });
+        } catch {
+          // Local sign-out still removes the saved session.
+        }
       }
-    }
-    await this.tokens.clear();
+      await this.tokens.clear();
+    });
   }
 
   private refreshLocked(): Promise<TokenSet> {
@@ -86,16 +94,18 @@ export class WhoopSession implements AuthSession {
   }
 
   private async refresh(): Promise<TokenSet> {
-    const current = await this.tokens.load();
-    if (!current) throw new AuthError("Connect WHOOP in Settings.");
-    const creds = await this.requireCredentials();
-    return this.postToken(
-      refreshTokenBody({
-        refreshToken: current.refreshToken,
-        clientId: creds.clientId,
-        clientSecret: creds.clientSecret,
-      }),
-    );
+    return this.exclusive(async () => {
+      const current = await this.tokens.load();
+      if (!current) throw new AuthError("Connect WHOOP in Settings.");
+      const creds = await this.requireCredentials();
+      return this.postToken(
+        refreshTokenBody({
+          refreshToken: current.refreshToken,
+          clientId: creds.clientId,
+          clientSecret: creds.clientSecret,
+        }),
+      );
+    });
   }
 
   private async requireCredentials(): Promise<{ clientId: string; clientSecret: string }> {
