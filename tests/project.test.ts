@@ -28,6 +28,11 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(html, /app\.js/);
   assert.match(html, /Connect account/);
   assert.match(html, /Strap Stats/);
+  assert.match(html, /id="opacitySlider"/);
+  assert.match(html, /Health Monitor/);
+  assert.match(html, /data-edge="se"/);
+  const mainIndex = fs.readFileSync(path.join(root, "src/main/index.ts"), "utf8");
+  assert.match(mainIndex, /resizable: true/);
   assert.match(html, /id="setupGuide"/);
   assert.match(html, /developer\.whoop\.com/);
   assert.match(html, /strapstats:\/\/oauth\/callback/);
@@ -61,6 +66,7 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(pkg.scripts.package, /electron-builder/);
   assert.match(pkg.scripts.test, /node --test/);
   assert.match(pkg.scripts.typecheck, /tsc/);
+  assert.match(pkg.scripts.postinstall, /ensure-electron/);
 });
 
 test("the lock screen package declares a small widget and the install script", () => {
@@ -80,6 +86,6 @@ test("the lock screen package declares a small widget and the install script", (
   assert.match(script, /nuget\.org/);
   assert.match(script, /WhoopWidget\*\.msix/);
   assert.match(script, /Skipping CurrentUser\\Root/);
-  assert.match(manifest, /1\.0\.6\.0/);
+  assert.match(manifest, /1\.0\.7\.0/);
   assert.match(script, /ForceUpdateFromAnyVersion/);
 });

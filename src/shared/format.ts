@@ -25,6 +25,23 @@ export function formatSleepDuration(ms: number | null): string {
   return `${hours}h ${minutes.toString().padStart(2, "0")}m`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Fixed calendar text so a stale night is obvious without using the PC locale. */
+export function formatSleepEnded(iso: string | null): { label: string; day: string } {
+  if (!iso) return { label: "", day: "" };
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return { label: "", day: "" };
+  const day = date.getUTCDate();
+  const month = MONTHS[date.getUTCMonth()] ?? "";
+  const hours = String(date.getUTCHours()).padStart(2, "0");
+  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+  return {
+    day: `${day} ${month}`,
+    label: `ended ${day} ${month} ${hours}:${minutes} UTC`,
+  };
+}
+
 export function formatPercent(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—";
   return `${Math.max(0, Math.min(100, Math.round(value)))}%`;

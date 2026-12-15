@@ -6,12 +6,14 @@ import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerM
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_WIDTH } from "../shared/constants";
+import { APP_USER_MODEL_ID, CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
 import type { AppState } from "../shared/types";
-import { defaultWindowPosition, positionIsVisible } from "../shared/window-placement";
+import { isResizeEdge, resizeBounds, restoreWindowRect, type Rect, type ResizeEdge } from "../shared/window-placement";
+import type { ResizeGesture } from "../shared/bridge";
+import { startAppLog, appLog } from "./app-log";
 import { listenForCallback } from "./callback-server";
 import { CallbackError } from "../shared/errors";
 import { parseOAuthRedirect } from "../shared/oauth";
@@ -35,7 +37,7 @@ if (screenshotPath) {
 app.setName("Strap Stats");
 // Keep the existing data folder so a PC that already signed in does not lose its tokens.
 app.setPath("userData", path.join(app.getPath("appData"), "WHOOP Widget"));
-app.setAppUserModelId("com.whoopwidget.desktop");
+app.setAppUserModelId(APP_USER_MODEL_ID);
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -114,6 +116,7 @@ function installAppMenu(): void {
 async function start(): Promise<void> {
   installAppMenu();
   const userData = app.getPath("userData");
+  startAppLog(userData);
   enableAutostartOnce(userData);
   const settingsStore = new SettingsStore(path.join(userData, "settings.json"));
   const secure = createSecureStores(path.join(userData, "secrets"));
@@ -219,27 +222,29 @@ async function start(): Promise<void> {
 
 function createWindow(controller: WidgetController): void {
   const settings = controller.getSettings();
-  const position = initialPosition(settings.windowX, settings.windowY);
+  const frame = initialFrame(settings);
+  lastNormal = frame.rect;
+  const workArea = screen.getPrimaryDisplay().workArea;
   win = new BrowserWindow({
-    width: WINDOW_WIDTH,
-    height: WINDOW_HEIGHT,
-    minWidth: WINDOW_WIDTH,
-    maxWidth: WINDOW_WIDTH,
-    minHeight: WINDOW_HEIGHT,
-    maxHeight: WINDOW_HEIGHT,
-    x: position.x,
-    y: position.y,
+    width: frame.rect.width,
+    height: frame.rect.height,
+    minWidth: Math.min(WINDOW_MIN_WIDTH, workArea.width),
+    minHeight: Math.min(WINDOW_MIN_HEIGHT, workArea.height),
+    x: frame.rect.x,
+    y: frame.rect.y,
     useContentSize: true,
     show: false,
+    transparent: true,
     frame: false,
-    thickFrame: false,
+    thickFrame: true,
     roundedCorners: true,
-    resizable: false,
-    maximizable: false,
+    resizable: true,
+    maximizable: true,
     fullscreenable: false,
     minimizable: true,
+    skipTaskbar: false,
     alwaysOnTop: settings.alwaysOnTop,
-    backgroundColor: "#07080a",
+    backgroundColor: "#00000000",
     autoHideMenuBar: true,
     hasShadow: false,
     icon: path.join(__dirname, "../assets/icon.png"),
@@ -253,17 +258,28 @@ function createWindow(controller: WidgetController): void {
   });
 
   win.setMenuBarVisibility(false);
+  if (process.platform === "win32") {
+    const icon = path.join(__dirname, "../assets/icon.ico");
+    const command = app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${app.getAppPath()}"`;
+    win.setAppDetails({
+      appId: APP_USER_MODEL_ID,
+      appIconPath: fs.existsSync(icon) ? icon : undefined,
+      relaunchCommand: command,
+      relaunchDisplayName: "Strap Stats",
+    });
+  }
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (event) => event.preventDefault());
 
-  win.on("moved", () => {
+  const saveFrame = () => {
     if (moveTimer) clearTimeout(moveTimer);
-    moveTimer = setTimeout(() => {
-      if (!win) return;
-      const [x, y] = win.getPosition();
-      controller.setWindowPosition(x, y);
-    }, 250);
-  });
+    moveTimer = setTimeout(() => rememberWindow(controller), 200);
+  };
+  win.on("moved", saveFrame);
+  win.on("resized", saveFrame);
+  win.on("maximize", () => rememberWindow(controller));
+  win.on("unmaximize", () => rememberWindow(controller));
+  if (frame.maximized) win.maximize();
 
   win.on("close", (event) => {
     if (quitting || screenshotPath) return;
@@ -281,15 +297,84 @@ function createWindow(controller: WidgetController): void {
   if (process.env.WHOOP_DEVTOOLS === "1" && !screenshotPath) {
     win.webContents.openDevTools({ mode: "detach" });
   }
+  if (screenshotPath) {
+    win.webContents.on("console-message", (event) => {
+      console.error(`[renderer] ${event.message}`);
+    });
+  }
 
   void win.loadFile(path.join(__dirname, "../renderer/index.html"));
 }
 
-function initialPosition(x: number | null, y: number | null): { x: number; y: number } {
-  const size = { width: WINDOW_WIDTH, height: WINDOW_HEIGHT };
+function initialFrame(settings: ReturnType<WidgetController["getSettings"]>): { rect: Rect; maximized: boolean } {
   const areas = screen.getAllDisplays().map((display) => display.workArea);
-  if (x != null && y != null && positionIsVisible(x, y, areas)) return { x, y };
-  return defaultWindowPosition(screen.getPrimaryDisplay().workArea, size);
+  const primary = screen.getPrimaryDisplay().workArea;
+  return {
+    rect: restoreWindowRect(
+      {
+        x: settings.windowX,
+        y: settings.windowY,
+        width: settings.windowWidth,
+        height: settings.windowHeight,
+      },
+      areas,
+      primary,
+      { width: WINDOW_WIDTH, height: WINDOW_HEIGHT },
+      { width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT },
+    ),
+    maximized: settings.windowMaximized,
+  };
+}
+
+let lastNormal: Rect = { x: 0, y: 0, width: WINDOW_WIDTH, height: WINDOW_HEIGHT };
+let resizeDrag: { edge: ResizeEdge; startX: number; startY: number; bounds: Rect } | null = null;
+
+function rememberWindow(controller: WidgetController): void {
+  if (!win || win.isDestroyed() || screenshotPath) return;
+  const maximized = win.isMaximized();
+  if (!maximized) {
+    const bounds = win.getContentBounds();
+    lastNormal = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+  }
+  controller.setWindowPosition(lastNormal.x, lastNormal.y, {
+    width: lastNormal.width,
+    height: lastNormal.height,
+    maximized,
+  });
+}
+
+function readResizeGesture(value: unknown): ResizeGesture | null {
+  if (!isRecord(value)) return null;
+  if (value.phase !== "start" && value.phase !== "move" && value.phase !== "end") return null;
+  if (typeof value.edge !== "string" || !isResizeEdge(value.edge)) return null;
+  if (typeof value.x !== "number" || typeof value.y !== "number") return null;
+  if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) return null;
+  return { phase: value.phase, edge: value.edge, x: value.x, y: value.y };
+}
+
+function onResizeGesture(controller: WidgetController, gesture: ResizeGesture): void {
+  if (!win || win.isDestroyed()) return;
+  if (gesture.phase === "end") {
+    resizeDrag = null;
+    rememberWindow(controller);
+    return;
+  }
+  if (gesture.phase === "start") {
+    if (win.isMaximized()) win.unmaximize();
+    const bounds = win.getContentBounds();
+    resizeDrag = { edge: gesture.edge, startX: gesture.x, startY: gesture.y, bounds };
+    return;
+  }
+  if (!resizeDrag || resizeDrag.edge !== gesture.edge) return;
+  const [minWidth, minHeight] = win.getMinimumSize();
+  const next = resizeBounds(
+    resizeDrag.bounds,
+    gesture.x - resizeDrag.startX,
+    gesture.y - resizeDrag.startY,
+    resizeDrag.edge,
+    { width: minWidth, height: minHeight },
+  );
+  win.setContentBounds(next);
 }
 
 function createTray(controller: WidgetController): void {
@@ -327,7 +412,16 @@ function applyPresence(state: AppState): void {
 
 function watchPresence(controller: WidgetController): void {
   if (screenshotPath) return;
+  const refreshAfter = (reason: string) => {
+    appLog(`refresh on ${reason}`);
+    void controller.refresh().catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : "unknown";
+      appLog(`refresh on ${reason} failed ${message}`);
+    });
+  };
+  powerMonitor.on("resume", () => refreshAfter("resume"));
   powerMonitor.on("unlock-screen", () => {
+    refreshAfter("unlock-screen");
     const state = controller.getState();
     if (!state.showOnLockScreen || !win || win.isDestroyed()) return;
     win.show();
@@ -360,6 +454,7 @@ function publish(state: AppState, controller: WidgetController): void {
     buildTrayMenu({
       visible: win.isVisible(),
       alwaysOnTop: state.alwaysOnTop,
+      opacity: state.opacity,
       aboveFullscreen: state.aboveFullscreen,
       showOnScreensaver: state.showOnScreensaver,
       showOnLockScreen: state.showOnLockScreen,
@@ -368,6 +463,9 @@ function publish(state: AppState, controller: WidgetController): void {
       onToggleVisible: () => revealWindow(),
       onAlwaysOnTop: (value) => {
         void controller.setAlwaysOnTop(value);
+      },
+      onOpacity: (percent) => {
+        void controller.setOpacity(percent);
       },
       onPresence: (key, value) => {
         void controller.setPresence({ [key]: value });
@@ -412,6 +510,9 @@ function wireIpc(controller: WidgetController): void {
   ipcMain.handle(CHANNELS.getState, () => controller.getState());
   ipcMain.handle(CHANNELS.refresh, () => controller.refresh());
   ipcMain.handle(CHANNELS.alwaysOnTop, (_event, value: unknown) => controller.setAlwaysOnTop(value === true));
+  ipcMain.handle(CHANNELS.opacity, (_event, value: unknown) =>
+    controller.setOpacity(typeof value === "number" ? value : Number(value)),
+  );
   ipcMain.handle(CHANNELS.presence, (_event, patch: unknown) => controller.setPresence(patch));
   ipcMain.handle(CHANNELS.demoMode, (_event, value: unknown) => controller.setDemoMode(value === true));
   ipcMain.handle(CHANNELS.interval, (_event, value: unknown) =>
@@ -427,6 +528,15 @@ function wireIpc(controller: WidgetController): void {
   ipcMain.handle(CHANNELS.hide, () => {
     if (!win || win.isDestroyed() || win.isMinimized()) return;
     win.minimize();
+  });
+  ipcMain.on(CHANNELS.resize, (_event, payload: unknown) => {
+    const gesture = readResizeGesture(payload);
+    if (gesture) onResizeGesture(controller, gesture);
+  });
+  ipcMain.on(CHANNELS.maximize, () => {
+    if (!win || win.isDestroyed()) return;
+    if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
   });
   ipcMain.handle(CHANNELS.copyText, (_event, value: unknown) => {
     if (typeof value === "string") clipboard.writeText(value.slice(0, 500));
@@ -455,15 +565,63 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     await delay(250);
     const dest = path.resolve(destArg);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const settings = document.getElementById("settings");
+        const dashboard = document.getElementById("dashboard");
+        if (settings) settings.hidden = true;
+        if (dashboard) dashboard.hidden = false;
+        return "ok";
+      })()
+    `);
+    await delay(100);
     fs.writeFileSync(dest, (await window.webContents.capturePage()).toPNG());
-    await window.webContents.executeJavaScript(`document.getElementById("settingsBtn")?.click()`);
+    await window.webContents.executeJavaScript(`
+      const slider = document.getElementById("opacitySlider");
+      if (slider instanceof HTMLInputElement) {
+        slider.value = "50";
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      "ok"
+    `);
+    await delay(400);
+    const fadedDest = path.join(path.dirname(dest), "whoop-widget-50.png");
+    fs.writeFileSync(fadedDest, (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const settings = document.getElementById("settings");
+        const dashboard = document.getElementById("dashboard");
+        if (dashboard) dashboard.hidden = true;
+        if (settings) settings.hidden = false;
+        const slider = document.getElementById("opacitySlider");
+        if (slider) slider.scrollIntoView();
+        return "ok";
+      })()
+    `);
     await delay(150);
     const settingsDest = path.join(path.dirname(dest), "whoop-widget-settings.png");
     fs.writeFileSync(settingsDest, (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const settings = document.getElementById("settings");
+        const dashboard = document.getElementById("dashboard");
+        const health = document.getElementById("health");
+        const launch = document.getElementById("healthBtn");
+        if (settings) settings.hidden = true;
+        if (dashboard) dashboard.hidden = true;
+        if (launch) launch.hidden = true;
+        if (health) health.hidden = false;
+        return "ok";
+      })()
+    `);
+    window.setContentSize(420, 980);
+    await delay(250);
+    const healthDest = path.join(path.dirname(dest), "whoop-widget-health.png");
+    fs.writeFileSync(healthDest, (await window.webContents.capturePage()).toPNG());
     quitting = true;
     app.exit(0);
-  } catch {
-    console.error("[whoop-widget] Screenshot failed.");
+  } catch (error) {
+    console.error("[whoop-widget] Screenshot failed.", error);
     quitting = true;
     app.exit(1);
   }

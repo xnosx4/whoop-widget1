@@ -1,4 +1,4 @@
-appId: com.whoopwidget.desktop
+appId: com.strapstats.app
 productName: Strap Stats
 asar: true
 directories:

@@ -30,6 +30,17 @@ public static class Formatting
         return rounded.ToString("0.0", CultureInfo.InvariantCulture);
     }
 
+    public static string FormatSleepEnded(string? iso)
+    {
+        if (string.IsNullOrWhiteSpace(iso)) return "";
+        if (!DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed))
+            return "";
+        var utc = parsed.ToUniversalTime();
+        return "ended " + utc.Day.ToString(CultureInfo.InvariantCulture) + " "
+            + utc.ToString("MMM", CultureInfo.InvariantCulture) + " "
+            + utc.ToString("HH:mm", CultureInfo.InvariantCulture) + " UTC";
+    }
+
     public static string FormatSleep(double? ms)
     {
         if (ms is null || !double.IsFinite(ms.Value) || ms < 0) return "\u2014";

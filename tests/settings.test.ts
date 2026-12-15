@@ -5,9 +5,11 @@ import path from "node:path";
 import { test } from "node:test";
 import { defaultSettings, normalizeSettings } from "../src/shared/settings";
 import { SettingsStore } from "../src/main/settings-store";
-import { defaultWindowPosition, positionIsVisible } from "../src/shared/window-placement";
+import { WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH } from "../src/shared/constants";
+import { defaultWindowPosition, positionIsVisible, resizeBounds, restoreWindowRect, windowScale } from "../src/shared/window-placement";
 import { present } from "../src/shared/present";
 import { demoDashboard } from "../src/shared/dashboard";
+import { emptyHealth } from "../src/shared/health";
 import type { AppState } from "../src/shared/types";
 
 test("settings drop secrets and repair bad values", () => {
@@ -37,6 +39,10 @@ test("settings drop secrets and repair bad values", () => {
   assert.equal(settings.clientId, "app-id");
   assert.equal(settings.windowX, 13);
   assert.equal(settings.windowY, null);
+  assert.equal(settings.opacity, 100);
+  assert.equal(normalizeSettings({ opacity: 5 }).opacity, 20);
+  assert.equal(normalizeSettings({ opacity: 240 }).opacity, 100);
+  assert.equal(normalizeSettings({ opacity: 55.4 }).opacity, 55);
   assert.deepEqual(normalizeSettings("{"), defaultSettings());
 });
 
@@ -71,6 +77,9 @@ test("settings file round-trips and survives a corrupt file", () => {
           calibrating: false,
           pending: false,
           steps: null,
+          sleepId: null,
+          sleepStart: null,
+          sleepEnd: null,
         },
       },
     });
@@ -96,6 +105,59 @@ test("the widget prefers the bottom-right of the work area", () => {
   assert.equal(positionIsVisible(1900, 1000, [area]), false);
 });
 
+test("the window scale tracks the smaller side and stays readable", () => {
+  assert.equal(windowScale(380, 550), 1);
+  assert.ok(windowScale(760, 1200) > 1.9);
+  assert.equal(windowScale(100, 100), 0.72);
+});
+
+test("a saved window is clamped onto the visible display", () => {
+  const primary = { x: 0, y: 0, width: 1920, height: 1080 };
+  const min = { width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT };
+  const kept = restoreWindowRect(
+    { x: 100, y: 80, width: 420, height: 640 },
+    [primary],
+    primary,
+    { width: 380, height: 680 },
+    min,
+  );
+  assert.deepEqual(kept, { x: 100, y: 80, width: 420, height: 640 });
+  const pulled = restoreWindowRect(
+    { x: 1800, y: 900, width: 900, height: 900 },
+    [primary],
+    primary,
+    { width: 380, height: 680 },
+    min,
+  );
+  assert.ok(pulled.x >= 0 && pulled.x + pulled.width <= primary.width);
+  assert.ok(pulled.y >= 0 && pulled.y + pulled.height <= primary.height);
+  const offscreen = restoreWindowRect(
+    { x: -5000, y: 10, width: null, height: null },
+    [primary],
+    primary,
+    { width: 380, height: 680 },
+    min,
+  );
+  assert.equal(offscreen.x, 1920 - 380 - 24);
+  assert.equal(offscreen.y, 1080 - 680 - 24);
+});
+
+test("each edge and corner resizes without crossing the minimum size", () => {
+  const start = { x: 100, y: 100, width: 400, height: 600 };
+  const min = { width: 320, height: 520 };
+  assert.deepEqual(resizeBounds(start, 40, 0, "e", min), { x: 100, y: 100, width: 440, height: 600 });
+  const corner = resizeBounds(start, -30, 10, "sw", min);
+  assert.equal(corner.x, 70);
+  assert.equal(corner.width, 430);
+  assert.equal(corner.height, 610);
+  const limited = resizeBounds(start, 200, 0, "w", min);
+  assert.equal(limited.width, 320);
+  assert.equal(limited.x, 180);
+  const north = resizeBounds(start, 0, 200, "n", min);
+  assert.equal(north.height, 520);
+  assert.equal(north.y, 180);
+});
+
 test("presentation falls back to calories and surfaces connection errors", () => {
   const now = Date.parse("2026-04-02T12:00:00.000Z");
   const dashboard = demoDashboard(new Date(now).toISOString());
@@ -103,6 +165,7 @@ test("presentation falls back to calories and surfaces connection errors", () =>
   dashboard.calories = 1800;
   const state: AppState = {
     dashboard,
+    health: emptyHealth(),
     alwaysOnTop: false,
     aboveFullscreen: false,
     showOnScreensaver: false,
@@ -113,6 +176,7 @@ test("presentation falls back to calories and surfaces connection errors", () =>
     connected: false,
     secretSaved: false,
     clientId: "",
+    opacity: 100,
     redirectUri: "http://localhost:8765/callback",
     connectionError: "Enter a Client ID.",
     busy: false,

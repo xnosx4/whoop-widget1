@@ -14,6 +14,9 @@ export const DEMO_METRICS: Metrics = {
   calibrating: false,
   pending: false,
   steps: 8432,
+  sleepId: null,
+  sleepStart: null,
+  sleepEnd: null,
 };
 
 export function emptyMetrics(): Metrics {
@@ -30,6 +33,9 @@ export function emptyMetrics(): Metrics {
     calibrating: false,
     pending: false,
     steps: null,
+    sleepId: null,
+    sleepStart: null,
+    sleepEnd: null,
   };
 }
 

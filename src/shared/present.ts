@@ -1,4 +1,4 @@
-import { formatPercent, formatRespiratory, formatSleepDuration, formatStrain, formatUpdated, formatWhole, strainPercent } from "./format";
+import { formatPercent, formatRespiratory, formatSleepDuration, formatSleepEnded, formatStrain, formatUpdated, formatWhole, strainPercent } from "./format";
 import { roundRecovery } from "./recovery";
 import type { AppState, DashboardModel } from "./types";
 
@@ -31,6 +31,17 @@ export interface Presented {
   banner: string | null;
   bannerTone: BannerTone | null;
   sourceLabel: "Demo" | "Live" | "Saved";
+}
+
+function sleepSub(duration: string, day: string): string {
+  if (!day) return duration;
+  if (duration === "—") return day;
+  return `${duration}\n${day}`;
+}
+
+function joinUpdated(updated: string, ended: string): string {
+  if (!ended) return updated;
+  return `${updated} · ${ended}`;
 }
 
 function boundedPercent(value: number | null): number {
@@ -92,7 +103,7 @@ export function present(state: AppState, now: number): Presented {
     strainText: formatStrain(dashboard.strain),
     strainPercent: strainPercent(dashboard.strain),
     sleepPerformanceText: formatPercent(dashboard.sleepPerformance),
-    sleepDurationText: formatSleepDuration(dashboard.sleepDurationMs),
+    sleepDurationText: sleepSub(formatSleepDuration(dashboard.sleepDurationMs), formatSleepEnded(dashboard.sleepEnd).day),
     hrvText: formatWhole(dashboard.hrvMs),
     hrvUnit: "ms",
     rhrText: formatWhole(dashboard.restingHeartRate),
@@ -103,7 +114,9 @@ export function present(state: AppState, now: number): Presented {
     thirdLabel: third.label,
     thirdText: third.text,
     thirdUnit: third.unit,
-    updatedLabel: state.busy ? "Updating…" : formatUpdated(dashboard.updatedAt, now),
+    updatedLabel: state.busy
+      ? "Updating…"
+      : joinUpdated(formatUpdated(dashboard.updatedAt, now), formatSleepEnded(dashboard.sleepEnd).label),
     banner: banner.banner,
     bannerTone: banner.bannerTone,
     sourceLabel: dashboard.source === "demo" ? "Demo" : dashboard.source === "live" ? "Live" : "Saved",

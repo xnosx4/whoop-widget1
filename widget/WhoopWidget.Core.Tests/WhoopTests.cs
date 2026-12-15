@@ -334,3 +334,62 @@ public class RefreshTests
             Task.FromResult(_respond(request));
     }
 }
+
+public class SleepSelectionTests
+{
+    [Fact]
+    public void Recovery_sleep_id_beats_a_newer_nap()
+    {
+        using var recovery = JsonDocument.Parse("""
+            {"records":[{"sleep_id":"night","score_state":"SCORED","score":{"recovery_score":18}}]}
+            """);
+        using var sleep = JsonDocument.Parse("""
+            {"records":[
+              {"id":"nap","nap":true,"end":"2026-12-15T10:00:00.000Z","score_state":"SCORED","score":{"sleep_performance_percentage":1}},
+              {"id":"night","nap":false,"start":"2026-12-14T23:00:00.000Z","end":"2026-12-15T06:19:00.000Z","score_state":"SCORED","score":{"sleep_performance_percentage":64}}
+            ]}
+            """);
+        var metrics = WhoopData.MapPayload(null, recovery.RootElement, sleep.RootElement, null);
+        Assert.Equal("night", metrics.SleepId);
+        Assert.Equal("2026-12-14T23:00:00.000Z", metrics.SleepStart);
+        Assert.Equal("2026-12-15T06:19:00.000Z", metrics.SleepEnd);
+        Assert.Equal(64, metrics.SleepPerformance);
+        Assert.Equal(18, metrics.Recovery);
+        Assert.Contains("ended 15 Dec 06:19 UTC", WidgetCard.From(ShareDocument.Empty(DateTimeOffset.Parse("2026-12-15T12:00:00.000Z")) with
+        {
+            DemoMode = false,
+            Cache = new CachedMetrics("2026-12-15T12:00:00.000Z", metrics),
+        }, DateTimeOffset.Parse("2026-12-15T12:00:00.000Z"), stale: false, signedOut: false).DataJson);
+    }
+
+    [Fact]
+    public void Pending_sleep_is_kept_and_unscorable_rows_are_skipped()
+    {
+        using var sleep = JsonDocument.Parse("""
+            {"records":[
+              {"id":"bad","nap":false,"end":"2026-12-15T08:00:00.000Z","score_state":"UNSCORABLE","score":{"sleep_performance_percentage":1}},
+              {"id":"today","nap":false,"end":"2026-12-15T07:00:00.000Z","score_state":"PENDING_SCORE"},
+              {"id":"yesterday","nap":false,"end":"2026-12-14T06:00:00.000Z","score_state":"SCORED","score":{"sleep_performance_percentage":88}}
+            ]}
+            """);
+        var metrics = WhoopData.MapPayload(null, null, sleep.RootElement, null);
+        Assert.Equal("today", metrics.SleepId);
+        Assert.True(metrics.Pending);
+        Assert.Null(metrics.SleepPerformance);
+    }
+
+    [Fact]
+    public void Naps_first_page_uses_the_newest_scored_night()
+    {
+        using var sleep = JsonDocument.Parse("""
+            {"records":[
+              {"id":"nap","nap":true,"end":"2026-12-15T09:00:00.000Z","score_state":"SCORED","score":{"sleep_performance_percentage":1}},
+              {"id":"old","nap":false,"end":"2026-12-13T06:00:00.000Z","score_state":"SCORED","score":{"sleep_performance_percentage":70}},
+              {"id":"night","nap":false,"end":"2026-12-14T06:40:00.000Z","score_state":"SCORED","score":{"sleep_performance_percentage":91}}
+            ]}
+            """);
+        var metrics = WhoopData.MapPayload(null, null, sleep.RootElement, null);
+        Assert.Equal("night", metrics.SleepId);
+        Assert.Equal(91, metrics.SleepPerformance);
+    }
+}

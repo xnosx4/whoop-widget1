@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -85,7 +86,7 @@ public static class WhoopData
     {
         var cycleRecord = First(cycle);
         var recoveryRecord = First(recovery);
-        var sleepRecord = PickSleep(sleep);
+        var sleepRecord = SelectSleep(recovery, sleep);
         var cycleScore = Score(cycleRecord);
         var recoveryScore = Score(recoveryRecord);
         var sleepScore = Score(sleepRecord);
@@ -104,7 +105,10 @@ public static class WhoopData
             Formatting.KilojoulesToCalories(NumberOf(cycleScore, "kilojoule")),
             recoveryScore is not null && recoveryScore.Value.TryGetProperty("user_calibrating", out var calibrating) && calibrating.ValueKind == JsonValueKind.True,
             IsPending(cycleRecord) || IsPending(recoveryRecord) || IsPending(sleepRecord),
-            IntOf(cycleRecord, "step_count"));
+            IntOf(cycleRecord, "step_count"),
+            IdOf(sleepRecord, "id"),
+            TextOf(sleepRecord, "start"),
+            TextOf(sleepRecord, "end"));
     }
 
     private static async Task<ShareDocument> EnsureAccessTokenAsync(
@@ -137,10 +141,14 @@ public static class WhoopData
     {
         var cycle = GetJsonAsync(http, token, "/v2/cycle?limit=1", retried, cancellationToken);
         var recovery = GetJsonAsync(http, token, "/v2/recovery?limit=1", retried, cancellationToken);
-        var sleep = GetJsonAsync(http, token, "/v2/activity/sleep?limit=5", retried, cancellationToken);
         var profile = GetJsonOptionalAsync(http, token, retried, cancellationToken);
-        await Task.WhenAll(cycle, recovery, sleep, profile).ConfigureAwait(false);
-        return MapPayload(cycle.Result, recovery.Result, sleep.Result, profile.Result);
+        await Task.WhenAll(cycle, recovery, profile).ConfigureAwait(false);
+        var sleepId = RecoverySleepId(recovery.Result);
+        var sleepPath = sleepId is null
+            ? "/v2/activity/sleep?limit=25"
+            : "/v2/activity/sleep/" + Uri.EscapeDataString(sleepId);
+        var sleep = await GetJsonAsync(http, token, sleepPath, retried, cancellationToken).ConfigureAwait(false);
+        return MapPayload(cycle.Result, recovery.Result, sleep, profile.Result);
     }
 
     private static async Task<JsonElement?> GetJsonOptionalAsync(HttpClient http, TokenSet token, bool retried, CancellationToken cancellationToken)
@@ -269,14 +277,41 @@ public static class WhoopData
         return records.Count == 0 ? null : records[0];
     }
 
-    private static JsonElement? PickSleep(JsonElement? payload)
+    private static string? RecoverySleepId(JsonElement? payload)
     {
-        var records = Page(payload);
+        var record = First(payload);
+        return IdOf(record, "sleep_id");
+    }
+
+    private static JsonElement? SelectSleep(JsonElement? recoveryPayload, JsonElement? sleepPayload)
+    {
+        var wanted = RecoverySleepId(recoveryPayload);
+        var records = Page(sleepPayload).OrderByDescending(Stamp).ToList();
+        if (wanted is not null)
+        {
+            foreach (var record in records)
+            {
+                if (IdOf(record, "id") == wanted) return record;
+            }
+        }
         foreach (var record in records)
         {
-            if (!record.TryGetProperty("nap", out var nap) || nap.ValueKind != JsonValueKind.True) return record;
+            if (record.TryGetProperty("nap", out var nap) && nap.ValueKind == JsonValueKind.True) continue;
+            if (!record.TryGetProperty("score_state", out var state) || state.ValueKind != JsonValueKind.String) continue;
+            var scoreState = state.GetString();
+            if (scoreState == "UNSCORABLE") continue;
+            if (scoreState is "PENDING_SCORE" or "SCORED") return record;
         }
-        return records.Count == 0 ? null : records[0];
+        return null;
+    }
+
+    private static long Stamp(JsonElement record)
+    {
+        if (DateTimeOffset.TryParse(TextOf(record, "end"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var end))
+            return end.ToUnixTimeMilliseconds();
+        if (DateTimeOffset.TryParse(TextOf(record, "start"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var start))
+            return start.ToUnixTimeMilliseconds();
+        return 0;
     }
 
     private static List<JsonElement> Page(JsonElement? payload)
@@ -286,6 +321,8 @@ public static class WhoopData
         if (root.TryGetProperty("records", out var records) && records.ValueKind == JsonValueKind.Array)
             return records.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.Object).Take(25).ToList();
         if (root.TryGetProperty("score_state", out _) || root.TryGetProperty("cycle_id", out _)) return [root];
+        if (root.TryGetProperty("id", out _) && (root.TryGetProperty("start", out _) || root.TryGetProperty("end", out _) || root.TryGetProperty("nap", out _)))
+            return [root];
         return [];
     }
 
@@ -327,6 +364,26 @@ public static class WhoopData
     {
         if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String) return null;
         return value.GetString();
+    }
+
+    private static string? TextOf(JsonElement? element, string name)
+    {
+        if (element is null) return null;
+        var text = StringOf(element.Value, name);
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
+    private static string? IdOf(JsonElement? element, string name)
+    {
+        if (element is null || !element.Value.TryGetProperty(name, out var value)) return null;
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            var text = value.GetString();
+            return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        }
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number))
+            return number.ToString(CultureInfo.InvariantCulture);
+        return null;
     }
 
     private static string? CleanName(string? value)

@@ -19,6 +19,9 @@ export interface Metrics {
   pending: boolean;
   /** Steps in the current physiological cycle. Null when WHOOP has no step data. */
   steps: number | null;
+  sleepId: string | null;
+  sleepStart: string | null;
+  sleepEnd: string | null;
 }
 
 export interface DashboardModel extends Metrics {
@@ -34,8 +37,33 @@ export interface CachedMetrics {
   metrics: Metrics;
 }
 
+export type HealthStatus = "in-range" | "out-of-range" | "unavailable" | "learning";
+
+export interface HealthReading {
+  key: "rhr" | "hrv" | "spo2" | "skinTemp" | "respiratory";
+  label: string;
+  unit: string;
+  /** Digits after the decimal point. */
+  digits: number;
+  value: number | null;
+  low: number | null;
+  high: number | null;
+  status: HealthStatus;
+}
+
+export interface HealthReport {
+  /** When the latest scored recovery was recorded. */
+  asOf: string | null;
+  /** The newest recovery is still scoring. Values are the previous scored day. */
+  pending: boolean;
+  readings: HealthReading[];
+  inRange: number;
+  judged: number;
+}
+
 export interface AppState {
   dashboard: DashboardModel;
+  health: HealthReport;
   alwaysOnTop: boolean;
   aboveFullscreen: boolean;
   showOnScreensaver: boolean;
@@ -46,6 +74,7 @@ export interface AppState {
   connected: boolean;
   secretSaved: boolean;
   clientId: string;
+  opacity: number;
   redirectUri: string;
   connectionError: string | null;
   busy: boolean;

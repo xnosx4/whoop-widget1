@@ -42,6 +42,10 @@
     </header>
 
     <main>
+      <button type="button" id="healthBtn" class="health-launch">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h2.2l1.6-4 2.6 8 2-4H20" /></svg>
+        <span>Health Monitor</span>
+      </button>
       <section id="dashboard">
         <div id="banner" class="banner" role="status" hidden></div>
         <div class="recovery" id="recovery" aria-live="polite">
@@ -244,6 +248,16 @@
             </span>
           </label>
         </div>
+        <div class="field">
+          <div class="field-label">
+            <span class="field-label-name">
+              <span>Transparency</span>
+            </span>
+            <span id="opacityValue">100% solid</span>
+          </div>
+          <input id="opacitySlider" type="range" min="20" max="100" step="1" value="100" aria-label="Background opacity" />
+          <p class="hint">Fades the card background. Numbers and rings stay solid. The window stays on the taskbar and can still be dragged.</p>
+        </div>
         <label class="switch-row">
           <span class="switch-title">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2 14.1 9l5.2.4-4 3.5 1.3 5.1L12 15.4 7.4 18l1.3-5.1-4-3.5L9.9 9 12 4.2z" /></svg>
@@ -257,12 +271,31 @@
         <p id="settingsMessage" class="settings-message" role="status"></p>
         <p class="fine-print">Unofficial widget. Not affiliated with WHOOP. Your secret stays encrypted on this PC.</p>
       </section>
+      <section id="health" hidden>
+        <div class="health-head">
+          <h2>Health Monitor</h2>
+          <button type="button" id="healthBack" class="text-btn">Dashboard</button>
+        </div>
+        <p id="healthSummary" class="health-summary">—</p>
+        <p id="healthAsOf" class="health-asof">as of —</p>
+        <p id="healthNote" class="health-note" hidden>Today's recovery is still scoring. Showing the last scored day.</p>
+        <div id="healthList" class="health-list"></div>
+        <p class="fine-print">Your normal range is the mean ± 1 SD of the previous 30 days. SpO2 and skin temperature stay blank when a strap doesn't record them.</p>
+      </section>
     </main>
 
     <footer>
       <span id="updatedLabel">Not updated yet</span>
       <span id="sourcePill" class="pill">Demo</span>
     </footer>
+    <div class="resize-handle" data-edge="n"></div>
+    <div class="resize-handle" data-edge="s"></div>
+    <div class="resize-handle" data-edge="e"></div>
+    <div class="resize-handle" data-edge="w"></div>
+    <div class="resize-handle" data-edge="nw"></div>
+    <div class="resize-handle" data-edge="ne"></div>
+    <div class="resize-handle" data-edge="sw"></div>
+    <div class="resize-handle" data-edge="se"></div>
     <script src="./app.js"></script>
   </body>
 </html>

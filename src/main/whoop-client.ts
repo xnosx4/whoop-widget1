@@ -1,7 +1,9 @@
 import { API_BASE, USER_AGENT } from "../shared/constants";
 import { AuthError, OfflineError, WhoopRequestError } from "../shared/errors";
-import { mapWhoopPayload } from "../shared/map-metrics";
-import type { Metrics } from "../shared/types";
+import { buildHealthReport } from "../shared/health";
+import { mapWhoopPayload, recoverySleepId } from "../shared/map-metrics";
+import { asString, isRecord } from "../shared/parse";
+import type { HealthReport, Metrics } from "../shared/types";
 import type { AccessSession, MetricsClient } from "./contracts";
 
 export class WhoopClient implements MetricsClient {
@@ -11,13 +13,40 @@ export class WhoopClient implements MetricsClient {
   ) {}
 
   async loadMetrics(): Promise<Metrics> {
-    const [cycle, recovery, sleep, profile] = await Promise.all([
+    const [cycle, recovery, profile] = await Promise.all([
       this.getJson("/v2/cycle?limit=1"),
       this.getJson("/v2/recovery?limit=1"),
-      this.getJson("/v2/activity/sleep?limit=5"),
       this.getJson("/v2/user/profile/basic").catch(() => null),
     ]);
+    const sleepId = recoverySleepId(recovery);
+    const sleep = sleepId
+      ? await this.getJson(`/v2/activity/sleep/${encodeURIComponent(sleepId)}`)
+      : await this.getJson("/v2/activity/sleep?limit=25");
     return mapWhoopPayload({ cycle, recovery, sleep, profile });
+  }
+
+  async loadHealth(nowIso: string): Promise<HealthReport> {
+    const startMs = Date.parse(nowIso);
+    const start = new Date((Number.isFinite(startMs) ? startMs : Date.now()) - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const [recoveries, sleeps] = await Promise.all([
+      this.collectPages(`/v2/recovery?limit=25&start=${encodeURIComponent(start)}`),
+      this.collectPages(`/v2/activity/sleep?limit=25&start=${encodeURIComponent(start)}`),
+    ]);
+    return buildHealthReport({ recoveries, sleeps });
+  }
+
+  private async collectPages(pathname: string): Promise<unknown[]> {
+    const records: unknown[] = [];
+    let next: string | null = pathname;
+    for (let page = 0; page < 2 && next; page += 1) {
+      const body = await this.getJson(next);
+      if (!isRecord(body)) break;
+      if (Array.isArray(body.records)) records.push(...body.records);
+      const token = asString(body.next_token) ?? asString(body.nextToken);
+      if (!token) break;
+      next = `${pathname}&nextToken=${encodeURIComponent(token)}`;
+    }
+    return records;
   }
 
   private async getJson(pathname: string, retried = false): Promise<unknown> {

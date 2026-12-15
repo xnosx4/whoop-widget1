@@ -12,6 +12,8 @@ npm install
 npm start
 ```
 
+`npm install` runs `scripts/ensure-electron.js` if the Electron binary is missing from `node_modules/electron/dist`. That happens on some `npm ci` runs. Run `node scripts/ensure-electron.js` again if `electron.exe` is still absent.
+
 3. Check your change:
 
 ```powershell

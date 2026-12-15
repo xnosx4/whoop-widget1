@@ -3,6 +3,7 @@ import { Menu, type MenuItemConstructorOptions } from "electron";
 export function buildTrayMenu(input: {
   visible: boolean;
   alwaysOnTop: boolean;
+  opacity: number;
   aboveFullscreen: boolean;
   showOnScreensaver: boolean;
   showOnLockScreen: boolean;
@@ -10,6 +11,7 @@ export function buildTrayMenu(input: {
   demoMode: boolean;
   onToggleVisible: () => void;
   onAlwaysOnTop: (value: boolean) => void;
+  onOpacity: (percent: number) => void;
   onPresence: (key: "aboveFullscreen" | "showOnScreensaver" | "showOnLockScreen" | "everyDesktop", value: boolean) => void;
   onRefresh: () => void;
   onDemoMode: (value: boolean) => void;
@@ -29,6 +31,15 @@ export function buildTrayMenu(input: {
   const template: MenuItemConstructorOptions[] = [
     { label: "Show", click: input.onToggleVisible },
     { type: "separator" },
+    {
+      label: "Transparency",
+      submenu: [100, 75, 50, 25].map((percent) => ({
+        label: `${percent}% solid`,
+        type: "radio" as const,
+        checked: input.opacity === percent,
+        click: () => input.onOpacity(percent),
+      })),
+    },
     {
       label: "Always on Top",
       type: "checkbox",

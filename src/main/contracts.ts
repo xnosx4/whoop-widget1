@@ -1,4 +1,4 @@
-import type { Metrics, TokenSet } from "../shared/types";
+import type { HealthReport, Metrics, TokenSet } from "../shared/types";
 
 export interface CallbackWait {
   port: number;
@@ -30,6 +30,7 @@ export interface AccessSession {
 
 export interface MetricsClient {
   loadMetrics(): Promise<Metrics>;
+  loadHealth?(nowIso: string): Promise<HealthReport>;
 }
 
 export type ListenForCallback = (expectedState: string) => Promise<CallbackWait>;

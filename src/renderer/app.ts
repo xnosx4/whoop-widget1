@@ -1,5 +1,8 @@
+import { formatSleepEnded } from "../shared/format";
+import { rangeMarker } from "../shared/health";
 import { present } from "../shared/present";
-import type { AppState } from "../shared/types";
+import type { AppState, HealthReading, HealthReport } from "../shared/types";
+import { isResizeEdge, windowScale } from "../shared/window-placement";
 
 const RECOVERY_RADIUS = 52;
 const MINI_RADIUS = 36;
@@ -13,6 +16,13 @@ const minimizeBtn = byId<HTMLButtonElement>("minimizeBtn");
 const closeBtn = byId<HTMLButtonElement>("closeBtn");
 const dashboard = byId<HTMLElement>("dashboard");
 const settings = byId<HTMLElement>("settings");
+const healthBtn = byId<HTMLButtonElement>("healthBtn");
+const healthBack = byId<HTMLButtonElement>("healthBack");
+const healthPanel = byId<HTMLElement>("health");
+const healthSummary = byId<HTMLElement>("healthSummary");
+const healthAsOf = byId<HTMLElement>("healthAsOf");
+const healthNote = byId<HTMLElement>("healthNote");
+const healthList = byId<HTMLElement>("healthList");
 const banner = byId<HTMLElement>("banner");
 const ringScore = byId<HTMLElement>("ringScore");
 const percentSign = byId<HTMLElement>("percentSign");
@@ -51,6 +61,8 @@ const screensaverToggle = byId<HTMLInputElement>("screensaverToggle");
 const lockToggle = byId<HTMLInputElement>("lockToggle");
 const everyDesktopToggle = byId<HTMLInputElement>("everyDesktopToggle");
 const demoToggle = byId<HTMLInputElement>("demoToggle");
+const opacitySlider = byId<HTMLInputElement>("opacitySlider");
+const opacityValue = byId<HTMLElement>("opacityValue");
 const settingsMessage = byId<HTMLElement>("settingsMessage");
 
 let latest: AppState | null = null;
@@ -137,7 +149,7 @@ function render(state: AppState): void {
     "aria-label",
     view.sleepPerformanceText === "—"
       ? "Sleep unavailable"
-      : `Sleep ${view.sleepPerformanceText}, time asleep ${view.sleepDurationText}`,
+      : `Sleep ${view.sleepPerformanceText}, time asleep ${view.sleepDurationText.replace("\n", ", ")}`,
   );
   hrvValue.textContent = view.hrvText;
   rhrValue.textContent = view.rhrText;
@@ -160,6 +172,7 @@ function render(state: AppState): void {
   pinBtn.classList.toggle("active", state.alwaysOnTop);
   pinBtn.setAttribute("aria-pressed", state.alwaysOnTop ? "true" : "false");
   settingsBtn.setAttribute("aria-pressed", settings.hidden ? "false" : "true");
+  renderHealth(state.health);
 
   if (document.activeElement !== clientId) clientId.value = state.clientId;
   redirectUri.value = state.redirectUri;
@@ -171,6 +184,9 @@ function render(state: AppState): void {
   syncCheck(lockToggle, state.showOnLockScreen);
   syncCheck(everyDesktopToggle, state.everyDesktop);
   if (document.activeElement !== demoToggle) demoToggle.checked = state.demoMode;
+  if (document.activeElement !== opacitySlider) opacitySlider.value = String(state.opacity);
+  opacityValue.textContent = `${state.opacity}% solid`;
+  applyCardAlpha(state.opacity);
   connectBtn.textContent = state.connected ? "Reconnect" : "Connect account";
   connectBtn.disabled = state.busy;
   disconnectBtn.disabled = !state.connected || state.busy;
@@ -182,6 +198,7 @@ function render(state: AppState): void {
     offeredSetup = true;
     setSettingsOpen(true);
   }
+  applyWindowScale();
 }
 
 function bindSegment(buttons: HTMLButtonElement[], onPick: (minutes: number) => void): void {
@@ -206,11 +223,128 @@ function bindSegment(buttons: HTMLButtonElement[], onPick: (minutes: number) => 
   });
 }
 
+function setView(view: "dashboard" | "settings" | "health"): void {
+  dashboard.hidden = view !== "dashboard";
+  settings.hidden = view !== "settings";
+  healthPanel.hidden = view !== "health";
+  healthBtn.hidden = view !== "dashboard";
+  settingsBtn.setAttribute("aria-pressed", view === "settings" ? "true" : "false");
+  healthBtn.setAttribute("aria-pressed", view === "health" ? "true" : "false");
+  if (view === "settings" && !clientId.value) clientId.focus();
+  applyWindowScale();
+}
+
 function setSettingsOpen(open: boolean): void {
-  settings.hidden = !open;
-  dashboard.hidden = open;
-  settingsBtn.setAttribute("aria-pressed", open ? "true" : "false");
-  if (open && !clientId.value) clientId.focus();
+  setView(open ? "settings" : "dashboard");
+}
+
+const HEALTH_ICONS: Record<HealthReading["key"], string> = {
+  rhr: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-6-3.6-6-7.6A3.2 3.2 0 0 1 12 8.6a3.2 3.2 0 0 1 6 2.8C18 15.4 12 19 12 19z"></path></svg>`,
+  hrv: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-5 3 10 2-5h8"></path></svg>`,
+  spo2: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s6 5.2 6 9.2a6 6 0 0 1-12 0c0-4 6-9.2 6-9.2z"></path></svg>`,
+  skinTemp: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14.2V5.5a2 2 0 1 1 4 0v8.7a3.4 3.4 0 1 1-4 0z"></path><path d="M12 8.5v6"></path></svg>`,
+  respiratory: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8c2.2 0 2.2 2.2 4.4 2.2S10.6 8 12.8 8 15 10.2 17.2 10.2 19.4 8 21 8"></path><path d="M4 14c2.2 0 2.2 2.2 4.4 2.2s2.2-2.2 4.4-2.2 2.2 2.2 4.4 2.2 2.2-2.2 3.8-2.2"></path></svg>`,
+};
+
+const HEALTH_STATUS: Record<HealthReading["status"], string> = {
+  "in-range": "In range",
+  "out-of-range": "Out of range",
+  unavailable: "No reading",
+  learning: "Learning range",
+};
+
+function renderHealth(report: HealthReport): void {
+  healthSummary.textContent = report.judged > 0 ? `${report.inRange}/${report.judged} in range` : "Not enough history yet";
+  const stamp = formatSleepEnded(report.asOf).label.replace(/^ended /, "");
+  healthAsOf.textContent = stamp ? `as of ${stamp}` : "as of —";
+  healthNote.hidden = !report.pending;
+  healthList.replaceChildren(...report.readings.map(healthCard));
+}
+
+function healthCard(reading: HealthReading): HTMLElement {
+  const card = document.createElement("article");
+  card.className = `health-card ${reading.status}`;
+  const top = document.createElement("div");
+  top.className = "health-card-top";
+  const icon = document.createElement("span");
+  icon.innerHTML = HEALTH_ICONS[reading.key];
+  const label = document.createElement("span");
+  label.className = "health-label";
+  label.textContent = reading.label;
+  const state = document.createElement("span");
+  state.className = "health-state";
+  state.textContent = HEALTH_STATUS[reading.status];
+  top.append(icon, label, state);
+  const value = document.createElement("div");
+  value.className = "health-value";
+  value.textContent = reading.value == null ? "—" : reading.value.toFixed(reading.digits);
+  if (reading.value != null) {
+    const unit = document.createElement("small");
+    unit.textContent = reading.unit;
+    value.append(unit);
+  }
+  card.append(top, value);
+  if (reading.value != null && reading.low != null && reading.high != null) {
+    const marker = rangeMarker(reading.value, reading.low, reading.high);
+    const track = document.createElement("div");
+    track.className = "range-track";
+    const band = document.createElement("div");
+    band.className = "range-band";
+    band.style.left = `${marker.bandLeft}%`;
+    band.style.width = `${marker.bandWidth}%`;
+    const dot = document.createElement("div");
+    dot.className = "range-mark";
+    dot.style.left = `${marker.marker}%`;
+    track.append(band, dot);
+    const ends = document.createElement("div");
+    ends.className = "range-ends";
+    const low = document.createElement("span");
+    low.textContent = reading.low.toFixed(reading.digits);
+    const high = document.createElement("span");
+    high.textContent = reading.high.toFixed(reading.digits);
+    ends.append(low, high);
+    card.append(track, ends);
+  }
+  return card;
+}
+
+function applyWindowScale(): void {
+  const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
+  const footer = document.querySelector("footer")?.getBoundingClientRect().height ?? 0;
+  const launch = healthBtn.hidden ? 0 : healthBtn.getBoundingClientRect().height + 8;
+  const dashboardHeight = window.innerHeight - header - footer - launch;
+  document.documentElement.style.setProperty("--ui", windowScale(window.innerWidth, dashboardHeight).toFixed(3));
+  const wide = window.innerWidth >= window.screen.availWidth - 16;
+  const tall = window.innerHeight >= window.screen.availHeight - 16;
+  document.body.classList.toggle("maximized", wide && tall);
+}
+
+function bindResize(api: NonNullable<Window["whoop"]>): void {
+  for (const handle of Array.from(document.querySelectorAll<HTMLElement>(".resize-handle"))) {
+    handle.addEventListener("pointerdown", (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      const edge = handle.dataset.edge ?? "";
+      if (!isResizeEdge(edge)) return;
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      api.resizeWindow({ phase: "start", edge, x: event.screenX, y: event.screenY });
+      const move = (ev: PointerEvent) => {
+        api.resizeWindow({ phase: "move", edge, x: ev.screenX, y: ev.screenY });
+      };
+      const up = (ev: PointerEvent) => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", up);
+        api.resizeWindow({ phase: "end", edge, x: ev.screenX, y: ev.screenY });
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", up);
+    });
+  }
+  document.querySelector("header")?.addEventListener("dblclick", (event: Event) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest(".controls")) return;
+    api.toggleMaximize();
+  });
 }
 
 function bind(api: NonNullable<Window["whoop"]>): void {
@@ -218,6 +352,11 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     void api.refresh();
   });
   settingsBtn.addEventListener("click", () => setSettingsOpen(settings.hidden));
+  healthBtn.addEventListener("click", () => setView("health"));
+  healthBack.addEventListener("click", () => setView("dashboard"));
+  bindResize(api);
+  window.addEventListener("resize", applyWindowScale);
+  applyWindowScale();
   pinBtn.addEventListener("click", () => {
     if (latest) void api.setAlwaysOnTop(!latest.alwaysOnTop);
   });
@@ -273,6 +412,12 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     if (applying) return;
     void api.setDemoMode(demoToggle.checked);
   });
+  opacitySlider.addEventListener("input", () => {
+    const percent = Number(opacitySlider.value);
+    opacityValue.textContent = `${percent}% solid`;
+    applyCardAlpha(percent);
+    void api.setOpacity(percent);
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !settings.hidden) setSettingsOpen(false);
   });
@@ -308,6 +453,11 @@ async function signIn(api: NonNullable<Window["whoop"]>): Promise<void> {
     signingIn = false;
     connectBtn.disabled = latest?.busy ?? false;
   }
+}
+
+function applyCardAlpha(percent: number): void {
+  const alpha = Math.min(100, Math.max(20, percent)) / 100;
+  document.documentElement.style.setProperty("--card-alpha", String(alpha));
 }
 
 function boot(): void {
