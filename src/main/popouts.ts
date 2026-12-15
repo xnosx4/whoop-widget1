@@ -78,8 +78,12 @@ function createOne(id: PopoutId): void {
   const height = snapDip(POPOUT_HEIGHT, scale);
   const savedX = id === "bpm" ? settings.bpmPopoutX : settings.strainPopoutX;
   const savedY = id === "bpm" ? settings.bpmPopoutY : settings.strainPopoutY;
-  const origin = overlayOrigin(savedX, savedY, primary.workArea, { width, height });
-  if (savedX == null) origin.x = Math.max(primary.workArea.x, origin.x - NUDGE[id]);
+  const nearest = screen.getDisplayNearestPoint({
+    x: Math.round(savedX ?? primary.workArea.x + primary.workArea.width - width),
+    y: Math.round(savedY ?? primary.workArea.y + 24),
+  }).workArea;
+  let origin = overlayOrigin(savedX, savedY, nearest, { width, height });
+  if (savedX == null) origin = overlayOrigin(origin.x - NUDGE[id], origin.y, nearest, { width, height });
   const rect = { x: snapDip(origin.x, scale), y: snapDip(origin.y, scale), width, height };
   const win = new BrowserWindow({
     width: rect.width,

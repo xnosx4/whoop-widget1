@@ -22,13 +22,13 @@ html, body {
   position: absolute;
   left: 0;
   top: 0;
-  width: 168px;
-  height: 168px;
+  width: 112px;
+  height: 112px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 22px;
+  border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(12, 14, 18, 0.9);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
@@ -39,13 +39,13 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
 }
-.heart { width: 28px; height: 28px; color: #ff7d8a; }
+.heart { width: 19px; height: 19px; color: #ff7d8a; }
 .heart path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 .heart.pulse { animation: beat 0.85s ease-in-out infinite; }
 .bpm, .strain {
-  font-size: 36px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 1;
@@ -54,7 +54,7 @@ html, body {
 }
 .label {
   color: #c5ced6;
-  font-size: 10px;
+  font-size: 8px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -65,46 +65,46 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 5px;
 }
 .disc {
-  width: 104px;
-  height: 104px;
+  width: 70px;
+  height: 70px;
   border-radius: 50%;
   background: #101218;
   display: grid;
   place-items: center;
   position: relative;
 }
-.ring { position: absolute; inset: 0; width: 104px; height: 104px; }
-.ring circle { fill: none; stroke-width: 2.6; }
+.ring { position: absolute; inset: 0; width: 70px; height: 70px; }
+.ring circle { fill: none; stroke-width: 2.4; }
 .ring .track { stroke: rgba(255, 255, 255, 0.14); }
 .ring .value {
   stroke: #3ad4ff;
   stroke-linecap: round;
   transform: rotate(-90deg);
-  transform-origin: 52px 52px;
+  transform-origin: 50% 50%;
   filter: drop-shadow(0 0 4px rgba(58, 212, 255, 0.9));
 }
-.pullup { width: 28px; height: 28px; color: #e7eef4; }
+.pullup { width: 19px; height: 19px; color: #e7eef4; }
 .disc .stack { gap: 1px; }
 .pullup path,
 .pullup circle {
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.3px;
+  stroke-width: 1.6px;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.disc .strain { font-size: 28px; }
+.disc .strain { font-size: 18px; }
 .pin-btn {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 4px;
+  right: 4px;
   z-index: 4;
-  width: 22px;
-  height: 22px;
-  padding: 2px;
+  width: 15px;
+  height: 15px;
+  padding: 1px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -117,7 +117,7 @@ html, body {
 .card.show-tools .pin-btn,
 .card:focus-within .pin-btn,
 .pin-btn.show { opacity: 1; pointer-events: auto; }
-.pin-btn svg { display: block; width: 18px; height: 18px; }
+.pin-btn svg { display: block; width: 13px; height: 13px; }
 .pin-head, .pin-needle { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .pin-btn.pinned .pin-head { fill: currentColor; }
 .lock-hint {
