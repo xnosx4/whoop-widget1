@@ -126,6 +126,60 @@ public class CardTests
         Assert.Equal("red", Formatting.RecoveryZone(33.4));
         Assert.Equal("7h 42m", Formatting.FormatSleep(WhoopData.Demo.SleepDurationMs));
     }
+
+    [Fact]
+    public void Glossy_card_embeds_a_png_and_leaves_the_profile_name_out()
+    {
+        var now = DateTimeOffset.Parse("2026-04-02T15:00:00.000Z");
+        var metrics = WhoopData.Demo with { Recovery = 18, Strain = 5.6, SleepPerformance = 51, ProfileName = "Not Shown" };
+        var doc = ShareDocument.Empty(now) with
+        {
+            DemoMode = false,
+            Tokens = new TokenSet("a", "r", now.ToUnixTimeMilliseconds() + 60_000, "offline", "bearer"),
+            ClientId = "client",
+            ClientSecret = "secret",
+            Cache = new CachedMetrics(now.ToString("o"), metrics),
+        };
+        var card = WidgetCard.From(doc, now, stale: false, signedOut: false, WidgetVisualStyle.Glossy);
+        Assert.Contains("data:image/png;base64,", card.DataJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("Not Shown", card.DataJson, StringComparison.Ordinal);
+        Assert.Contains("style-glossy", WidgetCard.Template, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Low_recovery_is_redder_than_a_high_recovery_ring()
+    {
+        var low = ArtModel.From(WhoopData.Demo with { Recovery = 18 }, "Updated just now");
+        var high = ArtModel.From(WhoopData.Demo with { Recovery = 78 }, "Updated just now");
+        var lowPng = GaugeImage.Png(WidgetVisualStyle.Glossy, low, GaugeImage.SmallWidth, GaugeImage.SmallHeight);
+        var highPng = GaugeImage.Png(WidgetVisualStyle.Glossy, high, GaugeImage.SmallWidth, GaugeImage.SmallHeight);
+        Assert.Equal(GaugeImage.SmallWidth, SkiaSharp.SKBitmap.Decode(lowPng).Width);
+        Assert.True(Reddish(lowPng) > Reddish(highPng));
+        Assert.True(Greenish(highPng) > Greenish(lowPng));
+    }
+
+    [Fact]
+    public void Style_file_round_trips()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "whoop-style-" + Guid.NewGuid().ToString("N"));
+        WidgetStyles.Write(dir, WidgetVisualStyle.Dial);
+        Assert.Equal(WidgetVisualStyle.Dial, WidgetStyles.Read(dir));
+        Assert.Equal(WidgetVisualStyle.Glass, WidgetStyles.Parse("glass"));
+        Assert.Equal(WidgetVisualStyle.Glossy, WidgetStyles.Read(dir + "-missing"));
+    }
+
+    static int Reddish(byte[] png) => Count(png, pixel => pixel.Red > pixel.Green + 40 && pixel.Alpha > 80);
+    static int Greenish(byte[] png) => Count(png, pixel => pixel.Green > pixel.Red + 40 && pixel.Alpha > 80);
+
+    static int Count(byte[] png, Func<SkiaSharp.SKColor, bool> match)
+    {
+        using var bitmap = SkiaSharp.SKBitmap.Decode(png);
+        var hits = 0;
+        for (var y = 0; y < bitmap.Height; y++)
+        for (var x = 0; x < bitmap.Width / 3; x++)
+            if (match(bitmap.GetPixel(x, y))) hits++;
+        return hits;
+    }
 }
 
 public class RefreshTests

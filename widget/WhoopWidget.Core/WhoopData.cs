@@ -68,7 +68,7 @@ public static class WhoopData
                 TokenGeneration = working.TokenGeneration + 1,
                 WrittenAt = now.ToString("o", CultureInfo.InvariantCulture),
             };
-            return new RefreshOutcome(cleared, WidgetCard.Connect("The WHOOP sign-in expired. Connect again in the WHOOP Widget app."), true);
+            return new RefreshOutcome(cleared, WidgetCard.Connect("The WHOOP sign-in expired. Connect again in the WHOOP Widget app."), true, false, true);
         }
         catch (WhoopCallException)
         {
@@ -76,7 +76,7 @@ public static class WhoopData
             var card = working.Cache is null
                 ? WidgetCard.Connect("Couldn't reach WHOOP. The numbers will show after the next update.")
                 : WidgetCard.From(working, now, stale: true, signedOut: false);
-            return new RefreshOutcome(working, card, tokensChanged);
+            return new RefreshOutcome(working, card, tokensChanged, working.Cache is not null, false);
         }
     }
 
@@ -347,7 +347,7 @@ public static class WhoopData
     }
 }
 
-public sealed record RefreshOutcome(ShareDocument Document, CardModel Card, bool WriteBack);
+public sealed record RefreshOutcome(ShareDocument Document, CardModel Card, bool WriteBack, bool Stale = false, bool SignedOut = false);
 
 public sealed class WhoopCallException : Exception
 {

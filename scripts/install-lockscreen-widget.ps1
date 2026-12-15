@@ -5,6 +5,7 @@ $ErrorActionPreference = "Stop"
 
 $repo = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repo "widget\WhoopWidget.Provider\WhoopWidget.Provider.csproj"
+$manifestPath = Join-Path $repo "widget\WhoopWidget.Provider\Package.appxmanifest"
 $packageDir = Join-Path $repo "widget\AppPackages"
 
 function Write-Step($message) {
@@ -31,6 +32,39 @@ if (-not $developer -and -not $sideload) {
   Write-Warning "Developer Mode looks off. Turn it on under Settings, System, For developers. Install may fail until you do."
 }
 
+Write-Step "Checking NuGet package sources"
+$listed = & dotnet nuget list source 2>&1 | Out-String
+if ($listed -notmatch "nuget\.org") {
+  & dotnet nuget add source "https://api.nuget.org/v3/index.json" --name "nuget.org"
+  if ($LASTEXITCODE -ne 0) { throw "Could not add nuget.org. NU1100 means this PC has no NuGet package source." }
+}
+
+function Read-ManifestVersion([string]$path) {
+  [xml]$xml = Get-Content -Path $path
+  return [string]$xml.Package.Identity.Version
+}
+
+function Step-Version([string]$version) {
+  $parts = $version.Split(".")
+  while ($parts.Length -lt 4) { $parts += "0" }
+  $revision = [int]$parts[3] + 1
+  if ($revision -gt 65535) { throw "Package revision is already at the Windows maximum." }
+  return ($parts[0] + "." + $parts[1] + "." + $parts[2] + "." + $revision)
+}
+
+$manifestVersion = Read-ManifestVersion $manifestPath
+$installed = Get-AppxPackage -Name "WhoopWidget.LockScreen" -ErrorAction SilentlyContinue
+$targetVersion = $manifestVersion
+if ($installed -and [version]$installed.Version -ge [version]$manifestVersion) {
+  $targetVersion = Step-Version ([string]$installed.Version)
+  $raw = Get-Content -Path $manifestPath -Raw
+  $updated = $raw.Replace('Version="' + $manifestVersion + '"', 'Version="' + $targetVersion + '"')
+  [System.IO.File]::WriteAllText($manifestPath, $updated)
+  Write-Host "Installed package is $($installed.Version). This build will be $targetVersion."
+} else {
+  Write-Host "Package version $targetVersion"
+}
+
 $arch = "x64"
 if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { $arch = "arm64" }
 $rid = "win-$arch"
@@ -49,15 +83,16 @@ if (Test-Path $packageDir) { Remove-Item $packageDir -Recurse -Force }
   -p:EnableWindowsTargeting=true
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)." }
 
-$msix = Get-ChildItem -Path $repo -Recurse -Filter "*.msix" -ErrorAction SilentlyContinue |
-  Where-Object { $_.Name -like "WhoopWidget.LockScreen*" -and $_.FullName -notmatch "\\obj\\" } |
+$msix = Get-ChildItem -Path (Join-Path $repo "widget") -Recurse -Filter "*.msix" -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -like "WhoopWidget*.msix" -and $_.FullName -notmatch "\\obj\\" } |
   Sort-Object LastWriteTime -Descending |
   Select-Object -First 1
 if (-not $msix) {
-  throw "The build finished but no WhoopWidget.LockScreen .msix was produced. Install the Windows 10/11 SDK so the Windows App SDK can pack an MSIX, then run this script again."
+  throw "The build finished but no WhoopWidget .msix was produced. Install the Windows 10/11 SDK so the Windows App SDK can pack an MSIX, then run this script again."
 }
+Write-Host "Found $($msix.FullName)"
 
-Write-Step "Trusting the WHOOP Widget Dev certificate for this Windows user"
+Write-Step "Reusing the WHOOP Widget Dev certificate"
 $subject = "CN=WHOOP Widget Dev"
 $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq $subject } | Select-Object -First 1
 if (-not $cert) {
@@ -66,11 +101,15 @@ if (-not $cert) {
 $cerPath = Join-Path $env:TEMP "WhoopWidgetDev.cer"
 Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
 Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\CurrentUser\TrustedPeople | Out-Null
-Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
 try {
   Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 } catch {
-  Write-Host "The certificate is trusted for your user. Trusting it for every account on this PC needs an elevated PowerShell."
+  Write-Host "Skipped LocalMachine\TrustedPeople. Run this script in an elevated PowerShell if install says the certificate is not trusted."
+}
+try {
+  Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+} catch {
+  Write-Host "Skipped CurrentUser\Root ($($_.Exception.Message)). TrustedPeople is enough for this sideload."
 }
 
 function Find-SdkTool($name) {
@@ -98,17 +137,22 @@ Write-Step "Signing $($msix.Name)"
 & $signtool sign /fd SHA256 /sha1 $cert.Thumbprint $msix.FullName
 if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE)." }
 
-Write-Step "Installing the package"
+Write-Step "Installing the package over the current one"
+Get-Process -Name "WhoopWidget.Provider" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Add-AppxPackage -Path $msix.FullName -ForceUpdateFromAnyVersion
-$installed = Get-AppxPackage -Name "WhoopWidget.LockScreen"
-if (-not $installed) { throw "Windows did not register WhoopWidget.LockScreen." }
+$installedNow = Get-AppxPackage -Name "WhoopWidget.LockScreen"
+if (-not $installedNow) { throw "Windows did not register WhoopWidget.LockScreen." }
+
+foreach ($name in @("Widgets", "WidgetService")) {
+  Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+}
 
 Write-Host ""
-Write-Host "Installed: $($installed.PackageFullName)"
+Write-Host "Installed: $($installedNow.PackageFullName)"
 Write-Host "Package:   $($msix.FullName)"
 Write-Host ""
-Write-Host "Add it to the lock screen:"
-Write-Host "  Settings, Personalization, Lock screen, Widgets, Add widget, WHOOP"
-Write-Host ""
-Write-Host "If WHOOP is not in that list, sign out of Windows and sign back in once."
-Write-Host "Connect WHOOP in the desktop app first. This package uses that same sign-in."
+Write-Host "The widget host was restarted so the lock screen reloads this build."
+Write-Host "If WHOOP is already on the lock screen, lock the PC to see it."
+Write-Host "To switch looks, use the widget Customize menu, or save this file:"
+Write-Host "  $env:APPDATA\WHOOP Widget\widget-style.json"
+Write-Host '  { "style": "glossy" }   glossy, glass, dial, pills, or text'

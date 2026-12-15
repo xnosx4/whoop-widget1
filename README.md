@@ -94,7 +94,39 @@ Windows 11 only puts a widget on the lock screen when it comes from the Widgets 
 
 You sign in once, in the desktop app. The provider does not ask you to approve WHOOP again. Whenever the desktop app saves your client id, client secret, tokens, or the latest numbers, it also writes `%APPDATA%\WHOOP Widget\widget-share.bin`. That file is encrypted with Windows DPAPI for your Windows user, the same kind of protection the desktop app already uses. The provider reads it, calls WHOOP on the same schedule you picked (5, 15, 30, or 60 minutes), and writes new tokens and numbers back. A lock file stops the two from refreshing the sign-in at the same time. The next time the desktop app loads, it picks up a newer token or a newer saved day.
 
-The small card shows recovery, strain, sleep, and when the numbers were updated. The medium size, on the Widgets board, also shows HRV, resting heart rate, respiratory rate, and calories. If a refresh fails, the card keeps the last numbers and the time they were saved.
+The small card shows recovery, strain, and sleep. The medium size uses the same look with more room. If a refresh fails, the last numbers stay, with the time they were saved. The graphic looks do not print your WHOOP first name. The Text look uses "Today" instead of that name.
+
+### Pick a look
+
+Four graphic looks, plus the original text card, are in `docs/previews/`. Nothing is chosen for you yet. The default after this update is **glossy** until you change it.
+
+- `glossy` — thick 3D rings, like the WHOOP app
+- `glass` — thin glowing gauges on a clear center
+- `dial` — one large recovery ring, with smaller strain and sleep arcs
+- `pills` — three beveled bars
+- `text` — the original words-only card
+
+The widget menu has **Customize** for the same choice. Or save this file, then lock the screen again:
+
+```text
+%APPDATA%\WHOOP Widget\widget-style.json
+```
+
+```json
+{ "style": "glass" }
+```
+
+Use `glossy`, `glass`, `dial`, `pills`, or `text`.
+
+### Update a copy that is already installed
+
+From this folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install-lockscreen-widget.ps1
+```
+
+The script keeps the `WHOOP Widget Dev` certificate, builds a newer package version if Windows already has this one, installs over it, and restarts the widget host. Lock the PC to see the new look. You do not add the widget again.
 
 ### Install it on your PC
 

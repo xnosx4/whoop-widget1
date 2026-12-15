@@ -23,9 +23,25 @@ public static class WidgetCard
           "$when": "${mode == \"connect\"}"
         },
         {
+          "type": "Image",
+          "url": "${art}",
+          "altText": "${speak}",
+          "width": "300px",
+          "height": "100px",
+          "$when": "${mode == \"art\" && $host.widgetSize == \"small\"}"
+        },
+        {
+          "type": "Image",
+          "url": "${artMedium}",
+          "altText": "${speak}",
+          "width": "620px",
+          "height": "240px",
+          "$when": "${mode == \"art\" && $host.widgetSize != \"small\"}"
+        },
+        {
           "type": "ColumnSet",
           "spacing": "none",
-          "$when": "${mode == \"stats\"}",
+          "$when": "${mode == \"text\"}",
           "columns": [
             {
               "type": "Column",
@@ -48,25 +64,47 @@ public static class WidgetCard
             }
           ]
         },
-        { "type": "TextBlock", "text": "${strain}", "wrap": true, "spacing": "small", "$when": "${mode == \"stats\"}" },
-        { "type": "TextBlock", "text": "${sleep}", "wrap": true, "spacing": "none", "$when": "${mode == \"stats\"}" },
-        { "type": "TextBlock", "text": "${extra}", "wrap": true, "size": "small", "isSubtle": true, "spacing": "none", "$when": "${showMore == \"yes\" && $host.widgetSize != \"small\"}" },
-        { "type": "TextBlock", "text": "${detail}", "wrap": true, "size": "small", "isSubtle": true, "spacing": "none", "$when": "${showMore == \"yes\" && $host.widgetSize != \"small\"}" },
-        { "type": "TextBlock", "text": "${updated}", "wrap": true, "size": "small", "isSubtle": true, "spacing": "small" }
+        { "type": "TextBlock", "text": "${strain}", "wrap": true, "spacing": "small", "$when": "${mode == \"text\"}" },
+        { "type": "TextBlock", "text": "${sleep}", "wrap": true, "spacing": "none", "$when": "${mode == \"text\"}" },
+        { "type": "TextBlock", "text": "${extra}", "wrap": true, "size": "small", "isSubtle": true, "spacing": "none", "$when": "${mode == \"text\" && $host.widgetSize != \"small\"}" },
+        { "type": "TextBlock", "text": "${detail}", "wrap": true, "size": "small", "isSubtle": true, "spacing": "none", "$when": "${mode == \"text\" && $host.widgetSize != \"small\"}" },
+        {
+          "type": "TextBlock",
+          "text": "Choose a look. It is saved on this PC for the lock screen.",
+          "wrap": true,
+          "spacing": "none",
+          "$when": "${mode == \"customize\"}"
+        },
+        { "type": "ActionSet", "$when": "${mode == \"customize\"}", "actions": [
+          { "type": "Action.Execute", "title": "Glossy rings", "verb": "style-glossy" },
+          { "type": "Action.Execute", "title": "Glass gauges", "verb": "style-glass" },
+          { "type": "Action.Execute", "title": "Recovery dial", "verb": "style-dial" },
+          { "type": "Action.Execute", "title": "3D pills", "verb": "style-pills" },
+          { "type": "Action.Execute", "title": "Text", "verb": "style-text" }
+        ] },
+        { "type": "TextBlock", "text": "${updated}", "wrap": true, "size": "small", "isSubtle": true, "spacing": "small", "$when": "${mode != \"art\"}" }
       ]
     }
     """;
 
     public static CardModel Connect(string message) =>
-        Build("connect", message, "\u2014", "unknown", "", "", "", "", "", "Not updated yet", placeholder: true, customState: "");
+        Build("connect", message, "\u2014", "unknown", "", "", "", "", "", "Not updated yet", placeholder: true, customState: "", art: "", artMedium: "");
 
-    public static CardModel From(ShareDocument document, DateTimeOffset now, bool stale, bool signedOut)
+    public static CardModel Customize() =>
+        Build("customize", "Choose a look", "", "unknown", "", "", "", "", "", "", placeholder: false, customState: "customize", art: "", artMedium: "");
+
+    public static CardModel From(
+        ShareDocument document,
+        DateTimeOffset now,
+        bool stale,
+        bool signedOut,
+        WidgetVisualStyle style = WidgetVisualStyle.Text,
+        bool medium = false)
     {
+        _ = medium;
         if (signedOut) return Connect("The WHOOP sign-in expired. Connect again in the WHOOP Widget app.");
         if (document.DemoMode)
-        {
-            return FromMetrics(WhoopData.Demo, "Demo", document.WrittenAt, now, placeholder: false);
-        }
+            return FromMetrics(WhoopData.Demo, "Demo", document.WrittenAt, now, placeholder: false, style);
         if (document.Cache is null)
         {
             if (document.Tokens is null || document.ClientId.Length == 0 || document.ClientSecret.Length == 0)
@@ -79,11 +117,11 @@ public static class WidgetCard
                 ? "Calibrating"
                 : document.Cache.Metrics.Pending && Formatting.RoundRecovery(document.Cache.Metrics.Recovery) is null
                     ? "Scoring"
-                    : document.Cache.Metrics.ProfileName ?? "Today";
-        return FromMetrics(document.Cache.Metrics, subtitle, document.Cache.UpdatedAt, now, placeholder: false);
+                    : "Today";
+        return FromMetrics(document.Cache.Metrics, subtitle, document.Cache.UpdatedAt, now, placeholder: false, style);
     }
 
-    private static CardModel FromMetrics(Metrics metrics, string subtitle, string? updatedAt, DateTimeOffset now, bool placeholder)
+    private static CardModel FromMetrics(Metrics metrics, string subtitle, string? updatedAt, DateTimeOffset now, bool placeholder, WidgetVisualStyle style)
     {
         var recovery = Formatting.RoundRecovery(metrics.Recovery);
         var recoveryText = recovery is null ? "\u2014" : recovery.Value.ToString(CultureInfo.InvariantCulture) + "%";
@@ -93,7 +131,12 @@ public static class WidgetCard
         var extra = "HRV " + Formatting.FormatWhole(metrics.HrvMs) + " ms \u00b7 RHR " + Formatting.FormatWhole(metrics.RestingHeartRate) + " bpm";
         var detail = "Resp. " + Formatting.FormatRespiratory(metrics.RespiratoryRate) + " rpm \u00b7 " + Formatting.FormatWhole(metrics.Calories) + " kcal";
         var updated = Formatting.FormatUpdated(updatedAt, now);
-        return Build("stats", "", recoveryText, zone, subtitle, strain, sleep, extra, detail, updated, placeholder, updatedAt ?? "");
+        if (style == WidgetVisualStyle.Text)
+            return Build("text", "", recoveryText, zone, subtitle, strain, sleep, extra, detail, updated, placeholder, updatedAt ?? "", "", "");
+        var art = ArtModel.From(metrics, updated);
+        var smallPng = GaugeImage.Png(style, art, GaugeImage.SmallWidth * 2, GaugeImage.SmallHeight * 2);
+        var mediumPng = GaugeImage.Png(style, art, GaugeImage.MediumWidth * 2, GaugeImage.MediumHeight * 2);
+        return Build("art", "", recoveryText, zone, subtitle, strain, sleep, extra, detail, updated, placeholder, updatedAt ?? "", GaugeImage.DataUri(smallPng), GaugeImage.DataUri(mediumPng));
     }
 
     private static CardModel Build(
@@ -108,7 +151,9 @@ public static class WidgetCard
         string detail,
         string updated,
         bool placeholder,
-        string customState)
+        string customState,
+        string art,
+        string artMedium)
     {
         var data = JsonSerializer.Serialize(new Dictionary<string, string>
         {
@@ -122,8 +167,9 @@ public static class WidgetCard
             ["extra"] = extra,
             ["detail"] = detail,
             ["updated"] = updated,
-            ["showMore"] = mode == "stats" ? "yes" : "no",
-            ["speak"] = mode == "connect" ? message : "Recovery " + recovery + ". " + strain + ". " + sleep + ". " + updated + ".",
+            ["art"] = art,
+            ["artMedium"] = artMedium,
+            ["speak"] = mode == "connect" || mode == "customize" ? message : "Recovery " + recovery + ". " + strain + ". " + sleep + ". " + updated + ".",
         }, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         return new CardModel(Template, data, placeholder, customState);
     }

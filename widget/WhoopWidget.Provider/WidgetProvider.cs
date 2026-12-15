@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Windows.Widgets;
 using Microsoft.Windows.Widgets.Providers;
 using WhoopWidget;
 
@@ -41,21 +42,24 @@ static class AppRuntime
     }
 }
 
-public sealed class WidgetProvider : IWidgetProvider
+public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2
 {
     readonly object gate = new();
     readonly Dictionary<string, bool> widgets = new();
     readonly ShareStore store;
+    readonly string roaming;
     readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
     int busy;
     long ignoreUntil;
+    bool medium;
+    bool customizing;
     CardModel? last;
 
     public int IntervalMinutes { get; private set; } = 15;
 
     public WidgetProvider()
     {
-        var roaming = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WHOOP Widget");
+        roaming = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WHOOP Widget");
         store = new ShareStore(roaming, new DpapiProtector());
         try
         {
@@ -81,6 +85,7 @@ public sealed class WidgetProvider : IWidgetProvider
     public void CreateWidget(WidgetContext widgetContext)
     {
         var id = widgetContext.Id;
+        medium = widgetContext.Size != WidgetSize.Small;
         lock (gate) widgets[id] = true;
         AppRuntime.NoteWidgets(Count());
         PushFromDisk();
@@ -95,18 +100,35 @@ public sealed class WidgetProvider : IWidgetProvider
 
     public void OnActionInvoked(WidgetActionInvokedArgs actionInvokedArgs)
     {
+        var verb = actionInvokedArgs.Verb ?? "";
+        if (!verb.StartsWith("style-", StringComparison.Ordinal)) return;
+        WidgetStyles.Write(roaming, WidgetStyles.Parse(verb["style-".Length..]));
+        customizing = false;
+        ProviderLog.Write("Lock screen look set to " + WidgetStyles.Name(WidgetStyles.Read(roaming)) + ".");
+        PushFromDisk();
+    }
+
+    public void OnCustomizationRequested(WidgetCustomizationRequestedArgs customizationInvokedArgs)
+    {
+        var id = customizationInvokedArgs.WidgetContext.Id;
+        lock (gate) widgets[id] = true;
+        customizing = true;
+        AppRuntime.Post(() => Push(WidgetCard.Customize()));
     }
 
     public void OnWidgetContextChanged(WidgetContextChangedArgs contextChangedArgs)
     {
         var id = contextChangedArgs.WidgetContext.Id;
+        medium = contextChangedArgs.WidgetContext.Size != WidgetSize.Small;
         lock (gate) widgets[id] = true;
-        if (last is not null) Push(last);
+        PushFromDisk();
     }
 
     public void Activate(WidgetContext widgetContext)
     {
         var id = widgetContext.Id;
+        medium = widgetContext.Size != WidgetSize.Small;
+        customizing = false;
         lock (gate) widgets[id] = true;
         Kick();
     }
@@ -134,7 +156,7 @@ public sealed class WidgetProvider : IWidgetProvider
             {
                 Interlocked.Exchange(ref busy, 0);
             }
-            AppRuntime.Post(() => Push(card));
+            AppRuntime.Post(() => Push(customizing ? WidgetCard.Customize() : card));
         });
     }
 
@@ -146,7 +168,7 @@ public sealed class WidgetProvider : IWidgetProvider
             {
                 var now = DateTimeOffset.UtcNow;
                 var doc = await store.ReadAsync().ConfigureAwait(false) ?? ShareDocument.Empty(now);
-                var card = WidgetCard.From(doc, now, stale: false, signedOut: false);
+                var card = Present(doc, now, stale: false, signedOut: false);
                 AppRuntime.Post(() => Push(card));
             }
             catch (Exception)
@@ -169,11 +191,14 @@ public sealed class WidgetProvider : IWidgetProvider
                 Interlocked.Exchange(ref ignoreUntil, Environment.TickCount64 + 1_500);
             }
             IntervalMinutes = Math.Max(5, outcome.Document.RefreshIntervalMinutes);
-            var label = outcome.Card.Placeholder ? "placeholder" : "numbers";
-            ProviderLog.Write("Updated the widget with " + label + ".");
-            return outcome.Card;
+            var card = Present(outcome.Document, now, outcome.Stale, outcome.SignedOut);
+            ProviderLog.Write("Updated the widget with " + WidgetStyles.Name(WidgetStyles.Read(roaming)) + ".");
+            return card;
         }).ConfigureAwait(false);
     }
+
+    CardModel Present(ShareDocument document, DateTimeOffset now, bool stale, bool signedOut) =>
+        WidgetCard.From(document, now, stale, signedOut, WidgetStyles.Read(roaming), medium);
 
     void Push(CardModel card)
     {

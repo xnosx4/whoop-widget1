@@ -1,0 +1,391 @@
+using SkiaSharp;
+
+namespace WhoopWidget;
+
+/// <summary>
+/// Draws the lock-screen body. The Windows widget host accepts PNG data URIs on Adaptive Card
+/// images (schema 1.2+) and does not reliably load ms-appx or file paths from another package,
+/// so each refresh embeds these bytes as a data URI.
+/// Small lock-screen content is wide and short: 300×100 at 1x, under the host's own header.
+/// </summary>
+public static class GaugeImage
+{
+    public const int SmallWidth = 300;
+    public const int SmallHeight = 100;
+    public const int MediumWidth = 620;
+    public const int MediumHeight = 240;
+
+    static readonly SKColor StrainColor = new(58, 212, 255);
+    static readonly SKColor SleepColor = new(142, 170, 214);
+    static readonly SKColor Ink = new(244, 247, 248);
+    static readonly SKColor Muted = new(176, 186, 196);
+    static readonly SKTypeface Face = LoadFace();
+
+    public static byte[] Png(WidgetVisualStyle style, ArtModel model, int width, int height)
+    {
+        var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info);
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColors.Transparent);
+        switch (style)
+        {
+            case WidgetVisualStyle.Glass:
+                DrawGlass(canvas, width, height, model);
+                break;
+            case WidgetVisualStyle.Dial:
+                DrawDial(canvas, width, height, model);
+                break;
+            case WidgetVisualStyle.Pills:
+                DrawPills(canvas, width, height, model);
+                break;
+            default:
+                DrawGlossy(canvas, width, height, model);
+                break;
+        }
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    public static string DataUri(byte[] png) => "data:image/png;base64," + Convert.ToBase64String(png);
+
+    static void DrawGlossy(SKCanvas canvas, int width, int height, ArtModel model)
+    {
+        var s = height / 100f;
+        var caption = height > 160 ? 13f * s : 10.5f * s;
+        var updated = height > 160 ? 12f * s : 9f * s;
+        var bottom = updated + 8f * s;
+        var radius = Math.Min((height - bottom - 8 * s) / 2f, (width / 3f - 10 * s) / 2f);
+        var thickness = radius * 0.22f;
+        var cy = 6 * s + radius;
+        var span = width / 3f;
+        Ring(canvas, span * 0.5f, cy, radius, thickness, model.Recovery, ZoneColor(model.Zone), model.RecoveryValue, "REC", true, caption);
+        Ring(canvas, span * 1.5f, cy, radius, thickness, model.Strain, StrainColor, model.StrainValue, "STRAIN", true, caption);
+        Ring(canvas, span * 2.5f, cy, radius, thickness, model.Sleep, SleepColor, model.SleepValue, model.SleepCaption, true, caption);
+        Caption(canvas, width / 2f, height - 4 * s, updated, model.Updated, Muted);
+    }
+
+    static void DrawGlass(SKCanvas canvas, int width, int height, ArtModel model)
+    {
+        var s = height / 100f;
+        var caption = height > 160 ? 13f * s : 10.5f * s;
+        var updated = height > 160 ? 12f * s : 9f * s;
+        var bottom = updated + 8f * s;
+        var radius = Math.Min((height - bottom - 6 * s) / 2f, (width / 3f - 8 * s) / 2f);
+        var cy = 4 * s + radius;
+        var span = width / 3f;
+        GlassRing(canvas, span * 0.5f, cy, radius, model.Recovery, ZoneColor(model.Zone), model.RecoveryValue, "REC", caption);
+        GlassRing(canvas, span * 1.5f, cy, radius, model.Strain, StrainColor, model.StrainValue, "STRAIN", caption);
+        GlassRing(canvas, span * 2.5f, cy, radius, model.Sleep, SleepColor, model.SleepValue, model.SleepCaption, caption);
+        Caption(canvas, width / 2f, height - 4 * s, updated, model.Updated, Muted);
+    }
+
+    static void DrawDial(SKCanvas canvas, int width, int height, ArtModel model)
+    {
+        var s = height / 100f;
+        var updated = height > 160 ? 12f * s : 9f * s;
+        var radius = Math.Min((height - updated - 10 * s) / 2f, width * 0.22f);
+        var cx = 8 * s + radius;
+        var cy = (height - updated) / 2f;
+        Ring(canvas, cx, cy, radius, radius * 0.2f, model.Recovery, ZoneColor(model.Zone), model.RecoveryValue, "REC", true, height > 160 ? 14f * s : 11f * s);
+        var mini = radius * 0.42f;
+        var mx = cx + radius + mini + 18 * s;
+        var gap = (height - updated - mini * 4f) / 3f;
+        Mini(canvas, mx, gap + mini, mini, model.Strain, StrainColor, model.StrainValue, "Strain");
+        Mini(canvas, mx, gap * 2 + mini * 3, mini, model.Sleep, SleepColor, model.SleepValue, model.SleepCaption);
+        Caption(canvas, width / 2f, height - 4 * s, updated, model.Updated, Muted);
+    }
+
+    static void DrawPills(SKCanvas canvas, int width, int height, ArtModel model)
+    {
+        var s = height / 100f;
+        var updated = height > 160 ? 12f * s : 9f * s;
+        var pad = 6f * s;
+        var gap = 5f * s;
+        var pillH = (height - updated - pad * 2 - gap * 2) / 3f;
+        Pill(canvas, pad, pad, width - pad * 2, pillH, model.Recovery, ZoneColor(model.Zone), "REC", model.RecoveryValue);
+        Pill(canvas, pad, pad + pillH + gap, width - pad * 2, pillH, model.Strain, StrainColor, "STRAIN", model.StrainValue);
+        Pill(canvas, pad, pad + (pillH + gap) * 2, width - pad * 2, pillH, model.Sleep, SleepColor, "SLEEP", model.SleepValue + "  " + model.SleepCaption);
+        Caption(canvas, width / 2f, height - 3 * s, updated, model.Updated, Muted);
+    }
+
+    static void Ring(SKCanvas canvas, float cx, float cy, float radius, float thickness, double progress, SKColor color, string value, string caption, bool glossy, float captionSize)
+    {
+        using var shadow = new SKPaint
+        {
+            IsAntialias = true,
+            Color = new SKColor(0, 0, 0, 110),
+            MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, thickness * 0.55f),
+        };
+        canvas.DrawCircle(cx, cy + thickness * 0.18f, radius * 0.92f, shadow);
+
+        using (var well = new SKPaint
+        {
+            IsAntialias = true,
+            Shader = SKShader.CreateRadialGradient(
+                new SKPoint(cx - radius * 0.28f, cy - radius * 0.34f),
+                radius,
+                [new SKColor(62, 70, 82), new SKColor(14, 16, 22)],
+                [0f, 1f],
+                SKShaderTileMode.Clamp),
+        })
+        {
+            canvas.DrawCircle(cx, cy, radius, well);
+        }
+
+        var rect = SKRect.Create(cx - radius + thickness / 2f, cy - radius + thickness / 2f, (radius - thickness / 2f) * 2f, (radius - thickness / 2f) * 2f);
+        using (var track = new SKPaint
+        {
+            IsAntialias = true,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = thickness,
+            StrokeCap = SKStrokeCap.Round,
+            Color = new SKColor(255, 255, 255, 32),
+        })
+        {
+            canvas.DrawArc(rect, 120, 300, false, track);
+        }
+
+        var sweep = 300f * (float)Math.Clamp(progress, 0, 1);
+        if (sweep > 1f)
+        {
+            using var glow = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = thickness * 1.65f,
+                StrokeCap = SKStrokeCap.Round,
+                Color = color.WithAlpha(80),
+                MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, thickness * 0.42f),
+            };
+            canvas.DrawArc(rect, 120, sweep, false, glow);
+            using var arc = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = thickness,
+                StrokeCap = SKStrokeCap.Round,
+                Shader = SKShader.CreateLinearGradient(
+                    new SKPoint(rect.Left, rect.Top),
+                    new SKPoint(rect.Right, rect.Bottom),
+                    [Lighten(color, 0.28f), color],
+                    [0f, 1f],
+                    SKShaderTileMode.Clamp),
+            };
+            canvas.DrawArc(rect, 120, sweep, false, arc);
+        }
+
+        using (var spec = new SKPaint
+        {
+            IsAntialias = true,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = thickness * 0.22f,
+            StrokeCap = SKStrokeCap.Round,
+            Color = new SKColor(255, 255, 255, glossy ? (byte)90 : (byte)50),
+        })
+        {
+            canvas.DrawArc(rect, 200, 70, false, spec);
+        }
+
+        var valueSize = radius * 0.62f;
+        if (value.Length >= 4) valueSize *= 0.78f;
+        Text(canvas, value, cx, cy - captionSize * 0.35f, valueSize, Ink, true);
+        Text(canvas, caption, cx, cy + valueSize * 0.42f, captionSize, Muted, false);
+    }
+
+    static void GlassRing(SKCanvas canvas, float cx, float cy, float radius, double progress, SKColor color, string value, string caption, float captionSize)
+    {
+        using (var plate = new SKPaint { IsAntialias = true, Color = new SKColor(8, 12, 18, 150) })
+        {
+            canvas.DrawCircle(cx, cy, radius * 0.72f, plate);
+        }
+        var rect = SKRect.Create(cx - radius, cy - radius, radius * 2, radius * 2);
+        using (var track = new SKPaint
+        {
+            IsAntialias = true,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(2f, radius * 0.045f),
+            Color = new SKColor(255, 255, 255, 36),
+        })
+        {
+            canvas.DrawCircle(cx, cy, radius * 0.86f, track);
+        }
+        var sweep = 300f * (float)Math.Clamp(progress, 0, 1);
+        var arcRect = SKRect.Create(cx - radius * 0.86f, cy - radius * 0.86f, radius * 1.72f, radius * 1.72f);
+        if (sweep > 1f)
+        {
+            using var glow = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = radius * 0.16f,
+                StrokeCap = SKStrokeCap.Round,
+                Color = color.WithAlpha(110),
+                MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, radius * 0.08f),
+            };
+            canvas.DrawArc(arcRect, 120, sweep, false, glow);
+            using var arc = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = Math.Max(2.2f, radius * 0.055f),
+                StrokeCap = SKStrokeCap.Round,
+                Color = Lighten(color, 0.15f),
+            };
+            canvas.DrawArc(arcRect, 120, sweep, false, arc);
+        }
+        var valueSize = radius * 0.58f;
+        if (value.Length >= 4) valueSize *= 0.78f;
+        Text(canvas, value, cx, cy - captionSize * 0.2f, valueSize, Ink, true);
+        Text(canvas, caption, cx, cy + valueSize * 0.48f, captionSize, Muted, false);
+    }
+
+    static void Mini(SKCanvas canvas, float cx, float cy, float radius, double progress, SKColor color, string value, string caption)
+    {
+        Ring(canvas, cx, cy, radius, Math.Max(3f, radius * 0.22f), progress, color, "", "", true, 1f);
+        Text(canvas, value, cx + radius + 8f + radius * 0.9f, cy - radius * 0.05f, radius * 0.95f, Ink, true);
+        Text(canvas, caption, cx + radius + 8f + radius * 0.9f, cy + radius * 0.55f, radius * 0.42f, Muted, false);
+    }
+
+    static void Pill(SKCanvas canvas, float x, float y, float w, float h, double progress, SKColor color, string label, string value)
+    {
+        var rect = new SKRect(x, y, x + w, y + h);
+        var rr = new SKRoundRect(rect, h / 2f, h / 2f);
+        using (var shadow = new SKPaint
+        {
+            IsAntialias = true,
+            Color = new SKColor(0, 0, 0, 100),
+            MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, h * 0.18f),
+        })
+        {
+            var drop = new SKRect(rect.Left, rect.Top + h * 0.12f, rect.Right, rect.Bottom + h * 0.12f);
+            canvas.DrawRoundRect(new SKRoundRect(drop, h / 2f, h / 2f), shadow);
+        }
+        using (var body = new SKPaint
+        {
+            IsAntialias = true,
+            Shader = SKShader.CreateLinearGradient(
+                new SKPoint(x, y),
+                new SKPoint(x, y + h),
+                [new SKColor(58, 66, 78), new SKColor(16, 18, 24)],
+                [0f, 1f],
+                SKShaderTileMode.Clamp),
+        })
+        {
+            canvas.DrawRoundRect(rr, body);
+        }
+        var amount = Math.Clamp(progress, 0, 1);
+        if (amount > 0.01)
+        {
+            canvas.Save();
+            canvas.ClipRoundRect(rr, antialias: true);
+            var fillW = Math.Max(h, (float)(w * amount));
+            using var fill = new SKPaint
+            {
+                IsAntialias = true,
+                Shader = SKShader.CreateLinearGradient(
+                    new SKPoint(x, y),
+                    new SKPoint(x, y + h),
+                    [Lighten(color, 0.22f), color, Darken(color, 0.18f)],
+                    [0f, 0.45f, 1f],
+                    SKShaderTileMode.Clamp),
+            };
+            canvas.DrawRect(new SKRect(x, y, x + fillW, y + h), fill);
+            using var sheen = new SKPaint { Color = new SKColor(255, 255, 255, 70) };
+            canvas.DrawRect(new SKRect(x, y, x + fillW, y + h * 0.38f), sheen);
+            canvas.Restore();
+        }
+        using (var edge = new SKPaint
+        {
+            IsAntialias = true,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(1f, h * 0.045f),
+            Color = new SKColor(255, 255, 255, 48),
+        })
+        {
+            canvas.DrawRoundRect(rr, edge);
+        }
+        Text(canvas, label, x + h * 0.72f, y + h * 0.68f, h * 0.42f, Ink, false, SKTextAlign.Left);
+        Text(canvas, value, x + w - h * 0.7f, y + h * 0.7f, h * 0.5f, Ink, true, SKTextAlign.Right);
+    }
+
+    static void Caption(SKCanvas canvas, float x, float baseline, float size, string text, SKColor color) =>
+        Text(canvas, text, x, baseline, size, color, false);
+
+    static void Text(SKCanvas canvas, string text, float x, float baseline, float size, SKColor color, bool bold, SKTextAlign align = SKTextAlign.Center)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        using var paint = new SKPaint
+        {
+            IsAntialias = true,
+            Color = color,
+            Typeface = Face,
+            TextSize = size,
+            TextAlign = align,
+            FakeBoldText = bold,
+        };
+        canvas.DrawText(text, x, baseline, paint);
+    }
+
+    static SKColor ZoneColor(string zone) => zone switch
+    {
+        "green" => new SKColor(47, 224, 154),
+        "yellow" => new SKColor(240, 193, 77),
+        "red" => new SKColor(255, 92, 108),
+        _ => new SKColor(154, 163, 173),
+    };
+
+    static SKColor Lighten(SKColor color, float amount)
+    {
+        byte Mix(byte channel) => (byte)(channel + (255 - channel) * amount);
+        return new SKColor(Mix(color.Red), Mix(color.Green), Mix(color.Blue));
+    }
+
+    static SKColor Darken(SKColor color, float amount)
+    {
+        byte Mix(byte channel) => (byte)(channel * (1f - amount));
+        return new SKColor(Mix(color.Red), Mix(color.Green), Mix(color.Blue));
+    }
+
+    static SKTypeface LoadFace()
+    {
+        var assembly = typeof(GaugeImage).Assembly;
+        var name = Array.Find(assembly.GetManifestResourceNames(), resource => resource.EndsWith("InterVariable.ttf", StringComparison.Ordinal));
+        if (name is null) return SKTypeface.Default;
+        using var stream = assembly.GetManifestResourceStream(name);
+        if (stream is null) return SKTypeface.Default;
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return SKTypeface.FromData(SKData.CreateCopy(copy.ToArray()));
+    }
+}
+
+public sealed record ArtModel(
+    string RecoveryValue,
+    double Recovery,
+    string Zone,
+    string StrainValue,
+    double Strain,
+    string SleepValue,
+    double Sleep,
+    string SleepCaption,
+    string Updated)
+{
+    public static ArtModel From(Metrics metrics, string updated)
+    {
+        var recovery = Formatting.RoundRecovery(metrics.Recovery);
+        var strain = metrics.Strain is null ? (double?)null : Math.Clamp(metrics.Strain.Value, 0, Formatting.StrainMax);
+        var sleep = metrics.SleepPerformance is null ? (double?)null : Math.Clamp(metrics.SleepPerformance.Value, 0, 100);
+        var duration = Formatting.FormatSleep(metrics.SleepDurationMs);
+        return new ArtModel(
+            recovery is null ? "\u2014" : recovery.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            recovery is null ? 0 : recovery.Value / 100d,
+            Formatting.RecoveryZone(metrics.Recovery),
+            Formatting.FormatStrain(metrics.Strain),
+            strain is null ? 0 : strain.Value / Formatting.StrainMax,
+            sleep is null ? "\u2014" : Math.Round(sleep.Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            sleep is null ? 0 : sleep.Value / 100d,
+            duration == "\u2014" ? "SLEEP" : duration,
+            updated);
+    }
+}
