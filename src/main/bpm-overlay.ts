@@ -8,7 +8,7 @@ import path from "path";
 import { CHANNELS } from "../shared/channels";
 import { OVERLAY_HEIGHT, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, OVERLAY_WIDTH } from "../shared/constants";
 import type { LiveHeartRate, OverlayModel, ResizeGesture } from "../shared/bridge";
-import { overlayStats } from "../shared/overlay-metrics";
+import { OVERLAY_LOCK_SHORTCUT, overlayStats, snapDip } from "../shared/overlay-metrics";
 import { isRecord } from "../shared/parse";
 import { normalizeShortcut } from "../shared/settings";
 import type { AppState } from "../shared/types";
@@ -29,6 +29,11 @@ let registered = "";
 let hostRef: Host | null = null;
 let resizeDrag: { edge: ResizeEdge; startX: number; startY: number; bounds: Rect } | null = null;
 let saveTimer: NodeJS.Timeout | null = null;
+let appliedOpacity = -1;
+let appliedIgnore: boolean | null = null;
+let pointerOverUnlock = false;
+let windowDrag: { startX: number; startY: number; originX: number; originY: number } | null = null;
+let registeredLock = "";
 
 export function createBpmOverlay(host: Host): void {
   hostRef = host;
@@ -36,7 +41,7 @@ export function createBpmOverlay(host: Host): void {
   const primary = screen.getPrimaryDisplay().workArea;
   const width = settings.overlayWidth ?? OVERLAY_WIDTH;
   const height = settings.overlayHeight ?? OVERLAY_HEIGHT;
-  const rect = restoreWindowRect(
+  const restored = restoreWindowRect(
     {
       x: settings.overlayX ?? primary.x + primary.width - width - 24,
       y: settings.overlayY ?? primary.y + 24,
@@ -48,13 +53,20 @@ export function createBpmOverlay(host: Host): void {
     { width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT },
     { width: OVERLAY_MIN_WIDTH, height: OVERLAY_MIN_HEIGHT },
   );
+  const scale = screen.getDisplayMatching(restored).scaleFactor || 1;
+  const rect = {
+    x: snapDip(restored.x, scale),
+    y: snapDip(restored.y, scale),
+    width: snapDip(restored.width, scale),
+    height: snapDip(restored.height, scale),
+  };
   overlay = new BrowserWindow({
     width: rect.width,
     height: rect.height,
     x: rect.x,
     y: rect.y,
-    minWidth: OVERLAY_MIN_WIDTH,
-    minHeight: OVERLAY_MIN_HEIGHT,
+    minWidth: snapDip(OVERLAY_MIN_WIDTH, scale),
+    minHeight: snapDip(OVERLAY_MIN_HEIGHT, scale),
     useContentSize: true,
     show: false,
     frame: false,
@@ -68,7 +80,7 @@ export function createBpmOverlay(host: Host): void {
     focusable: false,
     alwaysOnTop: true,
     hasShadow: false,
-    thickFrame: true,
+    thickFrame: false,
     roundedCorners: true,
     webPreferences: {
       preload: path.join(__dirname, "overlay-preload.js"),
@@ -110,6 +122,12 @@ export function createBpmOverlay(host: Host): void {
   overlay.on("resized", save);
   void overlay.loadFile(path.join(__dirname, "../renderer/overlay.html"));
   ipcMain.on(CHANNELS.overlayResize, onResize);
+  ipcMain.on(CHANNELS.overlayDrag, onDrag);
+  ipcMain.on(CHANNELS.overlayHit, (event, value: unknown) => {
+    if (!hostRef || event.sender !== overlay?.webContents) return;
+    pointerOverUnlock = value === true;
+    applyPointerPolicy(hostRef.controller.getSettings().overlayClickThrough);
+  });
   ipcMain.on(CHANNELS.overlayOpacity, (event, value: unknown) => {
     if (!hostRef || event.sender !== overlay?.webContents) return;
     hostRef.controller.setOverlayOpacity(typeof value === "number" ? value : Number(value));
@@ -138,40 +156,53 @@ export function syncBpmOverlay(state: AppState | null): void {
   } else if (overlay.isVisible()) {
     overlay.hide();
   }
-  const opacity = (state?.overlayOpacity ?? 100) / 100;
-  overlay.setOpacity(Math.min(1, Math.max(0.2, opacity)));
-  overlay.setIgnoreMouseEvents(state?.overlayClickThrough === true, { forward: true });
+  const opacity = Math.min(1, Math.max(0.2, (state?.overlayOpacity ?? 100) / 100));
+  if (opacity !== appliedOpacity) {
+    overlay.setOpacity(opacity);
+    appliedOpacity = opacity;
+  }
+  applyPointerPolicy(state?.overlayClickThrough === true);
   pushOverlay();
+}
+
+function applyPointerPolicy(locked: boolean): void {
+  if (!overlay || overlay.isDestroyed()) return;
+  const ignore = locked && !pointerOverUnlock;
+  if (ignore === appliedIgnore) return;
+  overlay.setIgnoreMouseEvents(ignore, { forward: true });
+  appliedIgnore = ignore;
 }
 
 export function registerOverlayShortcut(shortcut: string): boolean {
   if (!hostRef || hostRef.screenshot) return false;
   const next = normalizeShortcut(shortcut);
-  if (registered) {
-    try {
-      globalShortcut.unregister(registered);
-    } catch {
-      /* The accelerator may already be gone. */
-    }
-    registered = "";
-  }
+  unregisterOverlayShortcut();
   const ok = globalShortcut.register(next, () => {
     if (!hostRef) return;
     hostRef.controller.setOverlayEnabled(!hostRef.controller.getSettings().overlayEnabled);
   });
   if (!ok) return false;
   registered = next;
+  const lockOk = globalShortcut.register(OVERLAY_LOCK_SHORTCUT, () => {
+    if (!hostRef) return;
+    const locked = hostRef.controller.getSettings().overlayClickThrough;
+    hostRef.controller.setOverlayClickThrough(!locked);
+  });
+  if (lockOk) registeredLock = OVERLAY_LOCK_SHORTCUT;
   return true;
 }
 
 export function unregisterOverlayShortcut(): void {
-  if (!registered) return;
-  try {
-    globalShortcut.unregister(registered);
-  } catch {
-    /* Already unregistered during shutdown. */
+  for (const shortcut of [registered, registeredLock]) {
+    if (!shortcut) continue;
+    try {
+      globalShortcut.unregister(shortcut);
+    } catch {
+      /* Already unregistered during shutdown. */
+    }
   }
   registered = "";
+  registeredLock = "";
 }
 
 function pushOverlay(): void {
@@ -193,6 +224,8 @@ function pushOverlay(): void {
     average: state?.dashboard.averageHeartRate ?? null,
     max: state?.dashboard.maxHeartRate ?? null,
     demo: state?.demoMode === true,
+    locked: state?.overlayClickThrough === true,
+    lockHint: hostRef.controller.consumeOverlayLockHint(),
     recovery: stats.recovery,
     recoveryZone: stats.recoveryZone,
     sleep: stats.sleep,
@@ -224,13 +257,36 @@ function onResize(event: IpcMainEvent, payload: unknown): void {
     return;
   }
   if (!resizeDrag || resizeDrag.edge !== gesture.edge) return;
-  const [minWidth, minHeight] = overlay.getMinimumSize();
-  overlay.setContentBounds(
-    resizeBounds(resizeDrag.bounds, gesture.x - resizeDrag.startX, gesture.y - resizeDrag.startY, resizeDrag.edge, {
-      width: minWidth,
-      height: minHeight,
-    }),
-  );
+  const next = resizeBounds(resizeDrag.bounds, gesture.x - resizeDrag.startX, gesture.y - resizeDrag.startY, resizeDrag.edge, {
+    width: OVERLAY_MIN_WIDTH,
+    height: OVERLAY_MIN_HEIGHT,
+  });
+  overlay.setContentBounds({
+    x: Math.round(next.x),
+    y: Math.round(next.y),
+    width: Math.round(next.width),
+    height: Math.round(next.height),
+  });
+}
+
+function onDrag(event: IpcMainEvent, payload: unknown): void {
+  if (!overlay || event.sender !== overlay.webContents || !isRecord(payload)) return;
+  const phase = payload.phase;
+  const x = payload.x;
+  const y = payload.y;
+  if ((phase !== "start" && phase !== "move" && phase !== "end") || typeof x !== "number" || typeof y !== "number") return;
+  if (phase === "end") {
+    windowDrag = null;
+    hostRef?.controller.setOverlayFrame(overlay.getContentBounds());
+    return;
+  }
+  if (phase === "start") {
+    const origin = overlay.getPosition();
+    windowDrag = { startX: x, startY: y, originX: origin[0], originY: origin[1] };
+    return;
+  }
+  if (!windowDrag) return;
+  overlay.setPosition(Math.round(windowDrag.originX + x - windowDrag.startX), Math.round(windowDrag.originY + y - windowDrag.startY));
 }
 
 function readGesture(payload: unknown): ResizeGesture | null {

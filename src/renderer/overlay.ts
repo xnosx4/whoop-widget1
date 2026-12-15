@@ -1,5 +1,4 @@
 import type { OverlayBridge, OverlayModel } from "../shared/bridge";
-import { heartRateZone } from "../shared/heart-rate";
 import { isResizeEdge } from "../shared/window-placement";
 
 const RING_RADIUS = 12;
@@ -20,6 +19,8 @@ const recoveryValue = document.getElementById("recoveryValue");
 const sleepValue = document.getElementById("sleepValue");
 const recoveryArc = document.getElementById("recoveryArc");
 const sleepArc = document.getElementById("sleepArc");
+const unlockChip = document.getElementById("unlockChip");
+const lockHint = document.getElementById("lockHint");
 
 function whole(value: number | null): string {
   return value == null ? "—" : String(Math.round(value));
@@ -38,8 +39,6 @@ function paintArc(circle: HTMLElement | null, value: number | null): void {
 
 function paint(state: OverlayModel): void {
   if (!card || !bpm || !label || !sub || !heart) return;
-  const zone = state.live ? heartRateZone(state.bpm, state.max) : null;
-  card.dataset.zone = zone == null ? "" : String(zone);
   card.classList.toggle("disconnected", !state.live);
   heart.classList.toggle("pulse", state.live);
   if (state.live && state.bpm != null) {
@@ -69,11 +68,47 @@ function paint(state: OverlayModel): void {
   if (sleepValue) sleepValue.textContent = percent(state.sleep);
   paintArc(recoveryArc, state.recovery);
   paintArc(sleepArc, state.sleep);
+  if (unlockChip) unlockChip.hidden = !state.locked;
+  if (lockHint && state.lockHint) {
+    lockHint.hidden = false;
+    window.setTimeout(() => {
+      lockHint.hidden = true;
+    }, 6000);
+  }
+}
+
+function chipHovered(event: MouseEvent): boolean {
+  if (!unlockChip || unlockChip.hidden) return false;
+  const box = unlockChip.getBoundingClientRect();
+  return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
 }
 
 if (api && card && lockBtn && opacity) {
   api.onState(paint);
   lockBtn.addEventListener("click", () => api.setClickThrough(true));
+  unlockChip?.addEventListener("click", () => api.setClickThrough(false));
+  window.addEventListener("mousemove", (event) => {
+    const over = chipHovered(event);
+    unlockChip?.classList.toggle("show", over);
+    api.setUnlockHover(over);
+  });
+  card.addEventListener("pointerdown", (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest(".resize-handle, button, input, .tools, .unlock")) return;
+    event.preventDefault();
+    card.setPointerCapture(event.pointerId);
+    api.drag({ phase: "start", x: event.screenX, y: event.screenY });
+    const move = (ev: PointerEvent) => api.drag({ phase: "move", x: ev.screenX, y: ev.screenY });
+    const up = (ev: PointerEvent) => {
+      card.removeEventListener("pointermove", move);
+      card.removeEventListener("pointerup", up);
+      api.drag({ phase: "end", x: ev.screenX, y: ev.screenY });
+    };
+    card.addEventListener("pointermove", move);
+    card.addEventListener("pointerup", up);
+  });
   opacity.addEventListener("input", () => api.setOpacity(Number(opacity.value)));
   for (const handle of Array.from(card.querySelectorAll<HTMLElement>(".resize-handle"))) {
     handle.addEventListener("pointerdown", (event: PointerEvent) => {

@@ -6,7 +6,7 @@ import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerM
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { APP_USER_MODEL_ID, CALLBACK_PORT, OVERLAY_HEIGHT, OVERLAY_WIDTH, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
+import { APP_USER_MODEL_ID, CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
@@ -746,12 +746,35 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     const overlay = bpmOverlayWindow();
     if (overlay && !overlay.isDestroyed()) {
       overlay.showInactive();
-      overlay.setContentSize(OVERLAY_WIDTH, OVERLAY_HEIGHT);
       overlay.setOpacity(1);
       await delay(400);
-      const overlayDest = path.join(path.dirname(dest), "whoop-widget-overlay.png");
-      fs.writeFileSync(overlayDest, (await overlay.webContents.capturePage()).toPNG());
+      const shotDir = path.dirname(dest);
+      fs.writeFileSync(path.join(shotDir, "whoop-widget-overlay.png"), (await overlay.webContents.capturePage()).toPNG());
+      await overlay.webContents.executeJavaScript(`document.getElementById("card")?.classList.add("show-tools")`);
+      await delay(80);
+      fs.writeFileSync(path.join(shotDir, "whoop-widget-overlay-hover.png"), (await overlay.webContents.capturePage()).toPNG());
+      await overlay.webContents.executeJavaScript(`
+        (() => {
+          document.getElementById("card")?.classList.remove("show-tools");
+          const chip = document.getElementById("unlockChip");
+          const hint = document.getElementById("lockHint");
+          if (chip) { chip.hidden = false; chip.classList.add("show"); }
+          if (hint) hint.hidden = false;
+          return "ok";
+        })()
+      `);
+      await delay(80);
+      fs.writeFileSync(path.join(shotDir, "whoop-widget-overlay-locked.png"), (await overlay.webContents.capturePage()).toPNG());
     }
+    await window.webContents.executeJavaScript(`
+      (() => {
+        document.getElementById("sleepGauge")?.click();
+        return "ok";
+      })()
+    `);
+    window.setContentSize(420, 820);
+    await delay(200);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-sleep-back.png"), (await window.webContents.capturePage()).toPNG());
     quitting = true;
     app.exit(0);
   } catch (error) {

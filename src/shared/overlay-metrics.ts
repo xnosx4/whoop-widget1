@@ -1,6 +1,16 @@
 import { recoveryZone, roundRecovery } from "./recovery";
 import type { RecoveryZone } from "./types";
 
+export const OVERLAY_LOCK_SHORTCUT = "CommandOrControl+Shift+L";
+export const OVERLAY_LOCK_HINT = "Hover the widget to unlock, or press Ctrl+Shift+L";
+
+/** Nearest integer DIP whose device-pixel size is also an integer at this scale. */
+export function snapDip(dip: number, scale: number): number {
+  const safe = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const device = Math.max(1, Math.round(dip * safe));
+  return Math.max(1, Math.round(device / safe));
+}
+
 /** Which parts of the floating mini widget are shown. Missing flags stay on. */
 export interface OverlayParts {
   showBpm: boolean;

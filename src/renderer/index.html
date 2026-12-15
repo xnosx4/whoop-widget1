@@ -140,6 +140,10 @@
       </section>
 
       <section id="settings" hidden>
+        <button type="button" id="settingsBack" class="text-btn back-btn" aria-label="Back">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5" /></svg>
+          Back
+        </button>
         <div class="settings-intro">
           <h2>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2.2h-.4a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.5a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4.2a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></svg>
@@ -299,7 +303,7 @@
           </span>
         </label>
         <label class="switch-row">
-          <span class="switch-title">Overlay click-through</span>
+          <span class="switch-title">Lock mini widget</span>
           <span class="switch">
             <input id="overlayClickToggle" type="checkbox" role="switch" />
             <span class="switch-ui" aria-hidden="true"></span>
@@ -334,8 +338,11 @@
       </section>
       <section id="health" hidden>
         <div class="health-head">
+          <button type="button" id="healthBack" class="text-btn back-btn" aria-label="Back">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5" /></svg>
+            Back
+          </button>
           <h2>Health Monitor</h2>
-          <button type="button" id="healthBack" class="text-btn">Dashboard</button>
         </div>
         <section class="bpm-card disconnected" id="healthHeart" aria-label="Heart rate">
           <div class="bpm-top">
@@ -354,8 +361,11 @@
       </section>
       <section id="sleepView" hidden>
         <div class="health-head">
+          <button type="button" id="sleepBack" class="text-btn back-btn" aria-label="Back">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5" /></svg>
+            Back
+          </button>
           <h2>Sleep</h2>
-          <button type="button" id="sleepBack" class="text-btn">Dashboard</button>
         </div>
         <p id="sleepLead" class="health-summary">—</p>
         <p id="sleepHours" class="health-asof"></p>

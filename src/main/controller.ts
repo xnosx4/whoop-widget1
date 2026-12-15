@@ -163,9 +163,24 @@ export class WidgetController {
     return this.emit();
   }
 
+  private overlayLockHint = false;
+
   setOverlayClickThrough(value: boolean): AppState {
-    this.settings = this.deps.store.save({ ...this.settings, overlayClickThrough: value === true });
+    const locking = value === true;
+    const firstLock = locking && !this.settings.overlayClickThrough && !this.settings.sawOverlayLockHint;
+    this.overlayLockHint = firstLock;
+    this.settings = this.deps.store.save({
+      ...this.settings,
+      overlayClickThrough: locking,
+      sawOverlayLockHint: this.settings.sawOverlayLockHint || firstLock,
+    });
     return this.emit();
+  }
+
+  consumeOverlayLockHint(): boolean {
+    const show = this.overlayLockHint;
+    this.overlayLockHint = false;
+    return show;
   }
 
   setOverlayFrame(frame: { x: number; y: number; width: number; height: number }): void {

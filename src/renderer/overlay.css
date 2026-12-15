@@ -29,13 +29,7 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(12, 14, 18, 0.82);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-  -webkit-app-region: drag;
 }
-.card[data-zone="1"] { box-shadow: inset 0 0 24px rgba(138, 164, 200, 0.28); }
-.card[data-zone="2"] { box-shadow: inset 0 0 24px rgba(47, 224, 154, 0.28); }
-.card[data-zone="3"] { box-shadow: inset 0 0 24px rgba(143, 209, 138, 0.3); }
-.card[data-zone="4"] { box-shadow: inset 0 0 28px rgba(240, 193, 77, 0.34); }
-.card[data-zone="5"] { box-shadow: inset 0 0 28px rgba(255, 92, 108, 0.36); }
 .card.disconnected { opacity: 0.92; }
 .row {
   display: flex;
@@ -59,6 +53,7 @@ html, body {
   height: 26px;
   flex: 0 0 auto;
   color: #ff7d8a;
+  will-change: transform;
 }
 .heart path {
   fill: none;
@@ -101,10 +96,55 @@ html, body {
 .metric[data-band="red"] .value { stroke: #ff5c6c; }
 .mini-ring.sleep .value { stroke: #b0a8ff; }
 .tools {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 6px;
   display: flex;
   align-items: center;
   gap: 8px;
+  opacity: 0;
+  pointer-events: none;
   -webkit-app-region: no-drag;
+}
+.card:hover .tools,
+.card.show-tools .tools,
+.card:focus-within .tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+.lock-hint {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  margin: 0;
+  color: #f4f7f8;
+  font-size: 11px;
+  line-height: 1.3;
+  text-shadow: 0 1px 0 #000;
+}
+.unlock {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 4;
+  width: 72px;
+  height: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  background: rgba(8, 10, 14, 0.92);
+  color: #f4f7f8;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.unlock.show {
+  opacity: 1;
+  pointer-events: auto;
 }
 .tools button, .tools input { -webkit-app-region: no-drag; }
 .tools button {

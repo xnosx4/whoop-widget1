@@ -21,6 +21,7 @@ const dashboard = byId<HTMLElement>("dashboard");
 const settings = byId<HTMLElement>("settings");
 const healthBtn = byId<HTMLButtonElement>("healthBtn");
 const healthBack = byId<HTMLButtonElement>("healthBack");
+const settingsBack = byId<HTMLButtonElement>("settingsBack");
 const healthPanel = byId<HTMLElement>("health");
 const healthSummary = byId<HTMLElement>("healthSummary");
 const healthAsOf = byId<HTMLElement>("healthAsOf");
@@ -657,8 +658,11 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     applyCardAlpha(percent);
     void api.setOpacity(percent);
   });
+  settingsBack.addEventListener("click", () => setView("dashboard"));
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !settings.hidden) setSettingsOpen(false);
+    if (event.key !== "Escape") return;
+    if (settings.hidden && healthPanel.hidden && sleepView.hidden) return;
+    setView("dashboard");
   });
   document.addEventListener("contextmenu", (event) => {
     if (event.target instanceof HTMLInputElement) return;

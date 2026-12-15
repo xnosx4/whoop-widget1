@@ -849,9 +849,15 @@ footer {
 .health-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
 }
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.back-btn .icon { width: 14px; height: 14px; }
 .health-head h2 {
   margin: 0;
   font-size: 15px;
