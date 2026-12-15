@@ -236,94 +236,95 @@ public static class GaugeImage
         using var surface = SKSurface.Create(info);
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.Transparent);
-        canvas.Save();
-        canvas.Scale(size / 16f);
-        DrawLineIcon(canvas, name);
-        canvas.Restore();
+        DrawLineIcon(canvas, name, size);
         using var image = surface.Snapshot();
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
     }
 
-    static void DrawLineIcon(SKCanvas canvas, string name)
+    static float IconX(float unit, int size)
+    {
+        var expanded = 8f + (unit - 8f) * 1.28f;
+        return MathF.Round(expanded / 16f * size * 2f) / 2f;
+    }
+
+    static float IconR(float radius, int size) =>
+        MathF.Max(1f, MathF.Round(radius * 1.28f / 16f * size * 2f) / 2f);
+
+    static void DrawLineIcon(SKCanvas canvas, string name, int size)
     {
         using var pen = new SKPaint
         {
-            IsAntialias = true,
+            IsAntialias = false,
             Style = SKPaintStyle.Stroke,
-            StrokeWidth = 1.25f,
-            StrokeCap = SKStrokeCap.Round,
-            StrokeJoin = SKStrokeJoin.Round,
+            StrokeWidth = size <= 26 ? 1.5f : 3f,
+            StrokeCap = SKStrokeCap.Butt,
+            StrokeJoin = SKStrokeJoin.Miter,
             Color = SKColors.White,
         };
-        canvas.Save();
-        canvas.Translate(8f, 8f);
-        canvas.Scale(1.28f);
-        canvas.Translate(-8f, -8f);
         switch (name)
         {
             case "strain":
-                DrawLifter(canvas, pen);
+                DrawLifter(canvas, pen, size);
                 break;
             case "sleep":
-                DrawMoon(canvas, pen);
+                DrawMoon(canvas, pen, size);
                 break;
             case "steps":
-                DrawShoe(canvas, pen);
+                DrawShoe(canvas, pen, size);
                 break;
             default:
-                DrawMeditation(canvas, pen);
+                DrawMeditation(canvas, pen, size);
                 break;
         }
-        canvas.Restore();
     }
 
-    static void DrawMoon(SKCanvas canvas, SKPaint pen)
+    static void DrawMoon(SKCanvas canvas, SKPaint pen, int size)
     {
         using var outer = new SKPath();
-        outer.AddCircle(7.1f, 8f, 5.1f);
+        outer.AddCircle(IconX(7.1f, size), IconX(8f, size), IconR(5.1f, size));
         using var bite = new SKPath();
-        bite.AddCircle(10.1f, 6.5f, 4.5f);
+        bite.AddCircle(IconX(10.1f, size), IconX(6.5f, size), IconR(4.5f, size));
         using var moon = outer.Op(bite, SKPathOp.Difference);
         if (moon is null) return;
         canvas.DrawPath(moon, pen);
     }
 
-    static void DrawMeditation(SKCanvas canvas, SKPaint pen)
+    static void DrawMeditation(SKCanvas canvas, SKPaint pen, int size)
     {
-        canvas.DrawCircle(8f, 3.3f, 1.5f, pen);
-        canvas.DrawLine(8f, 4.9f, 8f, 7.6f, pen);
-        canvas.DrawLine(8f, 6.1f, 4.2f, 8.6f, pen);
-        canvas.DrawLine(8f, 6.1f, 11.8f, 8.6f, pen);
-        canvas.DrawLine(4.2f, 8.6f, 11.6f, 12.4f, pen);
-        canvas.DrawLine(11.8f, 8.6f, 4.4f, 12.4f, pen);
+        canvas.DrawCircle(IconX(8f, size), IconX(3.3f, size), IconR(1.5f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(4.9f, size), IconX(8f, size), IconX(7.6f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(6.1f, size), IconX(4.2f, size), IconX(8.6f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(6.1f, size), IconX(11.8f, size), IconX(8.6f, size), pen);
+        canvas.DrawLine(IconX(4.2f, size), IconX(8.6f, size), IconX(11.6f, size), IconX(12.4f, size), pen);
+        canvas.DrawLine(IconX(11.8f, size), IconX(8.6f, size), IconX(4.4f, size), IconX(12.4f, size), pen);
     }
 
-    static void DrawLifter(SKCanvas canvas, SKPaint pen)
+    static void DrawLifter(SKCanvas canvas, SKPaint pen, int size)
     {
-        canvas.DrawCircle(8f, 5.3f, 1.45f, pen);
-        canvas.DrawLine(8f, 6.8f, 8f, 10f, pen);
-        canvas.DrawLine(8f, 7.6f, 5.3f, 5.2f, pen);
-        canvas.DrawLine(8f, 7.6f, 10.7f, 5.2f, pen);
-        canvas.DrawLine(3.1f, 3.6f, 12.9f, 3.6f, pen);
-        canvas.DrawLine(3.1f, 2.3f, 3.1f, 4.9f, pen);
-        canvas.DrawLine(12.9f, 2.3f, 12.9f, 4.9f, pen);
-        canvas.DrawLine(8f, 10f, 5.5f, 13.8f, pen);
-        canvas.DrawLine(8f, 10f, 10.5f, 13.8f, pen);
+        canvas.DrawCircle(IconX(8f, size), IconX(5.3f, size), IconR(1.45f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(6.8f, size), IconX(8f, size), IconX(10f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(7.6f, size), IconX(5.3f, size), IconX(5.2f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(7.6f, size), IconX(10.7f, size), IconX(5.2f, size), pen);
+        canvas.DrawLine(IconX(3.1f, size), IconX(3.6f, size), IconX(12.9f, size), IconX(3.6f, size), pen);
+        canvas.DrawLine(IconX(3.1f, size), IconX(2.3f, size), IconX(3.1f, size), IconX(4.9f, size), pen);
+        canvas.DrawLine(IconX(12.9f, size), IconX(2.3f, size), IconX(12.9f, size), IconX(4.9f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(10f, size), IconX(5.5f, size), IconX(13.8f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(10f, size), IconX(10.5f, size), IconX(13.8f, size), pen);
     }
 
-    static void DrawShoe(SKCanvas canvas, SKPaint pen)
+    static void DrawShoe(SKCanvas canvas, SKPaint pen, int size)
     {
         using var shoe = new SKPath();
-        shoe.MoveTo(2.2f, 11.6f);
-        shoe.LineTo(13.8f, 11.6f);
-        shoe.LineTo(13.2f, 9.3f);
-        shoe.QuadTo(10.6f, 7.2f, 8f, 7.6f);
-        shoe.LineTo(6.4f, 5.2f);
-        shoe.QuadTo(4.2f, 5f, 3.2f, 7.4f);
-        shoe.LineTo(2.2f, 11.6f);
+        shoe.MoveTo(IconX(2.2f, size), IconX(11.6f, size));
+        shoe.LineTo(IconX(13.8f, size), IconX(11.6f, size));
+        shoe.LineTo(IconX(13.2f, size), IconX(9.3f, size));
+        shoe.QuadTo(IconX(10.6f, size), IconX(7.2f, size), IconX(8f, size), IconX(7.6f, size));
+        shoe.LineTo(IconX(6.4f, size), IconX(5.2f, size));
+        shoe.QuadTo(IconX(4.2f, size), IconX(5f, size), IconX(3.2f, size), IconX(7.4f, size));
+        shoe.LineTo(IconX(2.2f, size), IconX(11.6f, size));
         canvas.DrawPath(shoe, pen);
-        canvas.DrawLine(7.4f, 8.3f, 8.6f, 10.4f, pen);
+        canvas.DrawLine(IconX(7.4f, size), IconX(8.3f, size), IconX(8.6f, size), IconX(10.4f, size), pen);
     }
 
     static void GlassRing(SKCanvas canvas, float cx, float cy, float radius, double progress, SKColor color)
@@ -333,37 +334,8 @@ public static class GaugeImage
         var thickness = tight ? 6f : MathF.Round(radius * 0.12f);
         var disc = arcRadius - thickness * 0.55f;
         var blur = tight ? 2.2f : 3.2f;
-        using (var well = new SKPaint
-        {
-            IsAntialias = true,
-            Shader = SKShader.CreateRadialGradient(
-                new SKPoint(cx - disc * 0.32f, cy - disc * 0.38f),
-                disc * 1.15f,
-                [new SKColor(78, 88, 102), new SKColor(22, 26, 34), new SKColor(8, 10, 14)],
-                [0f, 0.55f, 1f],
-                SKShaderTileMode.Clamp),
-        })
-        {
+        using (var well = new SKPaint { IsAntialias = true, Color = new SKColor(14, 14, 16) })
             canvas.DrawCircle(cx, cy, disc, well);
-        }
-        canvas.Save();
-        using (var clip = new SKPath())
-        {
-            clip.AddCircle(cx, cy, disc);
-            canvas.ClipPath(clip, SKClipOperation.Intersect, true);
-        }
-        using (var inner = new SKPaint
-        {
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = thickness * 0.7f,
-            Color = new SKColor(0, 0, 0, 140),
-            MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, thickness * 0.35f),
-        })
-        {
-            canvas.DrawCircle(cx, cy + thickness * 0.15f, disc * 0.96f, inner);
-        }
-        canvas.Restore();
 
         using (var track = new SKPaint
         {
