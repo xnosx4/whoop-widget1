@@ -13,6 +13,8 @@
     "pretest": "tsc -p tsconfig.test.json",
     "test": "node --test dist-test/tests/*.test.js",
     "package": "npm run build && electron-builder --win portable nsis",
+    "package:appx": "npm run build && node scripts/package-appx.js",
+    "validate:store": "node scripts/validate-store.js",
     "package:dir": "npm run build && electron-builder --win dir",
     "screenshot": "npm run build && electron . --screenshot=whoop-widget-demo.png"
   },

@@ -702,6 +702,9 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     if (event.target instanceof HTMLInputElement) return;
     event.preventDefault();
   });
+  window.addEventListener("pagehide", () => {
+    applying = true;
+  });
   api.onState(render);
   api.onOpenSettings(() => setSettingsOpen(true));
   setInterval(() => {

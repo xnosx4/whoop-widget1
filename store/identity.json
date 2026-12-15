@@ -1,8 +1,10 @@
 {
-  "packageName": "REPLACE_WITH_PARTNER_CENTER_PACKAGE_NAME",
-  "publisher": "CN=REPLACE_WITH_PARTNER_CENTER_PUBLISHER",
-  "publisherDisplayName": "REPLACE_WITH_PUBLISHER_DISPLAY_NAME",
+  "_readme": "The only Microsoft Store identity for Strap Stats. identityName and publisher are the Partner Center Product identity values (Package/Identity/Name and Package/Identity/Publisher). The Store signs the upload; this repo does not embed a signing certificate.",
+  "identityName": "obaidalshamsi.strapstats",
+  "publisher": "CN=3823642D-53B9-4164-9AD8-B59E7F2B0BF6",
+  "publisherDisplayName": "obaid alshamsi",
   "displayName": "Strap Stats",
+  "applicationId": "StrapStats",
   "protocolScheme": "strapstats",
   "version": "1.0.9.0"
 }

@@ -1,0 +1,3 @@
+<desktop:Extension Category="windows.startupTask" Executable="app\Strap Stats.exe" EntryPoint="Windows.FullTrustApplication">
+  <desktop:StartupTask TaskId="StrapStatsStartup" Enabled="false" DisplayName="Strap Stats" />
+</desktop:Extension>

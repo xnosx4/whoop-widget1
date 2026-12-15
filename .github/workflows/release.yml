@@ -60,8 +60,16 @@ jobs:
             ./scripts/install-lockscreen-widget.ps1 -StageOnly
           }
 
+      - name: Validate the Store manifest and tiles
+        run: node scripts/validate-store.js
+
       - name: Package the desktop installer
         run: npm run package
+
+      - name: Package the unsigned Store appx
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: node scripts/package-appx.js
 
       - name: Package the Store bundle
         shell: pwsh
@@ -81,6 +89,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist-release | Out-Null
           Copy-Item release\*.exe dist-release\ -ErrorAction SilentlyContinue
+          Copy-Item release\*.appx dist-release\ -ErrorAction SilentlyContinue
+          Copy-Item release\*.msix dist-release\ -ErrorAction SilentlyContinue
           Copy-Item build\payload\WhoopWidget.msix dist-release\ -ErrorAction SilentlyContinue
           Copy-Item store\out\StrapStats.msixbundle dist-release\ -ErrorAction SilentlyContinue
 

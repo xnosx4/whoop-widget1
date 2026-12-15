@@ -13,8 +13,9 @@ $identityPath = Join-Path $repo "store\identity.json"
 $templatePath = Join-Path $repo "store\AppxManifest.xml"
 $identity = Get-Content $identityPath -Raw | ConvertFrom-Json
 
+$identityName = if ($identity.identityName) { $identity.identityName } else { $identity.packageName }
 $required = @{
-  packageName = $identity.packageName
+  identityName = $identityName
   publisher = $identity.publisher
   publisherDisplayName = $identity.publisherDisplayName
   displayName = $identity.displayName
@@ -52,7 +53,7 @@ $packages = Join-Path $out "packages"
 New-Item -ItemType Directory -Force -Path $packages | Out-Null
 
 $manifest = Get-Content $templatePath -Raw
-$manifest = $manifest.Replace("__PACKAGE_NAME__", $identity.packageName)
+$manifest = $manifest.Replace("__PACKAGE_NAME__", $identityName)
 $manifest = $manifest.Replace("__PUBLISHER__", $identity.publisher)
 $manifest = $manifest.Replace("__PUBLISHER_DISPLAY_NAME__", $identity.publisherDisplayName)
 $manifest = $manifest.Replace("__DISPLAY_NAME__", $identity.displayName)
