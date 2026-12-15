@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { CHANNELS } from "../shared/channels";
-import type { WhoopBridge } from "../shared/bridge";
+import type { BluetoothChoice, WhoopBridge } from "../shared/bridge";
 import type { AppState } from "../shared/types";
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
@@ -29,6 +29,16 @@ const api: WhoopBridge = {
   hideWindow: () => ipcRenderer.invoke(CHANNELS.hide) as Promise<void>,
   resizeWindow: (gesture) => ipcRenderer.send(CHANNELS.resize, gesture),
   toggleMaximize: () => ipcRenderer.send(CHANNELS.maximize),
+  saveHeartRateDevice: (id, name) => ipcRenderer.invoke(CHANNELS.heartRateDevice, { id, name }) as Promise<AppState>,
+  setLiveHeartRate: (reading) => ipcRenderer.send(CHANNELS.liveHeartRate, reading),
+  setOverlayEnabled: (value) => ipcRenderer.invoke(CHANNELS.overlayEnabled, value) as Promise<AppState>,
+  setOverlayOpacity: (percent) => ipcRenderer.invoke(CHANNELS.overlayOpacity, percent) as Promise<AppState>,
+  setOverlayClickThrough: (value) => ipcRenderer.invoke(CHANNELS.overlayClickThrough, value) as Promise<AppState>,
+  setOverlayShortcut: (shortcut) =>
+    ipcRenderer.invoke(CHANNELS.overlayShortcut, shortcut) as Promise<{ ok: boolean; message: string | null; state: AppState }>,
+  chooseBluetoothDevice: (id) => ipcRenderer.send(CHANNELS.bluetoothChoose, id),
+  cancelBluetooth: () => ipcRenderer.send(CHANNELS.bluetoothCancel),
+  onBluetoothDevices: (listener) => subscribe<BluetoothChoice[]>(CHANNELS.bluetoothDevices, listener),
   copyText: (value) => ipcRenderer.invoke(CHANNELS.copyText, value) as Promise<void>,
   onState: (listener) => subscribe<AppState>(CHANNELS.stateEvent, listener),
   onOpenSettings: (listener) => subscribe<unknown>(CHANNELS.openSettingsEvent, () => listener()),

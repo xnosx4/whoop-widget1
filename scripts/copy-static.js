@@ -10,6 +10,8 @@ function copyStatic() {
   const root = path.join(__dirname, "..");
   copyFile(path.join(root, "src/renderer/index.html"), path.join(root, "dist/renderer/index.html"));
   copyFile(path.join(root, "src/renderer/styles.css"), path.join(root, "dist/renderer/styles.css"));
+  copyFile(path.join(root, "src/renderer/overlay.html"), path.join(root, "dist/renderer/overlay.html"));
+  copyFile(path.join(root, "src/renderer/overlay.css"), path.join(root, "dist/renderer/overlay.css"));
   copyFile(path.join(root, "assets/icon.png"), path.join(root, "dist/assets/icon.png"));
   copyFile(path.join(root, "assets/tray.png"), path.join(root, "dist/assets/tray.png"));
 

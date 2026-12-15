@@ -1,8 +1,11 @@
+import { DEMO_LIVE_BPM } from "../shared/constants";
 import { formatSleepEnded } from "../shared/format";
 import { rangeMarker } from "../shared/health";
+import { heartRateZone } from "../shared/heart-rate";
 import { present } from "../shared/present";
 import type { AppState, HealthReading, HealthReport } from "../shared/types";
 import { isResizeEdge, windowScale } from "../shared/window-placement";
+import { bindStrap, reconnectSaved, type StrapReading } from "./strap";
 
 const RECOVERY_RADIUS = 52;
 const MINI_RADIUS = 36;
@@ -23,6 +26,26 @@ const healthSummary = byId<HTMLElement>("healthSummary");
 const healthAsOf = byId<HTMLElement>("healthAsOf");
 const healthNote = byId<HTMLElement>("healthNote");
 const healthList = byId<HTMLElement>("healthList");
+const bpmCard = byId<HTMLElement>("bpmCard");
+const bpmHeart = byId<HTMLElement>("bpmHeart");
+const bpmLabel = byId<HTMLElement>("bpmLabel");
+const bpmValue = byId<HTMLElement>("bpmValue");
+const bpmSub = byId<HTMLElement>("bpmSub");
+const bpmRest = byId<HTMLElement>("bpmRest");
+const bpmStatus = byId<HTMLElement>("bpmStatus");
+const healthHeart = byId<HTMLElement>("healthHeart");
+const healthBpmLabel = byId<HTMLElement>("healthBpmLabel");
+const healthBpmValue = byId<HTMLElement>("healthBpmValue");
+const healthBpmSub = byId<HTMLElement>("healthBpmSub");
+const strapPicker = byId<HTMLElement>("strapPicker");
+const strapList = byId<HTMLElement>("strapList");
+const strapCancel = byId<HTMLButtonElement>("strapCancel");
+const overlayToggle = byId<HTMLInputElement>("overlayToggle");
+const overlayClickToggle = byId<HTMLInputElement>("overlayClickToggle");
+const overlayShortcutInput = byId<HTMLInputElement>("overlayShortcut");
+const overlayShortcutHint = byId<HTMLElement>("overlayShortcutHint");
+const overlayOpacitySlider = byId<HTMLInputElement>("overlayOpacity");
+const overlayOpacityValue = byId<HTMLElement>("overlayOpacityValue");
 const banner = byId<HTMLElement>("banner");
 const ringScore = byId<HTMLElement>("ringScore");
 const percentSign = byId<HTMLElement>("percentSign");
@@ -66,6 +89,9 @@ const opacityValue = byId<HTMLElement>("opacityValue");
 const settingsMessage = byId<HTMLElement>("settingsMessage");
 
 let latest: AppState | null = null;
+let strap: StrapReading = { bpm: null, connected: false, message: null };
+let triedReconnect = false;
+let publishedLive = "";
 let signingIn = false;
 let offeredSetup = false;
 let applying = false;
@@ -173,6 +199,11 @@ function render(state: AppState): void {
   pinBtn.setAttribute("aria-pressed", state.alwaysOnTop ? "true" : "false");
   settingsBtn.setAttribute("aria-pressed", settings.hidden ? "false" : "true");
   renderHealth(state.health);
+  paintHeart(state);
+  if (!triedReconnect && !state.demoMode && state.heartRateDeviceId) {
+    triedReconnect = true;
+    void reconnectSaved(state.heartRateDeviceId);
+  }
 
   if (document.activeElement !== clientId) clientId.value = state.clientId;
   redirectUri.value = state.redirectUri;
@@ -184,6 +215,13 @@ function render(state: AppState): void {
   syncCheck(lockToggle, state.showOnLockScreen);
   syncCheck(everyDesktopToggle, state.everyDesktop);
   if (document.activeElement !== demoToggle) demoToggle.checked = state.demoMode;
+  if (document.activeElement !== overlayToggle) overlayToggle.checked = state.overlayEnabled;
+  if (document.activeElement !== overlayClickToggle) overlayClickToggle.checked = state.overlayClickThrough;
+  if (document.activeElement !== overlayShortcutInput) overlayShortcutInput.value = state.overlayShortcut;
+  if (document.activeElement !== overlayOpacitySlider) {
+    overlayOpacitySlider.value = String(state.overlayOpacity);
+    overlayOpacityValue.textContent = `${state.overlayOpacity}%`;
+  }
   if (document.activeElement !== opacitySlider) opacitySlider.value = String(state.opacity);
   opacityValue.textContent = `${state.opacity}% solid`;
   applyCardAlpha(state.opacity);
@@ -353,6 +391,55 @@ function bind(api: NonNullable<Window["whoop"]>): void {
   });
   settingsBtn.addEventListener("click", () => setSettingsOpen(settings.hidden));
   healthBtn.addEventListener("click", () => setView("health"));
+  bindStrap(api, (reading) => {
+    strap = reading;
+    if (latest) paintHeart(latest);
+  });
+  api.onBluetoothDevices((devices) => {
+    strapPicker.hidden = false;
+    strapList.replaceChildren();
+    if (devices.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "hint";
+      empty.textContent = "Looking for a strap…";
+      strapList.append(empty);
+      return;
+    }
+    for (const device of devices) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "strap-choice";
+      button.textContent = device.name || "Unknown strap";
+      button.addEventListener("click", () => {
+        api.chooseBluetoothDevice(device.id);
+        strapPicker.hidden = true;
+      });
+      strapList.append(button);
+    }
+  });
+  strapCancel.addEventListener("click", () => {
+    api.cancelBluetooth();
+    strapPicker.hidden = true;
+  });
+  overlayToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setOverlayEnabled(overlayToggle.checked);
+  });
+  overlayClickToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setOverlayClickThrough(overlayClickToggle.checked);
+  });
+  overlayShortcutInput.addEventListener("change", () => {
+    void api.setOverlayShortcut(overlayShortcutInput.value).then((result) => {
+      overlayShortcutHint.textContent = result.message ?? "";
+      render(result.state);
+    });
+  });
+  overlayOpacitySlider.addEventListener("input", () => {
+    const percent = Number(overlayOpacitySlider.value);
+    overlayOpacityValue.textContent = `${percent}%`;
+    void api.setOverlayOpacity(percent);
+  });
   healthBack.addEventListener("click", () => setView("dashboard"));
   bindResize(api);
   window.addEventListener("resize", applyWindowScale);
@@ -458,6 +545,55 @@ async function signIn(api: NonNullable<Window["whoop"]>): Promise<void> {
 function applyCardAlpha(percent: number): void {
   const alpha = Math.min(100, Math.max(20, percent)) / 100;
   document.documentElement.style.setProperty("--card-alpha", String(alpha));
+}
+
+function fmtBpm(value: number | null): string {
+  return value == null ? "—" : String(Math.round(value));
+}
+
+function paintHeart(state: AppState): void {
+  const realLive = strap.connected && strap.bpm != null;
+  const demoLive = state.demoMode && !strap.connected;
+  const liveBpm = realLive ? strap.bpm : demoLive ? DEMO_LIVE_BPM : null;
+  const live = liveBpm != null;
+  const fallback = state.dashboard.restingHeartRate ?? state.dashboard.averageHeartRate;
+  const number = live ? String(liveBpm) : fmtBpm(fallback);
+  const caption = live
+    ? demoLive
+      ? "Live · demo"
+      : "Live"
+    : strap.connected
+      ? "No signal"
+      : state.dashboard.restingHeartRate != null
+        ? "Resting"
+        : state.dashboard.averageHeartRate != null
+          ? "Today avg"
+          : "No signal";
+  const zone = live ? heartRateZone(liveBpm, state.dashboard.maxHeartRate) : null;
+  const sub = `today avg ${fmtBpm(state.dashboard.averageHeartRate)} · max ${fmtBpm(state.dashboard.maxHeartRate)}`;
+  bpmValue.textContent = number;
+  bpmLabel.textContent = caption;
+  bpmSub.textContent = sub;
+  bpmRest.textContent = `Resting ${fmtBpm(state.dashboard.restingHeartRate)}`;
+  bpmCard.classList.toggle("disconnected", !live);
+  bpmCard.dataset.hrZone = zone == null ? "" : String(zone);
+  bpmHeart.classList.toggle("pulse", live);
+  bpmStatus.hidden = !strap.message;
+  bpmStatus.textContent = strap.message ?? "";
+  healthBpmValue.textContent = number;
+  healthBpmLabel.textContent = caption;
+  healthBpmSub.textContent = sub;
+  healthHeart.classList.toggle("disconnected", !live);
+  healthHeart.dataset.hrZone = zone == null ? "" : String(zone);
+  for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>(".connect-strap"))) {
+    button.dataset.connected = strap.connected ? "true" : "false";
+    button.textContent = strap.connected ? "Disconnect" : "Connect strap";
+  }
+  const key = `${liveBpm}:${live}`;
+  if (key !== publishedLive && window.whoop) {
+    publishedLive = key;
+    window.whoop.setLiveHeartRate({ bpm: live ? liveBpm : null, connected: live });
+  }
 }
 
 function boot(): void {

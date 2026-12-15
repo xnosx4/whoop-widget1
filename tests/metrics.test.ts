@@ -141,6 +141,8 @@ test("API records map onto today's metrics and skip naps", () => {
   assert.equal(metrics.calibrating, false);
   assert.equal(metrics.pending, false);
   assert.equal(metrics.steps, 8234);
+  assert.equal(metrics.averageHeartRate, 68);
+  assert.equal(metrics.maxHeartRate, 141);
   assert.equal("email" in metrics, false);
 });
 

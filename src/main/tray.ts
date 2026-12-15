@@ -9,12 +9,16 @@ export function buildTrayMenu(input: {
   showOnLockScreen: boolean;
   everyDesktop: boolean;
   demoMode: boolean;
+  overlayEnabled: boolean;
+  overlayClickThrough: boolean;
   onToggleVisible: () => void;
   onAlwaysOnTop: (value: boolean) => void;
   onOpacity: (percent: number) => void;
   onPresence: (key: "aboveFullscreen" | "showOnScreensaver" | "showOnLockScreen" | "everyDesktop", value: boolean) => void;
   onRefresh: () => void;
   onDemoMode: (value: boolean) => void;
+  onOverlay: (value: boolean) => void;
+  onOverlayClickThrough: (value: boolean) => void;
   onSettings: () => void;
   onQuit: () => void;
 }): Menu {
@@ -61,6 +65,18 @@ export function buildTrayMenu(input: {
       type: "checkbox",
       checked: input.demoMode,
       click: (item) => input.onDemoMode(item.checked),
+    },
+    {
+      label: "Live BPM overlay",
+      type: "checkbox",
+      checked: input.overlayEnabled,
+      click: (item) => input.onOverlay(item.checked),
+    },
+    {
+      label: "Overlay click-through",
+      type: "checkbox",
+      checked: input.overlayClickThrough,
+      click: (item) => input.onOverlayClickThrough(item.checked),
     },
     { type: "separator" },
     { label: "Settings", click: input.onSettings },

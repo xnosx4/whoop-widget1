@@ -83,6 +83,12 @@ function isPending(record: Record<string, unknown> | null): boolean {
   return record?.score_state === "PENDING_SCORE";
 }
 
+function heartRate(value: unknown): number | null {
+  const bpm = asNumber(value);
+  if (bpm == null || bpm < 1 || bpm > 250) return null;
+  return Math.round(bpm);
+}
+
 function wholeCount(value: unknown): number | null {
   const count = asNumber(value);
   if (count == null || count < 0 || count > 1_000_000) return null;
@@ -125,5 +131,7 @@ export function mapWhoopPayload(input: {
     sleepId: idText(sleep?.id),
     sleepStart: asString(sleep?.start),
     sleepEnd: asString(sleep?.end),
+    averageHeartRate: heartRate(cycleScore?.average_heart_rate),
+    maxHeartRate: heartRate(cycleScore?.max_heart_rate),
   };
 }

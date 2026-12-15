@@ -1,10 +1,10 @@
-import { MAX_OPACITY, MIN_OPACITY, REDIRECT_URI, WHOOP_SCOPES, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "../shared/constants";
+import { MAX_OPACITY, MIN_OPACITY, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, REDIRECT_URI, WHOOP_SCOPES, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "../shared/constants";
 import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
 import { demoHealth, emptyHealth } from "../shared/health";
 import { AuthError, CallbackError, OfflineError, WhoopRequestError } from "../shared/errors";
 import { buildAuthorizeUrl, createOAuthState } from "../shared/oauth";
 import { isRecord } from "../shared/parse";
-import type { PersistedSettings } from "../shared/settings";
+import { normalizeShortcut, type PersistedSettings } from "../shared/settings";
 import type { AppState, CachedMetrics, DashboardModel, HealthReport } from "../shared/types";
 import { appLog } from "./app-log";
 import type { ListenForCallback, MetricsClient, SecretStore } from "./contracts";
@@ -136,6 +136,49 @@ export class WidgetController {
 
   refresh(): Promise<AppState> {
     return this.enqueue(() => this.refreshUnlocked());
+  }
+
+  setHeartRateDevice(id: string | null, name: string | null): AppState {
+    const cleanId = typeof id === "string" && id.trim().length > 0 && id.length <= 300 ? id.trim() : null;
+    const cleanName = typeof name === "string" && name.trim() ? name.trim().replace(/[\u0000-\u001F\u007F]/g, "").slice(0, 80) : null;
+    this.settings = this.deps.store.save({
+      ...this.settings,
+      heartRateDeviceId: cleanId,
+      heartRateDeviceName: cleanId ? cleanName : null,
+    });
+    return this.emit();
+  }
+
+  setOverlayEnabled(value: boolean): AppState {
+    this.settings = this.deps.store.save({ ...this.settings, overlayEnabled: value === true });
+    return this.emit();
+  }
+
+  setOverlayOpacity(value: number): AppState {
+    const opacity = Number.isFinite(value) ? Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(value))) : this.settings.overlayOpacity;
+    this.settings = this.deps.store.save({ ...this.settings, overlayOpacity: opacity });
+    return this.emit();
+  }
+
+  setOverlayClickThrough(value: boolean): AppState {
+    this.settings = this.deps.store.save({ ...this.settings, overlayClickThrough: value === true });
+    return this.emit();
+  }
+
+  setOverlayFrame(frame: { x: number; y: number; width: number; height: number }): void {
+    if (![frame.x, frame.y, frame.width, frame.height].every(Number.isFinite)) return;
+    this.settings = this.deps.store.save({
+      ...this.settings,
+      overlayX: Math.round(frame.x),
+      overlayY: Math.round(frame.y),
+      overlayWidth: Math.min(4000, Math.max(OVERLAY_MIN_WIDTH, Math.round(frame.width))),
+      overlayHeight: Math.min(4000, Math.max(OVERLAY_MIN_HEIGHT, Math.round(frame.height))),
+    });
+  }
+
+  setOverlayShortcut(value: string): AppState {
+    this.settings = this.deps.store.save({ ...this.settings, overlayShortcut: normalizeShortcut(value) });
+    return this.emit();
   }
 
   setOpacity(value: number): Promise<AppState> {
@@ -373,6 +416,12 @@ export class WidgetController {
       secretSaved: this.hasSecret,
       clientId: this.settings.clientId,
       opacity: this.settings.opacity,
+      heartRateDeviceId: this.settings.heartRateDeviceId,
+      heartRateDeviceName: this.settings.heartRateDeviceName,
+      overlayEnabled: this.settings.overlayEnabled,
+      overlayOpacity: this.settings.overlayOpacity,
+      overlayClickThrough: this.settings.overlayClickThrough,
+      overlayShortcut: this.settings.overlayShortcut,
       redirectUri: this.deps.redirectUri ?? REDIRECT_URI,
       connectionError: this.connectionError,
       busy: this.busy,

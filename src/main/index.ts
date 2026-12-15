@@ -2,7 +2,7 @@
  * Electron entry: frameless window, tray, and the local WHOOP sign-in server.
  * The page talks to this process only through the preload bridge.
  */
-import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, shell } from "electron";
+import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, session as electronSession, shell } from "electron";
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
@@ -10,10 +10,12 @@ import { APP_USER_MODEL_ID, CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, R
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
+import { normalizeShortcut } from "../shared/settings";
 import type { AppState } from "../shared/types";
 import { isResizeEdge, resizeBounds, restoreWindowRect, type Rect, type ResizeEdge } from "../shared/window-placement";
 import type { ResizeGesture } from "../shared/bridge";
 import { startAppLog, appLog } from "./app-log";
+import { bpmOverlayWindow, createBpmOverlay, registerOverlayShortcut, syncBpmOverlay, unregisterOverlayShortcut } from "./bpm-overlay";
 import { listenForCallback } from "./callback-server";
 import { CallbackError } from "../shared/errors";
 import { parseOAuthRedirect } from "../shared/oauth";
@@ -203,7 +205,17 @@ async function start(): Promise<void> {
     }
   };
   controller.onChange = (state) => publish(state, controller);
+  electronSession.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(true);
+  });
   createWindow(controller);
+  createBpmOverlay({
+    controller,
+    screenshot: screenshotPath != null,
+    isQuitting: () => quitting,
+    getState: () => latestState,
+  });
+  attachBluetoothPicker();
   createTray(controller);
   publish(controller.getState(), controller);
   wireIpc(controller);
@@ -443,8 +455,10 @@ function publish(state: AppState, controller: WidgetController): void {
   latestState = state;
   applyPresence(state);
   for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) window.webContents.send(CHANNELS.stateEvent, state);
+    if (window.isDestroyed() || window === bpmOverlayWindow()) continue;
+    window.webContents.send(CHANNELS.stateEvent, state);
   }
+  syncBpmOverlay(state);
   arm(state.refreshIntervalMinutes, controller);
   void syncShare();
   if (!tray || !win) return;
@@ -460,6 +474,8 @@ function publish(state: AppState, controller: WidgetController): void {
       showOnLockScreen: state.showOnLockScreen,
       everyDesktop: state.everyDesktop,
       demoMode: state.demoMode,
+      overlayEnabled: state.overlayEnabled,
+      overlayClickThrough: state.overlayClickThrough,
       onToggleVisible: () => revealWindow(),
       onAlwaysOnTop: (value) => {
         void controller.setAlwaysOnTop(value);
@@ -475,6 +491,12 @@ function publish(state: AppState, controller: WidgetController): void {
       },
       onDemoMode: (value) => {
         void controller.setDemoMode(value);
+      },
+      onOverlay: (value) => {
+        controller.setOverlayEnabled(value);
+      },
+      onOverlayClickThrough: (value) => {
+        controller.setOverlayClickThrough(value);
       },
       onSettings: () => {
         revealWindow();
@@ -504,6 +526,33 @@ function revealWindow(): void {
 function quitApp(): void {
   quitting = true;
   app.quit();
+}
+
+let bluetoothCallback: ((deviceId: string) => void) | null = null;
+
+function attachBluetoothPicker(): void {
+  if (!win) return;
+  win.webContents.on("select-bluetooth-device", (event, devices, callback) => {
+    event.preventDefault();
+    bluetoothCallback = callback;
+    const list = devices.map((device) => ({
+      id: device.deviceId,
+      name: device.deviceName || "Unknown strap",
+    }));
+    win?.webContents.send(CHANNELS.bluetoothDevices, list);
+  });
+}
+
+function chooseBluetooth(id: string): void {
+  const callback = bluetoothCallback;
+  bluetoothCallback = null;
+  callback?.(id);
+}
+
+function cancelBluetooth(): void {
+  const callback = bluetoothCallback;
+  bluetoothCallback = null;
+  callback?.("");
 }
 
 function wireIpc(controller: WidgetController): void {
@@ -538,6 +587,27 @@ function wireIpc(controller: WidgetController): void {
     if (win.isMaximized()) win.unmaximize();
     else win.maximize();
   });
+  ipcMain.handle(CHANNELS.heartRateDevice, (_event, payload: unknown) => {
+    const id = isRecord(payload) && (typeof payload.id === "string" || payload.id === null) ? payload.id : null;
+    const name = isRecord(payload) && typeof payload.name === "string" ? payload.name : null;
+    return controller.setHeartRateDevice(typeof id === "string" ? id : null, name);
+  });
+  ipcMain.handle(CHANNELS.overlayEnabled, (_event, value: unknown) => controller.setOverlayEnabled(value === true));
+  ipcMain.handle(CHANNELS.overlayOpacity, (_event, value: unknown) =>
+    controller.setOverlayOpacity(typeof value === "number" ? value : Number(value)),
+  );
+  ipcMain.handle(CHANNELS.overlayClickThrough, (_event, value: unknown) => controller.setOverlayClickThrough(value === true));
+  ipcMain.handle(CHANNELS.overlayShortcut, (_event, value: unknown) => {
+    const shortcut = normalizeShortcut(value);
+    if (!registerOverlayShortcut(shortcut)) {
+      return { ok: false, message: "That shortcut is already used or isn't valid.", state: controller.getState() };
+    }
+    return { ok: true, message: null, state: controller.setOverlayShortcut(shortcut) };
+  });
+  ipcMain.on(CHANNELS.bluetoothChoose, (_event, id: unknown) => {
+    if (typeof id === "string") chooseBluetooth(id);
+  });
+  ipcMain.on(CHANNELS.bluetoothCancel, () => cancelBluetooth());
   ipcMain.handle(CHANNELS.copyText, (_event, value: unknown) => {
     if (typeof value === "string") clipboard.writeText(value.slice(0, 500));
   });
@@ -618,6 +688,13 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     await delay(250);
     const healthDest = path.join(path.dirname(dest), "whoop-widget-health.png");
     fs.writeFileSync(healthDest, (await window.webContents.capturePage()).toPNG());
+    const overlay = bpmOverlayWindow();
+    if (overlay && !overlay.isDestroyed()) {
+      overlay.showInactive();
+      await delay(400);
+      const overlayDest = path.join(path.dirname(dest), "whoop-widget-overlay.png");
+      fs.writeFileSync(overlayDest, (await overlay.webContents.capturePage()).toPNG());
+    }
     quitting = true;
     app.exit(0);
   } catch (error) {
@@ -639,6 +716,7 @@ function readArg(flag: string): string | null {
 
 app.on("before-quit", () => {
   quitting = true;
+  unregisterOverlayShortcut();
   if (timer) clearInterval(timer);
   closeShareWatch();
 });

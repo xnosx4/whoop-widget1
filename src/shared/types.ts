@@ -22,6 +22,9 @@ export interface Metrics {
   sleepId: string | null;
   sleepStart: string | null;
   sleepEnd: string | null;
+  /** Today's cycle score. Not a live strap reading. */
+  averageHeartRate: number | null;
+  maxHeartRate: number | null;
 }
 
 export interface DashboardModel extends Metrics {
@@ -75,6 +78,12 @@ export interface AppState {
   secretSaved: boolean;
   clientId: string;
   opacity: number;
+  heartRateDeviceId: string | null;
+  heartRateDeviceName: string | null;
+  overlayEnabled: boolean;
+  overlayOpacity: number;
+  overlayClickThrough: boolean;
+  overlayShortcut: string;
   redirectUri: string;
   connectionError: string | null;
   busy: boolean;

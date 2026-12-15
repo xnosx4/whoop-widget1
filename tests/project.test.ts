@@ -30,6 +30,9 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(html, /Strap Stats/);
   assert.match(html, /id="opacitySlider"/);
   assert.match(html, /Health Monitor/);
+  assert.match(html, /Connect strap/);
+  assert.match(html, /Live BPM overlay/);
+  assert.match(html, /CommandOrControl\+Shift\+H/);
   assert.match(html, /data-edge="se"/);
   const mainIndex = fs.readFileSync(path.join(root, "src/main/index.ts"), "utf8");
   assert.match(mainIndex, /resizable: true/);
@@ -52,7 +55,10 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(html, /Every desktop/);
   assert.match(html, /Fullscreen apps/);
 
-  const preload = fs.readFileSync(path.join(root, "src/main/preload.ts"), "utf8");
+  const preload = [
+    fs.readFileSync(path.join(root, "src/main/preload.ts"), "utf8"),
+    fs.readFileSync(path.join(root, "src/main/overlay-preload.ts"), "utf8"),
+  ].join("\n");
   for (const key of Object.keys(CHANNELS)) {
     assert.ok(preload.includes(`CHANNELS.${key}`), key);
   }

@@ -80,6 +80,8 @@ test("settings file round-trips and survives a corrupt file", () => {
           sleepId: null,
           sleepStart: null,
           sleepEnd: null,
+          averageHeartRate: null,
+          maxHeartRate: null,
         },
       },
     });
@@ -166,6 +168,12 @@ test("presentation falls back to calories and surfaces connection errors", () =>
   const state: AppState = {
     dashboard,
     health: emptyHealth(),
+    heartRateDeviceId: null,
+    heartRateDeviceName: null,
+    overlayEnabled: false,
+    overlayOpacity: 100,
+    overlayClickThrough: false,
+    overlayShortcut: "CommandOrControl+Shift+H",
     alwaysOnTop: false,
     aboveFullscreen: false,
     showOnScreensaver: false,

@@ -17,6 +17,8 @@ export const DEMO_METRICS: Metrics = {
   sleepId: null,
   sleepStart: null,
   sleepEnd: null,
+  averageHeartRate: 72,
+  maxHeartRate: 186,
 };
 
 export function emptyMetrics(): Metrics {
@@ -36,6 +38,8 @@ export function emptyMetrics(): Metrics {
     sleepId: null,
     sleepStart: null,
     sleepEnd: null,
+    averageHeartRate: null,
+    maxHeartRate: null,
   };
 }
 
