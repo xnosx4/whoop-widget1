@@ -3,33 +3,49 @@
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'" />
-    <title>Live BPM</title>
+    <title>Mini widget</title>
     <link rel="stylesheet" href="./overlay.css" />
   </head>
   <body>
     <div id="card" class="card disconnected">
-      <div class="face">
-        <svg id="heart" class="heart" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 19.2c-4.4-2.7-6.6-5.4-6.6-8.2A3.4 3.4 0 0 1 12 8.5a3.4 3.4 0 0 1 6.6 2.5c0 2.8-2.2 5.5-6.6 8.2z" />
-        </svg>
-        <div>
-          <div id="bpm" class="bpm">--</div>
-          <div id="label" class="label">Disconnected</div>
+      <div class="row">
+        <div class="metric" id="bpmMetric">
+          <svg id="heart" class="heart" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 19.2c-4.4-2.7-6.6-5.4-6.6-8.2A3.4 3.4 0 0 1 12 8.5a3.4 3.4 0 0 1 6.6 2.5c0 2.8-2.2 5.5-6.6 8.2z" />
+          </svg>
+          <div class="metric-text">
+            <div id="bpm" class="bpm">--</div>
+            <div id="label" class="label">Disconnected</div>
+          </div>
+        </div>
+        <div class="metric" id="recoveryMetric">
+          <svg class="mini-ring" viewBox="0 0 32 32" aria-hidden="true">
+            <circle class="track" cx="16" cy="16" r="12"></circle>
+            <circle id="recoveryArc" class="value" cx="16" cy="16" r="12"></circle>
+          </svg>
+          <div class="metric-text">
+            <div id="recoveryValue" class="stat">—</div>
+            <div class="label">Recovery</div>
+          </div>
+        </div>
+        <div class="metric" id="sleepMetric">
+          <svg class="mini-ring sleep" viewBox="0 0 32 32" aria-hidden="true">
+            <circle class="track" cx="16" cy="16" r="12"></circle>
+            <circle id="sleepArc" class="value" cx="16" cy="16" r="12"></circle>
+          </svg>
+          <div class="metric-text">
+            <div id="sleepValue" class="stat">—</div>
+            <div class="label">Sleep</div>
+          </div>
         </div>
       </div>
-      <div id="sub" class="sub"></div>
-      <div class="tools">
-        <button type="button" id="lockBtn" title="Pass clicks through. Turn this off from the tray or Settings.">Lock</button>
-        <input id="opacity" type="range" min="20" max="100" value="100" aria-label="Overlay opacity" />
-      </div>
-      <div class="resize-handle" data-edge="n"></div>
-      <div class="resize-handle" data-edge="s"></div>
-      <div class="resize-handle" data-edge="e"></div>
-      <div class="resize-handle" data-edge="w"></div>
-      <div class="resize-handle" data-edge="nw"></div>
-      <div class="resize-handle" data-edge="ne"></div>
-      <div class="resize-handle" data-edge="sw"></div>
-      <div class="resize-handle" data-edge="se"></div>
+      <p id="lockHint" class="lock-hint" hidden>Hover the widget and click the pin to unpin, or press Ctrl+Shift+L</p>
+      <button type="button" id="pinBtn" class="pin-btn" aria-label="Pin mini widget" title="Pin the mini widget so clicks pass through.">
+        <svg viewBox="6 1.5 12 21" aria-hidden="true">
+          <circle class="pin-head" cx="12" cy="6.2" r="4"></circle>
+          <path class="pin-needle" d="M12 10.2v10.2"></path>
+        </svg>
+      </button>
     </div>
     <script src="./overlay.js"></script>
   </body>

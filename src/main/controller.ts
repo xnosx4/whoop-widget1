@@ -1,4 +1,4 @@
-import { MAX_OPACITY, MIN_OPACITY, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, REDIRECT_URI, WHOOP_SCOPES, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "../shared/constants";
+import { MAX_OPACITY, MIN_OPACITY, REDIRECT_URI, WHOOP_SCOPES, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "../shared/constants";
 import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
 import { demoHealth, emptyHealth } from "../shared/health";
 import { demoSleepDetail, emptySleepDetail } from "../shared/sleep-detail";
@@ -163,24 +163,48 @@ export class WidgetController {
     return this.emit();
   }
 
+  private overlayLockHint = false;
+
   setOverlayClickThrough(value: boolean): AppState {
-    this.settings = this.deps.store.save({ ...this.settings, overlayClickThrough: value === true });
+    const locking = value === true;
+    const firstLock = locking && !this.settings.overlayClickThrough && !this.settings.sawOverlayLockHint;
+    this.overlayLockHint = firstLock;
+    this.settings = this.deps.store.save({
+      ...this.settings,
+      overlayClickThrough: locking,
+      sawOverlayLockHint: this.settings.sawOverlayLockHint || firstLock,
+    });
     return this.emit();
   }
 
-  setOverlayFrame(frame: { x: number; y: number; width: number; height: number }): void {
-    if (![frame.x, frame.y, frame.width, frame.height].every(Number.isFinite)) return;
+  consumeOverlayLockHint(): boolean {
+    const show = this.overlayLockHint;
+    this.overlayLockHint = false;
+    return show;
+  }
+
+  /** Persists where the fixed-size mini widget sits. Width and height are not saved. */
+  setOverlayPosition(x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     this.settings = this.deps.store.save({
       ...this.settings,
-      overlayX: Math.round(frame.x),
-      overlayY: Math.round(frame.y),
-      overlayWidth: Math.min(4000, Math.max(OVERLAY_MIN_WIDTH, Math.round(frame.width))),
-      overlayHeight: Math.min(4000, Math.max(OVERLAY_MIN_HEIGHT, Math.round(frame.height))),
+      overlayX: Math.round(x),
+      overlayY: Math.round(y),
     });
   }
 
   setOverlayShortcut(value: string): AppState {
     this.settings = this.deps.store.save({ ...this.settings, overlayShortcut: normalizeShortcut(value) });
+    return this.emit();
+  }
+
+  setOverlayParts(parts: { showBpm?: boolean; showRecovery?: boolean; showSleep?: boolean }): AppState {
+    this.settings = this.deps.store.save({
+      ...this.settings,
+      overlayShowBpm: typeof parts.showBpm === "boolean" ? parts.showBpm : this.settings.overlayShowBpm,
+      overlayShowRecovery: typeof parts.showRecovery === "boolean" ? parts.showRecovery : this.settings.overlayShowRecovery,
+      overlayShowSleep: typeof parts.showSleep === "boolean" ? parts.showSleep : this.settings.overlayShowSleep,
+    });
     return this.emit();
   }
 
@@ -430,6 +454,9 @@ export class WidgetController {
       overlayOpacity: this.settings.overlayOpacity,
       overlayClickThrough: this.settings.overlayClickThrough,
       overlayShortcut: this.settings.overlayShortcut,
+      overlayShowBpm: this.settings.overlayShowBpm,
+      overlayShowRecovery: this.settings.overlayShowRecovery,
+      overlayShowSleep: this.settings.overlayShowSleep,
       redirectUri: this.deps.redirectUri ?? REDIRECT_URI,
       connectionError: this.connectionError,
       busy: this.busy,

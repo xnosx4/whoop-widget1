@@ -3,10 +3,11 @@
  * The page talks to this process only through the preload bridge.
  */
 import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, session as electronSession, shell } from "electron";
+import { execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { APP_USER_MODEL_ID, CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
+import { APP_USER_MODEL_ID, CALLBACK_PORT, OVERLAY_HEIGHT, OVERLAY_WIDTH, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
@@ -30,7 +31,8 @@ import { WhoopClient } from "./whoop-client";
 import { WhoopSession } from "./whoop-session";
 
 const screenshotPath = readArg("--screenshot");
-if (screenshotPath) {
+const dragTestPath = readArg("--drag-test");
+if (screenshotPath || dragTestPath) {
   app.disableHardwareAcceleration();
   app.commandLine.appendSwitch("disable-gpu");
   app.commandLine.appendSwitch("no-sandbox");
@@ -211,7 +213,7 @@ async function start(): Promise<void> {
   createWindow(controller);
   createBpmOverlay({
     controller,
-    screenshot: screenshotPath != null,
+    screenshot: screenshotPath != null || dragTestPath != null,
     isQuitting: () => quitting,
     getState: () => latestState,
   });
@@ -227,6 +229,9 @@ async function start(): Promise<void> {
 
   await controller.refresh();
 
+  if (dragTestPath) {
+    await runOverlayDragTest(dragTestPath);
+  }
   if (screenshotPath && win) {
     await captureAndQuit(win, screenshotPath);
   }
@@ -294,7 +299,7 @@ function createWindow(controller: WidgetController): void {
   if (frame.maximized) win.maximize();
 
   win.on("close", (event) => {
-    if (quitting || screenshotPath) return;
+    if (quitting || screenshotPath || dragTestPath) return;
     event.preventDefault();
     win?.minimize();
   });
@@ -597,6 +602,14 @@ function wireIpc(controller: WidgetController): void {
     controller.setOverlayOpacity(typeof value === "number" ? value : Number(value)),
   );
   ipcMain.handle(CHANNELS.overlayClickThrough, (_event, value: unknown) => controller.setOverlayClickThrough(value === true));
+  ipcMain.handle(CHANNELS.overlayParts, (_event, value: unknown) => {
+    const record = isRecord(value) ? value : {};
+    return controller.setOverlayParts({
+      showBpm: typeof record.showBpm === "boolean" ? record.showBpm : undefined,
+      showRecovery: typeof record.showRecovery === "boolean" ? record.showRecovery : undefined,
+      showSleep: typeof record.showSleep === "boolean" ? record.showSleep : undefined,
+    });
+  });
   ipcMain.handle(CHANNELS.overlayShortcut, (_event, value: unknown) => {
     const shortcut = normalizeShortcut(value);
     if (!registerOverlayShortcut(shortcut)) {
@@ -738,10 +751,39 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     const overlay = bpmOverlayWindow();
     if (overlay && !overlay.isDestroyed()) {
       overlay.showInactive();
+      overlay.setOpacity(1);
       await delay(400);
-      const overlayDest = path.join(path.dirname(dest), "whoop-widget-overlay.png");
-      fs.writeFileSync(overlayDest, (await overlay.webContents.capturePage()).toPNG());
+      const shotDir = path.dirname(dest);
+      const tag = process.env.WHOOP_SHOT_TAG ?? "";
+      const scale = await overlay.webContents.executeJavaScript("window.devicePixelRatio");
+      const bounds = overlay.getContentBounds();
+      console.error("[whoop-widget] overlay bounds", bounds, "dpr", scale);
+      fs.writeFileSync(path.join(shotDir, `whoop-widget-overlay${tag}.png`), (await overlay.webContents.capturePage()).toPNG());
+      await overlay.webContents.executeJavaScript(`document.getElementById("card")?.classList.add("show-tools")`);
+      await delay(80);
+      fs.writeFileSync(path.join(shotDir, `whoop-widget-overlay-hover${tag}.png`), (await overlay.webContents.capturePage()).toPNG());
+      await overlay.webContents.executeJavaScript(`
+        (() => {
+          const card = document.getElementById("card");
+          const pin = document.getElementById("pinBtn");
+          card?.classList.remove("show-tools");
+          card?.classList.add("locked");
+          pin?.classList.add("pinned", "show");
+          return "ok";
+        })()
+      `);
+      await delay(80);
+      fs.writeFileSync(path.join(shotDir, `whoop-widget-overlay-locked${tag}.png`), (await overlay.webContents.capturePage()).toPNG());
     }
+    await window.webContents.executeJavaScript(`
+      (() => {
+        document.getElementById("sleepGauge")?.click();
+        return "ok";
+      })()
+    `);
+    window.setContentSize(420, 820);
+    await delay(200);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-sleep-back.png"), (await window.webContents.capturePage()).toPNG());
     quitting = true;
     app.exit(0);
   } catch (error) {
@@ -753,6 +795,104 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function moveCursor(x: number, y: number): void {
+  const scale = screen.getPrimaryDisplay().scaleFactor || 1;
+  execFileSync("xdotool", ["mousemove", "--sync", String(Math.round(x * scale)), String(Math.round(y * scale))], {
+    timeout: 2000,
+  });
+}
+
+async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T | "timeout"> {
+  return Promise.race([work, delay(ms).then(() => "timeout" as const)]);
+}
+
+async function runOverlayDragTest(dest: string): Promise<void> {
+  const started = Date.now();
+  let overlay: BrowserWindow | null = null;
+  while (Date.now() - started < 8000) {
+    overlay = bpmOverlayWindow();
+    if (overlay && !overlay.isDestroyed() && !overlay.webContents.isLoading() && overlay.isVisible()) break;
+    await delay(50);
+  }
+  if (!overlay || overlay.isDestroyed()) {
+    fs.writeFileSync(dest, JSON.stringify({ ok: false, reason: "no overlay" }));
+    app.exit(1);
+    return;
+  }
+  const before = overlay.getBounds();
+  let thrown: string | null = null;
+  const onError = (error: Error) => {
+    thrown = error.stack ?? error.message;
+  };
+  process.on("uncaughtException", onError);
+  const pointer = (type: "pointerdown" | "pointermove" | "pointerup") =>
+    overlay!.webContents.executeJavaScript(`
+      (() => {
+        const card = document.getElementById("card");
+        if (!card) return "no-card";
+        card.dispatchEvent(new PointerEvent(${JSON.stringify(type)}, {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          buttons: ${type === "pointerup" ? 0 : 1},
+          pointerId: 1,
+          pointerType: "mouse",
+          clientX: 40,
+          clientY: 24,
+          isPrimary: true
+        }));
+        return "ok";
+      })()
+    `);
+  try {
+    moveCursor(500, 300);
+  } catch (error) {
+    thrown = error instanceof Error ? error.message : String(error);
+  }
+  const cursorStart = screen.getCursorScreenPoint();
+  const down = await withTimeout(pointer("pointerdown"), 2000);
+  if (down === "timeout") thrown = "pointerdown hung";
+  moveCursor(cursorStart.x - 70, cursorStart.y + 36);
+  const cursorEnd = screen.getCursorScreenPoint();
+  const move = down === "timeout" ? "skipped" : await withTimeout(pointer("pointermove"), 2000);
+  if (move === "timeout") thrown = "pointermove hung";
+  await delay(120);
+  const up = move === "timeout" ? "skipped" : await withTimeout(pointer("pointerup"), 2000);
+  if (up === "timeout") thrown = "pointerup hung";
+  await delay(80);
+  const after = overlay.isDestroyed() ? before : overlay.getBounds();
+  const expectedX = Math.round(before.x + (cursorEnd.x - cursorStart.x));
+  const expectedY = Math.round(before.y + (cursorEnd.y - cursorStart.y));
+  const report = {
+    ok:
+      thrown == null &&
+      down === "ok" &&
+      move === "ok" &&
+      up === "ok" &&
+      Math.abs(cursorEnd.x - cursorStart.x) > 20 &&
+      Math.abs(after.x - expectedX) <= 2 &&
+      Math.abs(after.y - expectedY) <= 2 &&
+      Math.abs(after.width - OVERLAY_WIDTH) <= 2 &&
+      Math.abs(after.height - OVERLAY_HEIGHT) <= 2,
+    thrown,
+    down,
+    move,
+    up,
+    before,
+    after,
+    cursorStart,
+    cursorEnd,
+    expectedX,
+    expectedY,
+    movedX: after.x - before.x,
+    movedY: after.y - before.y,
+  };
+  fs.writeFileSync(dest, JSON.stringify(report, null, 2));
+  console.error("[whoop-widget] drag test", JSON.stringify(report));
+  process.off("uncaughtException", onError);
+  app.exit(report.ok ? 0 : 1);
 }
 
 function readArg(flag: string): string | null {

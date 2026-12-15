@@ -115,6 +115,9 @@ export interface AppState {
   overlayOpacity: number;
   overlayClickThrough: boolean;
   overlayShortcut: string;
+  overlayShowBpm: boolean;
+  overlayShowRecovery: boolean;
+  overlayShowSleep: boolean;
   redirectUri: string;
   connectionError: string | null;
   busy: boolean;

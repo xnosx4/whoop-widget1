@@ -29,6 +29,11 @@ export interface PersistedSettings {
   overlayOpacity: number;
   overlayClickThrough: boolean;
   overlayShortcut: string;
+  overlayShowBpm: boolean;
+  overlayShowRecovery: boolean;
+  overlayShowSleep: boolean;
+  /** Shown once, the first time the mini widget is locked. */
+  sawOverlayLockHint: boolean;
   sawTrayHint: boolean;
   cache: CachedMetrics | null;
 }
@@ -60,6 +65,10 @@ export function defaultSettings(): PersistedSettings {
     overlayOpacity: 100,
     overlayClickThrough: false,
     overlayShortcut: DEFAULT_OVERLAY_SHORTCUT,
+    overlayShowBpm: true,
+    overlayShowRecovery: true,
+    overlayShowSleep: true,
+    sawOverlayLockHint: false,
     sawTrayHint: false,
     cache: null,
   };
@@ -187,6 +196,10 @@ export function normalizeSettings(input: unknown): PersistedSettings {
     overlayOpacity: clampOpacity(input.overlayOpacity),
     overlayClickThrough: input.overlayClickThrough === true,
     overlayShortcut: normalizeShortcut(input.overlayShortcut),
+    overlayShowBpm: input.overlayShowBpm !== false,
+    overlayShowRecovery: input.overlayShowRecovery !== false,
+    overlayShowSleep: input.overlayShowSleep !== false,
+    sawOverlayLockHint: input.sawOverlayLockHint === true,
     sawTrayHint: input.sawTrayHint === true,
     cache: parseCachedMetrics(input.cache),
   };

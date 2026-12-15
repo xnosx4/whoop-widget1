@@ -67,13 +67,13 @@ export function buildTrayMenu(input: {
       click: (item) => input.onDemoMode(item.checked),
     },
     {
-      label: "Live BPM overlay",
+      label: "Show mini widget (BPM, Recovery, Sleep)",
       type: "checkbox",
       checked: input.overlayEnabled,
       click: (item) => input.onOverlay(item.checked),
     },
     {
-      label: "Overlay click-through",
+      label: input.overlayClickThrough ? "Unpin mini widget" : "Pin mini widget",
       type: "checkbox",
       checked: input.overlayClickThrough,
       click: (item) => input.onOverlayClickThrough(item.checked),

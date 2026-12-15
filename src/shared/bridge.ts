@@ -22,6 +22,14 @@ export interface OverlayModel {
   average: number | null;
   max: number | null;
   demo: boolean;
+  recovery: number | null;
+  recoveryZone: "green" | "yellow" | "red" | "unknown";
+  sleep: number | null;
+  showBpm: boolean;
+  showRecovery: boolean;
+  showSleep: boolean;
+  locked: boolean;
+  lockHint: boolean;
 }
 
 export interface BluetoothChoice {
@@ -33,7 +41,10 @@ export interface OverlayBridge {
   onState(listener: (state: OverlayModel) => void): () => void;
   setOpacity(percent: number): void;
   setClickThrough(value: boolean): void;
-  resize(gesture: ResizeGesture): void;
+  /** True while the pointer is over the unlock chip, so a locked overlay can be clicked there. */
+  setUnlockHover(over: boolean): void;
+  /** Start, move, and end only. The main process reads the cursor itself. */
+  drag(gesture: { phase: "start" | "move" | "end"; x: number; y: number }): void;
 }
 
 export interface WhoopBridge {
@@ -56,6 +67,7 @@ export interface WhoopBridge {
   setOverlayOpacity(percent: number): Promise<AppState>;
   setOverlayClickThrough(value: boolean): Promise<AppState>;
   setOverlayShortcut(shortcut: string): Promise<{ ok: boolean; message: string | null; state: AppState }>;
+  setOverlayParts(parts: { showBpm?: boolean; showRecovery?: boolean; showSleep?: boolean }): Promise<AppState>;
   chooseBluetoothDevice(id: string): void;
   cancelBluetooth(): void;
   onBluetoothDevices(listener: (devices: BluetoothChoice[]) => void): () => void;
