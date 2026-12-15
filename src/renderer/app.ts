@@ -4,17 +4,14 @@ import { rangeMarker } from "../shared/health";
 import { heartRateZone, isLiveBeat } from "../shared/heart-rate";
 import { present } from "../shared/present";
 import type { AppState, HealthReading, HealthReport, SleepDetail } from "../shared/types";
-import { isResizeEdge, windowScale } from "../shared/window-placement";
+import { isResizeEdge, windowDensity, windowScale } from "../shared/window-placement";
 import { bindStrap, reconnectSaved, type StrapReading } from "./strap";
 
 const RECOVERY_RADIUS = 52;
 const MINI_RADIUS = 36;
-const LAYOUT_KEY = "whoop-widget-layout";
-
 const refreshBtn = byId<HTMLButtonElement>("refreshBtn");
 const settingsBtn = byId<HTMLButtonElement>("settingsBtn");
 const pinBtn = byId<HTMLButtonElement>("pinBtn");
-const compactBtn = byId<HTMLButtonElement>("compactBtn");
 const minimizeBtn = byId<HTMLButtonElement>("minimizeBtn");
 const closeBtn = byId<HTMLButtonElement>("closeBtn");
 const dashboard = byId<HTMLElement>("dashboard");
@@ -52,8 +49,8 @@ const percentSign = byId<HTMLElement>("percentSign");
 const ringCaption = byId<HTMLElement>("ringCaption");
 const ringNote = byId<HTMLElement>("ringNote");
 const ringValue = byId<SVGCircleElement>("ringValue");
-const recovery = byId<HTMLElement>("recovery");
-const strainGauge = byId<HTMLElement>("strainGauge");
+const recovery = byId<HTMLButtonElement>("recovery");
+const strainGauge = byId<HTMLButtonElement>("strainGauge");
 const strainRing = byId<SVGCircleElement>("strainRing");
 const strainValue = byId<HTMLElement>("strainValue");
 const sleepGauge = byId<HTMLButtonElement>("sleepGauge");
@@ -106,7 +103,7 @@ let copyTimer = 0;
 
 if (intervalButtons.length !== 4) throw new Error("Missing refresh intervals");
 
-applyLayout(readLayout());
+let bridgeApi: NonNullable<Window["whoop"]> | null = null;
 
 function byId<T extends Element>(id: string): T {
   const node = document.getElementById(id);
@@ -132,27 +129,6 @@ function setSegment(buttons: HTMLButtonElement[], minutes: number): void {
 
 function syncCheck(input: HTMLInputElement, checked: boolean): void {
   if (document.activeElement !== input) input.checked = checked;
-}
-
-function readLayout(): "compact" | "expanded" {
-  try {
-    return localStorage.getItem(LAYOUT_KEY) === "compact" ? "compact" : "expanded";
-  } catch {
-    return "expanded";
-  }
-}
-
-function applyLayout(layout: "compact" | "expanded"): void {
-  const compact = layout === "compact";
-  document.body.dataset.layout = layout;
-  compactBtn.setAttribute("aria-pressed", compact ? "true" : "false");
-  compactBtn.title = compact ? "Expanded view" : "Compact view";
-  compactBtn.setAttribute("aria-label", compact ? "Switch to expanded view" : "Switch to compact view");
-  try {
-    localStorage.setItem(LAYOUT_KEY, layout);
-  } catch {
-    /* The layout still applies for this session when storage is blocked. */
-  }
 }
 
 function render(state: AppState): void {
@@ -480,14 +456,17 @@ function healthCard(reading: HealthReading): HTMLElement {
 }
 
 function applyWindowScale(): void {
-  const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
-  const footer = document.querySelector("footer")?.getBoundingClientRect().height ?? 0;
-  const launch = healthBtn.hidden ? 0 : healthBtn.getBoundingClientRect().height + 8;
-  const dashboardHeight = window.innerHeight - header - footer - launch;
-  document.documentElement.style.setProperty("--ui", windowScale(window.innerWidth, dashboardHeight).toFixed(3));
+  document.body.dataset.density = windowDensity(window.innerWidth, window.innerHeight);
+  document.documentElement.style.setProperty("--ui", windowScale(window.innerWidth, window.innerHeight).toFixed(3));
   const wide = window.innerWidth >= window.screen.availWidth - 16;
   const tall = window.innerHeight >= window.screen.availHeight - 16;
   document.body.classList.toggle("maximized", wide && tall);
+}
+
+async function ensureRoom(): Promise<void> {
+  if (document.body.dataset.density !== "widget" || !bridgeApi) return;
+  await bridgeApi.expandWindow();
+  applyWindowScale();
 }
 
 function bindResize(api: NonNullable<Window["whoop"]>): void {
@@ -519,11 +498,26 @@ function bindResize(api: NonNullable<Window["whoop"]>): void {
 }
 
 function bind(api: NonNullable<Window["whoop"]>): void {
+  bridgeApi = api;
   refreshBtn.addEventListener("click", () => {
     void api.refresh();
   });
-  settingsBtn.addEventListener("click", () => setSettingsOpen(settings.hidden));
-  healthBtn.addEventListener("click", () => setView("health"));
+  settingsBtn.addEventListener("click", () => {
+    if (settings.hidden) {
+      void ensureRoom().then(() => setSettingsOpen(true));
+      return;
+    }
+    setSettingsOpen(false);
+  });
+  healthBtn.addEventListener("click", () => {
+    void ensureRoom().then(() => setView("health"));
+  });
+  recovery.addEventListener("click", () => {
+    void ensureRoom();
+  });
+  strainGauge.addEventListener("click", () => {
+    void ensureRoom();
+  });
   bindStrap(api, (reading) => {
     strap = reading;
     if (latest) paintHeart(latest);
@@ -574,16 +568,15 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     void api.setOverlayOpacity(percent);
   });
   healthBack.addEventListener("click", () => setView("dashboard"));
-  sleepGauge.addEventListener("click", () => setView("sleep"));
+  sleepGauge.addEventListener("click", () => {
+    void ensureRoom().then(() => setView("sleep"));
+  });
   sleepBack.addEventListener("click", () => setView("dashboard"));
   bindResize(api);
   window.addEventListener("resize", applyWindowScale);
   applyWindowScale();
   pinBtn.addEventListener("click", () => {
     if (latest) void api.setAlwaysOnTop(!latest.alwaysOnTop);
-  });
-  compactBtn.addEventListener("click", () => {
-    applyLayout(document.body.dataset.layout === "compact" ? "expanded" : "compact");
   });
   minimizeBtn.addEventListener("click", () => {
     void api.hideWindow();

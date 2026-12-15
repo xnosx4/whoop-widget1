@@ -13,6 +13,7 @@ export const CHANNELS = {
   hide: "window:hide",
   resize: "window:resize",
   maximize: "window:maximize",
+  expand: "window:expand",
   heartRateDevice: "pref:heart-rate-device",
   liveHeartRate: "heart:live",
   overlayEnabled: "pref:overlay",

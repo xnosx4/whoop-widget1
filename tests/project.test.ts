@@ -47,7 +47,9 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(submit, /https:\/\/widget-privacy\.apps\.grok\.bot/);
   assert.match(submit, /storedeveloper\.microsoft\.com/);
   assert.match(submit, /United Arab Emirates/);
-  assert.match(html, /id="compactBtn"/);
+  assert.doesNotMatch(html, /id="compactBtn"/);
+  assert.match(html, /id="pinBtn"/);
+  assert.match(html, /data-density="widget"/);
   assert.match(html, />COPY</);
   assert.match(html, /Demo Mode/);
   assert.match(html, /Screensaver/);

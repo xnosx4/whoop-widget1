@@ -1,4 +1,5 @@
 import { DEFAULT_OVERLAY_SHORTCUT, DEFAULT_REFRESH_MINUTES, MAX_OPACITY, MIN_OPACITY, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "./constants";
+import { isLegacyDefaultWindow } from "./window-placement";
 import { asNumber, asString, isRecord } from "./parse";
 import type { CachedMetrics, Metrics } from "./types";
 
@@ -91,6 +92,15 @@ function deviceName(value: unknown): string | null {
   return text.slice(0, 80);
 }
 
+function savedWindowSize(widthValue: unknown, heightValue: unknown): { windowWidth: number | null; windowHeight: number | null } {
+  const windowWidth = finiteSize(widthValue, WINDOW_MIN_WIDTH);
+  const windowHeight = finiteSize(heightValue, WINDOW_MIN_HEIGHT);
+  if (windowWidth != null && windowHeight != null && isLegacyDefaultWindow(windowWidth, windowHeight)) {
+    return { windowWidth: null, windowHeight: null };
+  }
+  return { windowWidth, windowHeight };
+}
+
 function finiteSize(value: unknown, min: number): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   const rounded = Math.round(value);
@@ -165,8 +175,7 @@ export function normalizeSettings(input: unknown): PersistedSettings {
     version: 1,
     windowX: finiteCoord(input.windowX),
     windowY: finiteCoord(input.windowY),
-    windowWidth: finiteSize(input.windowWidth, WINDOW_MIN_WIDTH),
-    windowHeight: finiteSize(input.windowHeight, WINDOW_MIN_HEIGHT),
+    ...savedWindowSize(input.windowWidth, input.windowHeight),
     windowMaximized: input.windowMaximized === true,
     alwaysOnTop: input.alwaysOnTop === true,
     aboveFullscreen: input.aboveFullscreen === true,

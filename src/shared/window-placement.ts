@@ -1,4 +1,10 @@
-import { DESIGN_DASHBOARD_HEIGHT, WINDOW_WIDTH } from "./constants";
+import {
+  DASHBOARD_BREAK_HEIGHT,
+  DASHBOARD_BREAK_WIDTH,
+  DASHBOARD_HEIGHT,
+  DASHBOARD_WIDTH,
+  LEGACY_DEFAULT_WINDOWS,
+} from "./constants";
 
 export interface Rect {
   x: number;
@@ -28,11 +34,29 @@ export function defaultWindowPosition(
 const MIN_SCALE = 0.72;
 const MAX_SCALE = 2.2;
 
-/** How large the rings and numbers should be for this window. 1 matches the default size. */
-export function windowScale(width: number, dashboardHeight: number): number {
-  if (!Number.isFinite(width) || !Number.isFinite(dashboardHeight) || width <= 0 || dashboardHeight <= 0) return 1;
-  const scale = Math.min(width / WINDOW_WIDTH, dashboardHeight / DESIGN_DASHBOARD_HEIGHT);
+export type WindowDensity = "widget" | "dashboard";
+
+/** The lock-screen card while the window is small, and the full dashboard once both sides clear the break. */
+export function windowDensity(width: number, height: number): WindowDensity {
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return "widget";
+  if (width >= DASHBOARD_BREAK_WIDTH && height >= DASHBOARD_BREAK_HEIGHT) return "dashboard";
+  return "widget";
+}
+
+/**
+ * How large the dashboard rings, type, and spacing should be.
+ * 1 matches 380×680. The three-ring card sizes itself with the container, so this stays 1 there.
+ */
+export function windowScale(width: number, height: number): number {
+  if (windowDensity(width, height) === "widget") return 1;
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return 1;
+  const scale = Math.min(width / DASHBOARD_WIDTH, height / DASHBOARD_HEIGHT);
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+}
+
+/** True when a saved size is one this app used to open at, before the lock-screen card became the default. */
+export function isLegacyDefaultWindow(width: number, height: number): boolean {
+  return LEGACY_DEFAULT_WINDOWS.some((size) => size.width === width && size.height === height);
 }
 
 /**

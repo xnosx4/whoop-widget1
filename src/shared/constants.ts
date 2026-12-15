@@ -22,12 +22,31 @@ export const TOKEN_URL = "https://api.prod.whoop.com/oauth/oauth2/token";
 export const API_BASE = "https://api.prod.whoop.com/developer";
 export const DEFAULT_REFRESH_MINUTES = 15;
 export const STATE_LENGTH = 8;
-export const WINDOW_WIDTH = 380;
-export const WINDOW_HEIGHT = 680;
-export const WINDOW_MIN_WIDTH = 320;
-export const WINDOW_MIN_HEIGHT = 520;
-/** Dashboard area under the header and above the footer at the default window size. */
-export const DESIGN_DASHBOARD_HEIGHT = 550;
+/**
+ * Windows Widgets Board medium card at 100% scaling.
+ * The Adaptive Cards widget host draws `.widget-medium-card` 304px tall.
+ * The card is 300px wide inside the host's 302px border-box frame.
+ * Microsoft also asks for the medium picker image at 300×304.
+ */
+export const WIDGET_CARD_WIDTH = 300;
+export const WIDGET_CARD_HEIGHT = 304;
+export const WINDOW_WIDTH = WIDGET_CARD_WIDTH;
+export const WINDOW_HEIGHT = WIDGET_CARD_HEIGHT;
+export const WINDOW_MIN_WIDTH = WIDGET_CARD_WIDTH;
+export const WINDOW_MIN_HEIGHT = WIDGET_CARD_HEIGHT;
+/** The full dashboard. Scale 1 matches this size, and a ring click grows the window to it. */
+export const DASHBOARD_WIDTH = 380;
+export const DASHBOARD_HEIGHT = 680;
+/** At or above both sides, the three-ring card steps up to the full dashboard. */
+export const DASHBOARD_BREAK_WIDTH = 360;
+export const DASHBOARD_BREAK_HEIGHT = 520;
+/** Window sizes this app used to open at. A save that still matches one was never resized. */
+export const LEGACY_DEFAULT_WINDOWS = [
+  { width: 380, height: 568 },
+  { width: 380, height: 632 },
+  { width: 380, height: 680 },
+  { width: 380, height: 800 },
+] as const;
 export const OVERLAY_WIDTH = 220;
 export const OVERLAY_HEIGHT = 156;
 export const OVERLAY_MIN_WIDTH = 160;

@@ -6,7 +6,7 @@
     <title>Strap Stats</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body data-zone="unknown" data-layout="expanded">
+  <body data-zone="unknown" data-density="widget">
     <header class="header">
       <div class="brand">
         <svg class="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
@@ -28,10 +28,6 @@
         <button type="button" id="pinBtn" class="icon-btn" aria-label="Always on top" title="Always on top" aria-pressed="false">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.25h6l-.85 5.7 2.6 1.7v1.85H7.25v-1.85l2.6-1.7L9 4.25z" /><path d="M12 13.5v6.15" /></svg>
         </button>
-        <button type="button" id="compactBtn" class="icon-btn" aria-label="Switch to compact view" title="Compact view" aria-pressed="false">
-          <svg class="icon icon-compact" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.5H4.75V9.25" /><path d="M14.5 4.5h4.75V9.25" /><path d="M9.5 19.5H4.75v-4.75" /><path d="M14.5 19.5h4.75v-4.75" /></svg>
-          <svg class="icon icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.25 9.25H4.5V4.5" /><path d="M14.75 9.25H19.5V4.5" /><path d="M9.25 14.75H4.5V19.5" /><path d="M14.75 14.75H19.5V19.5" /></svg>
-        </button>
         <button type="button" id="minimizeBtn" class="icon-btn" aria-label="Minimize" title="Minimize">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h13" /></svg>
         </button>
@@ -48,7 +44,7 @@
       </button>
       <section id="dashboard">
         <div id="banner" class="banner" role="status" hidden></div>
-        <div class="recovery" id="recovery" aria-live="polite">
+        <button type="button" class="recovery" id="recovery" aria-live="polite">
           <svg class="ring ring-recovery" viewBox="0 0 120 120" aria-hidden="true">
             <circle class="ring-track" cx="60" cy="60" r="52"></circle>
             <circle id="ringValue" class="ring-value" cx="60" cy="60" r="52"></circle>
@@ -58,10 +54,10 @@
             <div class="ring-caption" id="ringCaption">Recovery</div>
             <div class="ring-note" id="ringNote" hidden>Calibrating</div>
           </div>
-        </div>
+        </button>
 
         <div class="gauge-row">
-          <section class="gauge" id="strainGauge" aria-label="Day strain">
+          <button type="button" class="gauge gauge-button" id="strainGauge" aria-label="Day strain">
             <div class="gauge-face">
               <svg class="ring ring-mini ring-strain" viewBox="0 0 88 88" aria-hidden="true">
                 <circle class="ring-track" cx="44" cy="44" r="36"></circle>
@@ -72,7 +68,7 @@
               </div>
             </div>
             <div class="label">Strain</div>
-          </section>
+          </button>
           <button type="button" class="gauge gauge-button" id="sleepGauge" aria-label="Sleep, open details">
             <div class="gauge-face">
               <svg class="ring ring-mini ring-sleep" viewBox="0 0 88 88" aria-hidden="true">

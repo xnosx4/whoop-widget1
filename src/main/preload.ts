@@ -29,6 +29,7 @@ const api: WhoopBridge = {
   hideWindow: () => ipcRenderer.invoke(CHANNELS.hide) as Promise<void>,
   resizeWindow: (gesture) => ipcRenderer.send(CHANNELS.resize, gesture),
   toggleMaximize: () => ipcRenderer.send(CHANNELS.maximize),
+  expandWindow: () => ipcRenderer.invoke(CHANNELS.expand) as Promise<void>,
   saveHeartRateDevice: (id, name) => ipcRenderer.invoke(CHANNELS.heartRateDevice, { id, name }) as Promise<AppState>,
   setLiveHeartRate: (reading) => ipcRenderer.send(CHANNELS.liveHeartRate, reading),
   setOverlayEnabled: (value) => ipcRenderer.invoke(CHANNELS.overlayEnabled, value) as Promise<AppState>,

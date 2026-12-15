@@ -5,8 +5,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { defaultSettings, normalizeSettings } from "../src/shared/settings";
 import { SettingsStore } from "../src/main/settings-store";
-import { WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH } from "../src/shared/constants";
-import { defaultWindowPosition, positionIsVisible, resizeBounds, restoreWindowRect, windowScale } from "../src/shared/window-placement";
+import { DASHBOARD_HEIGHT, DASHBOARD_WIDTH, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../src/shared/constants";
+import { defaultWindowPosition, isLegacyDefaultWindow, positionIsVisible, resizeBounds, restoreWindowRect, windowDensity, windowScale } from "../src/shared/window-placement";
 import { present } from "../src/shared/present";
 import { demoDashboard } from "../src/shared/dashboard";
 import { emptyHealth } from "../src/shared/health";
@@ -109,9 +109,37 @@ test("the widget prefers the bottom-right of the work area", () => {
 });
 
 test("the window scale tracks the smaller side and stays readable", () => {
-  assert.equal(windowScale(380, 550), 1);
-  assert.ok(windowScale(760, 1200) > 1.9);
-  assert.equal(windowScale(100, 100), 0.72);
+  assert.equal(windowDensity(WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT), "widget");
+  assert.equal(windowDensity(DASHBOARD_WIDTH, DASHBOARD_HEIGHT), "dashboard");
+  assert.equal(windowScale(WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT), 1);
+  assert.equal(windowScale(DASHBOARD_WIDTH, DASHBOARD_HEIGHT), 1);
+  assert.ok(windowScale(DASHBOARD_WIDTH * 2, DASHBOARD_HEIGHT * 2) > 1.9);
+  assert.equal(windowScale(100, 100), 1);
+});
+
+test("an old default window size opens at the lock-screen card", () => {
+  assert.equal(WINDOW_WIDTH, 300);
+  assert.equal(WINDOW_HEIGHT, 304);
+  assert.equal(isLegacyDefaultWindow(380, 680), true);
+  assert.equal(isLegacyDefaultWindow(380, 800), true);
+  assert.equal(isLegacyDefaultWindow(500, 800), false);
+  const legacy = normalizeSettings({ windowWidth: 380, windowHeight: 680, windowX: 12, windowY: 20 });
+  assert.equal(legacy.windowWidth, null);
+  assert.equal(legacy.windowHeight, null);
+  assert.equal(legacy.windowX, 12);
+  const custom = normalizeSettings({ windowWidth: 500, windowHeight: 800 });
+  assert.equal(custom.windowWidth, 500);
+  assert.equal(custom.windowHeight, 800);
+  const primary = { x: 0, y: 0, width: 1920, height: 1080 };
+  const opened = restoreWindowRect(
+    { x: 40, y: 40, width: null, height: null },
+    [primary],
+    primary,
+    { width: WINDOW_WIDTH, height: WINDOW_HEIGHT },
+    { width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT },
+  );
+  assert.equal(opened.width, 300);
+  assert.equal(opened.height, 304);
 });
 
 test("a saved window is clamped onto the visible display", () => {
@@ -138,27 +166,27 @@ test("a saved window is clamped onto the visible display", () => {
     { x: -5000, y: 10, width: null, height: null },
     [primary],
     primary,
-    { width: 380, height: 680 },
+    { width: WINDOW_WIDTH, height: WINDOW_HEIGHT },
     min,
   );
-  assert.equal(offscreen.x, 1920 - 380 - 24);
-  assert.equal(offscreen.y, 1080 - 680 - 24);
+  assert.equal(offscreen.x, 1920 - WINDOW_WIDTH - 24);
+  assert.equal(offscreen.y, 1080 - WINDOW_HEIGHT - 24);
 });
 
 test("each edge and corner resizes without crossing the minimum size", () => {
   const start = { x: 100, y: 100, width: 400, height: 600 };
-  const min = { width: 320, height: 520 };
+  const min = { width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT };
   assert.deepEqual(resizeBounds(start, 40, 0, "e", min), { x: 100, y: 100, width: 440, height: 600 });
   const corner = resizeBounds(start, -30, 10, "sw", min);
   assert.equal(corner.x, 70);
   assert.equal(corner.width, 430);
   assert.equal(corner.height, 610);
   const limited = resizeBounds(start, 200, 0, "w", min);
-  assert.equal(limited.width, 320);
-  assert.equal(limited.x, 180);
-  const north = resizeBounds(start, 0, 200, "n", min);
-  assert.equal(north.height, 520);
-  assert.equal(north.y, 180);
+  assert.equal(limited.width, WINDOW_MIN_WIDTH);
+  assert.equal(limited.x, 100 + 400 - WINDOW_MIN_WIDTH);
+  const north = resizeBounds(start, 0, 400, "n", min);
+  assert.equal(north.height, WINDOW_MIN_HEIGHT);
+  assert.equal(north.y, 100 + 600 - WINDOW_MIN_HEIGHT);
 });
 
 test("presentation falls back to calories and surfaces connection errors", () => {

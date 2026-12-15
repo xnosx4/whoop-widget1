@@ -6,7 +6,7 @@ import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerM
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { APP_USER_MODEL_ID, CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
+import { APP_USER_MODEL_ID, CALLBACK_PORT, DASHBOARD_HEIGHT, DASHBOARD_WIDTH, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
@@ -341,6 +341,27 @@ function initialFrame(settings: ReturnType<WidgetController["getSettings"]>): { 
 let lastNormal: Rect = { x: 0, y: 0, width: WINDOW_WIDTH, height: WINDOW_HEIGHT };
 let resizeDrag: { edge: ResizeEdge; startX: number; startY: number; bounds: Rect } | null = null;
 
+function expandToDashboard(controller: WidgetController): void {
+  if (!win || win.isDestroyed() || win.isMaximized()) return;
+  const current = win.getContentBounds();
+  const areas = screen.getAllDisplays().map((display) => display.workArea);
+  const primary = screen.getPrimaryDisplay().workArea;
+  const rect = restoreWindowRect(
+    {
+      x: current.x,
+      y: current.y,
+      width: Math.max(current.width, DASHBOARD_WIDTH),
+      height: Math.max(current.height, DASHBOARD_HEIGHT),
+    },
+    areas,
+    primary,
+    { width: DASHBOARD_WIDTH, height: DASHBOARD_HEIGHT },
+    { width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT },
+  );
+  win.setContentBounds(rect);
+  rememberWindow(controller);
+}
+
 function rememberWindow(controller: WidgetController): void {
   if (!win || win.isDestroyed() || screenshotPath) return;
   const maximized = win.isMaximized();
@@ -578,6 +599,7 @@ function wireIpc(controller: WidgetController): void {
     if (!win || win.isDestroyed() || win.isMinimized()) return;
     win.minimize();
   });
+  ipcMain.handle(CHANNELS.expand, () => expandToDashboard(controller));
   ipcMain.on(CHANNELS.resize, (_event, payload: unknown) => {
     const gesture = readResizeGesture(payload);
     if (gesture) onResizeGesture(controller, gesture);
@@ -635,6 +657,28 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     await delay(250);
     const dest = path.resolve(destArg);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
+    await window.webContents.executeJavaScript(`
+      (() => {
+        for (const id of ["settings", "health", "sleepView"]) {
+          const node = document.getElementById(id);
+          if (node) node.hidden = true;
+        }
+        const dashboard = document.getElementById("dashboard");
+        const launch = document.getElementById("healthBtn");
+        if (dashboard) dashboard.hidden = false;
+        if (launch) launch.hidden = false;
+        return "ok";
+      })()
+    `);
+    const shotDir = path.dirname(dest);
+    const shoot = async (name: string, width: number, height: number) => {
+      window.setContentSize(width, height);
+      await delay(220);
+      fs.writeFileSync(path.join(shotDir, name), (await window.webContents.capturePage()).toPNG());
+    };
+    await shoot("whoop-widget-min.png", WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT);
+    await shoot("whoop-widget-medium.png", 460, 720);
+    await shoot("whoop-widget-large.png", 680, 980);
     await window.webContents.executeJavaScript(`
       (() => {
         const settings = document.getElementById("settings");

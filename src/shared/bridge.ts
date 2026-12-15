@@ -50,6 +50,8 @@ export interface WhoopBridge {
   hideWindow(): Promise<void>;
   resizeWindow(gesture: ResizeGesture): void;
   toggleMaximize(): void;
+  /** Grow a lock-screen-sized window to the dashboard. Pin, position, and a larger size stay. */
+  expandWindow(): Promise<void>;
   saveHeartRateDevice(id: string | null, name: string | null): Promise<AppState>;
   setLiveHeartRate(reading: LiveHeartRate): void;
   setOverlayEnabled(value: boolean): Promise<AppState>;
