@@ -101,15 +101,28 @@ if (-not $cert) {
 $cerPath = Join-Path $env:TEMP "WhoopWidgetDev.cer"
 Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
 Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\CurrentUser\TrustedPeople | Out-Null
+$machineTrusted = $false
 try {
-  Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+  $machineTrusted = @(Get-ChildItem Cert:\LocalMachine\TrustedPeople -ErrorAction Stop | Where-Object { $_.Thumbprint -eq $cert.Thumbprint }).Count -gt 0
 } catch {
-  Write-Host "Skipped LocalMachine\TrustedPeople. Run this script in an elevated PowerShell if install says the certificate is not trusted."
+  $machineTrusted = $false
 }
-try {
-  Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
-} catch {
-  Write-Host "Skipped CurrentUser\Root ($($_.Exception.Message)). TrustedPeople is enough for this sideload."
+if (-not $machineTrusted) {
+  try {
+    Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+    $machineTrusted = $true
+  } catch {
+    Write-Host "Skipped LocalMachine\TrustedPeople. Run this script in an elevated PowerShell if install says the certificate is not trusted."
+  }
+}
+if ($machineTrusted) {
+  Write-Host "Certificate is already in LocalMachine\TrustedPeople. Skipping CurrentUser\Root so Windows does not show a security warning."
+} else {
+  try {
+    Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+  } catch {
+    Write-Host "Skipped CurrentUser\Root ($($_.Exception.Message)). TrustedPeople is enough for this sideload."
+  }
 }
 
 function Find-SdkTool($name) {

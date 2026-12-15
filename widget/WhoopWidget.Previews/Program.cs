@@ -19,14 +19,22 @@ foreach (var (label, model) in new[] { ("18", low), ("78", high) })
     var frames = new List<byte[]>();
     foreach (var style in styles)
     {
+        if (style == WidgetVisualStyle.Glass) continue;
         foreach (var scale in new[] { 1, 2 })
         {
-            var art = GaugeImage.Png(style, model, GaugeImage.SmallWidth * scale, GaugeImage.SmallHeight * scale);
-            var framed = Frame(art, scale);
+            var art = GaugeImage.Png(style, model, GaugeImage.SmallWidth * GaugeImage.RenderScale, GaugeImage.SmallHeight * GaugeImage.RenderScale);
+            var framed = Frame(art, scale, lightCard: true);
             var name = WidgetStyles.Name(style) + "-" + label + "-" + scale + "x.png";
             File.WriteAllBytes(Path.Combine(output, name), framed);
             if (scale == 2) frames.Add(framed);
         }
+    }
+    foreach (var scale in new[] { 1, 2 })
+    {
+        var art = GaugeImage.Png(WidgetVisualStyle.Glass, model, GaugeImage.SmallWidth * GaugeImage.RenderScale, GaugeImage.SmallHeight * GaugeImage.RenderScale);
+        var framed = Frame(art, scale, lightCard: true);
+        File.WriteAllBytes(Path.Combine(output, "glass-" + label + "-" + scale + "x.png"), framed);
+        if (scale == 2) frames.Insert(1, framed);
     }
     File.WriteAllBytes(Path.Combine(output, "comparison-" + label + ".png"), Row(frames, styles));
 }
@@ -36,7 +44,7 @@ Console.WriteLine("Wrote previews to " + Path.GetFullPath(output));
 static ArtModel Sample(double recovery, double strain, double sleep, double sleepMs) =>
     ArtModel.From(new Metrics(null, recovery, strain, sleep, sleepMs, 42, 58, 15.2, 1800, false, false), "Updated just now");
 
-static byte[] Frame(byte[] art, int scale)
+static byte[] Frame(byte[] art, int scale, bool lightCard)
 {
     var width = 300 * scale;
     var height = 146 * scale;
@@ -45,29 +53,32 @@ static byte[] Frame(byte[] art, int scale)
     var canvas = surface.Canvas;
     DrawWallpaper(canvas, width, height, scale);
     var card = new SKRoundRect(SKRect.Create(0, 0, width, height), 16 * scale, 16 * scale);
-    using (var plate = new SKPaint { IsAntialias = true, Color = new SKColor(12, 18, 24, 168) })
+    var plateColor = lightCard ? new SKColor(214, 220, 228, 214) : new SKColor(12, 18, 24, 168);
+    var ink = lightCard ? new SKColor(24, 28, 34) : new SKColor(244, 247, 248);
+    using (var plate = new SKPaint { IsAntialias = true, Color = plateColor })
         canvas.DrawRoundRect(card, plate);
     using (var edge = new SKPaint
     {
         IsAntialias = true,
         Style = SKPaintStyle.Stroke,
         StrokeWidth = Math.Max(1, scale),
-        Color = new SKColor(255, 255, 255, 42),
+        Color = new SKColor(255, 255, 255, lightCard ? (byte)160 : (byte)42),
     })
         canvas.DrawRoundRect(card, edge);
     using var title = new SKPaint
     {
         IsAntialias = true,
-        Color = new SKColor(244, 247, 248),
+        Color = ink,
         TextSize = 13f * scale,
-        FakeBoldText = true,
         Typeface = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold) ?? SKTypeface.Default,
+        HintingLevel = SKPaintHinting.Full,
     };
     canvas.DrawCircle(16 * scale, 20 * scale, 4.5f * scale, new SKPaint { Color = new SKColor(47, 224, 154), IsAntialias = true });
     canvas.DrawText("WHOOP", 26 * scale, 25 * scale, title);
     using var decoded = SKBitmap.Decode(art);
-    var dest = SKRect.Create(8 * scale, 36 * scale, width - 16 * scale, 100 * scale);
-    canvas.DrawBitmap(decoded, dest);
+    var dest = SKRect.Create(4 * scale, 32 * scale, width - 8 * scale, 104 * scale);
+    using var blit = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
+    canvas.DrawBitmap(decoded, dest, blit);
     using var image = surface.Snapshot();
     using var data = image.Encode(SKEncodedImageFormat.Png, 100);
     return data.ToArray();

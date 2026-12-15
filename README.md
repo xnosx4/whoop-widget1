@@ -126,7 +126,7 @@ From this folder:
 powershell -ExecutionPolicy Bypass -File .\scripts\install-lockscreen-widget.ps1
 ```
 
-The script keeps the `WHOOP Widget Dev` certificate, builds a newer package version if Windows already has this one, installs over it, and restarts the widget host. Lock the PC to see the new look. You do not add the widget again.
+The script keeps the `WHOOP Widget Dev` certificate. If that certificate is already in LocalMachine\TrustedPeople, it does not touch CurrentUser\Root, so Windows does not pop a security warning. This build is 1.0.2.0. The script installs over the copy you have and restarts the widget host. Lock the PC to see it. You do not add the widget again. Your saved `widget-style.json` is left as it is.
 
 ### Install it on your PC
 

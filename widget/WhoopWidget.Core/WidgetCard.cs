@@ -134,8 +134,8 @@ public static class WidgetCard
         if (style == WidgetVisualStyle.Text)
             return Build("text", "", recoveryText, zone, subtitle, strain, sleep, extra, detail, updated, placeholder, updatedAt ?? "", "", "");
         var art = ArtModel.From(metrics, updated);
-        var smallPng = GaugeImage.Png(style, art, GaugeImage.SmallWidth * 2, GaugeImage.SmallHeight * 2);
-        var mediumPng = GaugeImage.Png(style, art, GaugeImage.MediumWidth * 2, GaugeImage.MediumHeight * 2);
+        var smallPng = GaugeImage.Png(style, art, GaugeImage.SmallWidth * GaugeImage.RenderScale, GaugeImage.SmallHeight * GaugeImage.RenderScale);
+        var mediumPng = GaugeImage.Png(style, art, GaugeImage.MediumWidth * GaugeImage.RenderScale, GaugeImage.MediumHeight * GaugeImage.RenderScale);
         return Build("art", "", recoveryText, zone, subtitle, strain, sleep, extra, detail, updated, placeholder, updatedAt ?? "", GaugeImage.DataUri(smallPng), GaugeImage.DataUri(mediumPng));
     }
 

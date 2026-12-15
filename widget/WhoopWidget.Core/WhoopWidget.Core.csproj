@@ -8,6 +8,6 @@
     <PackageReference Include="SkiaSharp" Version="2.88.9" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Fonts\InterVariable.ttf" />
+    <EmbeddedResource Include="Fonts\Inter-SemiBold.ttf" />
   </ItemGroup>
 </Project>
