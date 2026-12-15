@@ -41,6 +41,9 @@ const strapPicker = byId<HTMLElement>("strapPicker");
 const strapList = byId<HTMLElement>("strapList");
 const strapCancel = byId<HTMLButtonElement>("strapCancel");
 const overlayToggle = byId<HTMLInputElement>("overlayToggle");
+const overlayBpmToggle = byId<HTMLInputElement>("overlayBpmToggle");
+const overlayRecoveryToggle = byId<HTMLInputElement>("overlayRecoveryToggle");
+const overlaySleepToggle = byId<HTMLInputElement>("overlaySleepToggle");
 const overlayClickToggle = byId<HTMLInputElement>("overlayClickToggle");
 const overlayShortcutInput = byId<HTMLInputElement>("overlayShortcut");
 const overlayShortcutHint = byId<HTMLElement>("overlayShortcutHint");
@@ -224,6 +227,9 @@ function render(state: AppState): void {
   syncCheck(everyDesktopToggle, state.everyDesktop);
   if (document.activeElement !== demoToggle) demoToggle.checked = state.demoMode;
   if (document.activeElement !== overlayToggle) overlayToggle.checked = state.overlayEnabled;
+  if (document.activeElement !== overlayBpmToggle) overlayBpmToggle.checked = state.overlayShowBpm;
+  if (document.activeElement !== overlayRecoveryToggle) overlayRecoveryToggle.checked = state.overlayShowRecovery;
+  if (document.activeElement !== overlaySleepToggle) overlaySleepToggle.checked = state.overlayShowSleep;
   if (document.activeElement !== overlayClickToggle) overlayClickToggle.checked = state.overlayClickThrough;
   if (document.activeElement !== overlayShortcutInput) overlayShortcutInput.value = state.overlayShortcut;
   if (document.activeElement !== overlayOpacitySlider) {
@@ -558,6 +564,17 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     if (applying) return;
     void api.setOverlayEnabled(overlayToggle.checked);
   });
+  const pushOverlayParts = () => {
+    if (applying) return;
+    void api.setOverlayParts({
+      showBpm: overlayBpmToggle.checked,
+      showRecovery: overlayRecoveryToggle.checked,
+      showSleep: overlaySleepToggle.checked,
+    });
+  };
+  overlayBpmToggle.addEventListener("change", pushOverlayParts);
+  overlayRecoveryToggle.addEventListener("change", pushOverlayParts);
+  overlaySleepToggle.addEventListener("change", pushOverlayParts);
   overlayClickToggle.addEventListener("change", () => {
     if (applying) return;
     void api.setOverlayClickThrough(overlayClickToggle.checked);

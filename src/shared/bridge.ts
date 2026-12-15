@@ -22,6 +22,12 @@ export interface OverlayModel {
   average: number | null;
   max: number | null;
   demo: boolean;
+  recovery: number | null;
+  recoveryZone: "green" | "yellow" | "red" | "unknown";
+  sleep: number | null;
+  showBpm: boolean;
+  showRecovery: boolean;
+  showSleep: boolean;
 }
 
 export interface BluetoothChoice {
@@ -56,6 +62,7 @@ export interface WhoopBridge {
   setOverlayOpacity(percent: number): Promise<AppState>;
   setOverlayClickThrough(value: boolean): Promise<AppState>;
   setOverlayShortcut(shortcut: string): Promise<{ ok: boolean; message: string | null; state: AppState }>;
+  setOverlayParts(parts: { showBpm?: boolean; showRecovery?: boolean; showSleep?: boolean }): Promise<AppState>;
   chooseBluetoothDevice(id: string): void;
   cancelBluetooth(): void;
   onBluetoothDevices(listener: (devices: BluetoothChoice[]) => void): () => void;

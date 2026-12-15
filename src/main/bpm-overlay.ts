@@ -8,6 +8,7 @@ import path from "path";
 import { CHANNELS } from "../shared/channels";
 import { OVERLAY_HEIGHT, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, OVERLAY_WIDTH } from "../shared/constants";
 import type { LiveHeartRate, OverlayModel, ResizeGesture } from "../shared/bridge";
+import { overlayStats } from "../shared/overlay-metrics";
 import { isRecord } from "../shared/parse";
 import { normalizeShortcut } from "../shared/settings";
 import type { AppState } from "../shared/types";
@@ -177,6 +178,13 @@ function pushOverlay(): void {
   if (!ready || !overlay || overlay.isDestroyed() || !hostRef) return;
   const state = hostRef.getState();
   const showing = live.connected && live.bpm != null;
+  const stats = overlayStats({
+    recovery: state?.dashboard.recovery ?? null,
+    sleepPerformance: state?.dashboard.sleepPerformance ?? null,
+    showBpm: state?.overlayShowBpm,
+    showRecovery: state?.overlayShowRecovery,
+    showSleep: state?.overlayShowSleep,
+  });
   const model: OverlayModel = {
     bpm: showing ? live.bpm : null,
     live: showing,
@@ -185,6 +193,12 @@ function pushOverlay(): void {
     average: state?.dashboard.averageHeartRate ?? null,
     max: state?.dashboard.maxHeartRate ?? null,
     demo: state?.demoMode === true,
+    recovery: stats.recovery,
+    recoveryZone: stats.recoveryZone,
+    sleep: stats.sleep,
+    showBpm: stats.showBpm,
+    showRecovery: stats.showRecovery,
+    showSleep: stats.showSleep,
   };
   overlay.webContents.send(CHANNELS.overlayState, model);
 }

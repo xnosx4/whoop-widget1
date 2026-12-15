@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { overlayStats } from "../src/shared/overlay-metrics";
+import { normalizeSettings } from "../src/shared/settings";
+
+const root = path.resolve(__dirname, "../..");
+
+test("the mini widget uses the main card's recovery and sleep percents", () => {
+  const scored = overlayStats({ recovery: 78.4, sleepPerformance: 91.2 });
+  assert.equal(scored.recovery, 78);
+  assert.equal(scored.recoveryZone, "green");
+  assert.equal(scored.sleep, 91);
+  assert.deepEqual(
+    [scored.showBpm, scored.showRecovery, scored.showSleep],
+    [true, true, true],
+  );
+  assert.equal(overlayStats({ recovery: 50, sleepPerformance: null }).recoveryZone, "yellow");
+  assert.equal(overlayStats({ recovery: 33, sleepPerformance: 10 }).recoveryZone, "red");
+  assert.equal(overlayStats({ recovery: null, sleepPerformance: null }).recoveryZone, "unknown");
+  const hidden = overlayStats({ recovery: 80, sleepPerformance: 70, showBpm: false, showSleep: false });
+  assert.equal(hidden.showBpm, false);
+  assert.equal(hidden.showRecovery, true);
+  assert.equal(hidden.showSleep, false);
+});
+
+test("overlay part toggles default on and the tray names the mini widget", () => {
+  const fresh = normalizeSettings({});
+  assert.equal(fresh.overlayShowBpm, true);
+  assert.equal(fresh.overlayShowRecovery, true);
+  assert.equal(fresh.overlayShowSleep, true);
+  const off = normalizeSettings({ overlayShowRecovery: false });
+  assert.equal(off.overlayShowRecovery, false);
+  assert.equal(off.overlayShowBpm, true);
+  const tray = fs.readFileSync(path.join(root, "src/main/tray.ts"), "utf8");
+  const css = fs.readFileSync(path.join(root, "src/renderer/overlay.css"), "utf8");
+  assert.match(tray, /Show mini widget \(BPM, Recovery, Sleep\)/);
+  assert.doesNotMatch(css, /\.card\s*\{[^}]*transform:\s*scale/s);
+  assert.match(css, /\.bpm,\s*\.stat\s*\{[^}]*font-size:\s*28px/s);
+});

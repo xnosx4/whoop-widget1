@@ -67,7 +67,7 @@ export function buildTrayMenu(input: {
       click: (item) => input.onDemoMode(item.checked),
     },
     {
-      label: "Live BPM overlay",
+      label: "Show mini widget (BPM, Recovery, Sleep)",
       type: "checkbox",
       checked: input.overlayEnabled,
       click: (item) => input.onOverlay(item.checked),

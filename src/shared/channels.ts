@@ -19,6 +19,7 @@ export const CHANNELS = {
   overlayOpacity: "pref:overlay-opacity",
   overlayClickThrough: "pref:overlay-click-through",
   overlayShortcut: "pref:overlay-shortcut",
+  overlayParts: "pref:overlay-parts",
   overlayResize: "overlay:resize",
   overlayState: "overlay:state",
   bluetoothDevices: "bluetooth:devices",

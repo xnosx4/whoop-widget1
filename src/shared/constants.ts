@@ -28,10 +28,10 @@ export const WINDOW_MIN_WIDTH = 320;
 export const WINDOW_MIN_HEIGHT = 520;
 /** Dashboard area under the header and above the footer at the default window size. */
 export const DESIGN_DASHBOARD_HEIGHT = 550;
-export const OVERLAY_WIDTH = 220;
-export const OVERLAY_HEIGHT = 156;
-export const OVERLAY_MIN_WIDTH = 160;
-export const OVERLAY_MIN_HEIGHT = 120;
+export const OVERLAY_WIDTH = 480;
+export const OVERLAY_HEIGHT = 104;
+export const OVERLAY_MIN_WIDTH = 320;
+export const OVERLAY_MIN_HEIGHT = 88;
 export const DEFAULT_OVERLAY_SHORTCUT = "CommandOrControl+Shift+H";
 /** Shown in Demo Mode so the heart-rate tile and overlay can be previewed without a strap. */
 export const DEMO_LIVE_BPM = 162;

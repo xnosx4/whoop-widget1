@@ -6,7 +6,7 @@ import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerM
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { APP_USER_MODEL_ID, CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
+import { APP_USER_MODEL_ID, CALLBACK_PORT, OVERLAY_HEIGHT, OVERLAY_WIDTH, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
@@ -597,6 +597,14 @@ function wireIpc(controller: WidgetController): void {
     controller.setOverlayOpacity(typeof value === "number" ? value : Number(value)),
   );
   ipcMain.handle(CHANNELS.overlayClickThrough, (_event, value: unknown) => controller.setOverlayClickThrough(value === true));
+  ipcMain.handle(CHANNELS.overlayParts, (_event, value: unknown) => {
+    const record = isRecord(value) ? value : {};
+    return controller.setOverlayParts({
+      showBpm: typeof record.showBpm === "boolean" ? record.showBpm : undefined,
+      showRecovery: typeof record.showRecovery === "boolean" ? record.showRecovery : undefined,
+      showSleep: typeof record.showSleep === "boolean" ? record.showSleep : undefined,
+    });
+  });
   ipcMain.handle(CHANNELS.overlayShortcut, (_event, value: unknown) => {
     const shortcut = normalizeShortcut(value);
     if (!registerOverlayShortcut(shortcut)) {
@@ -738,6 +746,8 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     const overlay = bpmOverlayWindow();
     if (overlay && !overlay.isDestroyed()) {
       overlay.showInactive();
+      overlay.setContentSize(OVERLAY_WIDTH, OVERLAY_HEIGHT);
+      overlay.setOpacity(1);
       await delay(400);
       const overlayDest = path.join(path.dirname(dest), "whoop-widget-overlay.png");
       fs.writeFileSync(overlayDest, (await overlay.webContents.capturePage()).toPNG());

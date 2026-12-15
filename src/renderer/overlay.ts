@@ -2,6 +2,9 @@ import type { OverlayBridge, OverlayModel } from "../shared/bridge";
 import { heartRateZone } from "../shared/heart-rate";
 import { isResizeEdge } from "../shared/window-placement";
 
+const RING_RADIUS = 12;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
 const api = (window as unknown as { overlay?: OverlayBridge }).overlay;
 const card = document.getElementById("card");
 const bpm = document.getElementById("bpm");
@@ -10,9 +13,27 @@ const sub = document.getElementById("sub");
 const heart = document.getElementById("heart");
 const lockBtn = document.getElementById("lockBtn");
 const opacity = document.getElementById("opacity") as HTMLInputElement | null;
+const bpmMetric = document.getElementById("bpmMetric");
+const recoveryMetric = document.getElementById("recoveryMetric");
+const sleepMetric = document.getElementById("sleepMetric");
+const recoveryValue = document.getElementById("recoveryValue");
+const sleepValue = document.getElementById("sleepValue");
+const recoveryArc = document.getElementById("recoveryArc");
+const sleepArc = document.getElementById("sleepArc");
 
 function whole(value: number | null): string {
   return value == null ? "—" : String(Math.round(value));
+}
+
+function percent(value: number | null): string {
+  return value == null ? "—" : `${Math.round(value)}%`;
+}
+
+function paintArc(circle: HTMLElement | null, value: number | null): void {
+  if (!(circle instanceof SVGCircleElement)) return;
+  const amount = value == null ? 0 : Math.max(0, Math.min(100, value)) / 100;
+  circle.style.strokeDasharray = `${RING_LENGTH}`;
+  circle.style.strokeDashoffset = `${RING_LENGTH * (1 - amount)}`;
 }
 
 function paint(state: OverlayModel): void {
@@ -38,6 +59,16 @@ function paint(state: OverlayModel): void {
   if (state.average != null) parts.push(`today avg ${whole(state.average)}`);
   if (state.max != null) parts.push(`max ${whole(state.max)}`);
   sub.textContent = parts.join(" · ");
+  if (bpmMetric) bpmMetric.hidden = !state.showBpm;
+  if (recoveryMetric) {
+    recoveryMetric.hidden = !state.showRecovery;
+    recoveryMetric.dataset.band = state.recoveryZone;
+  }
+  if (sleepMetric) sleepMetric.hidden = !state.showSleep;
+  if (recoveryValue) recoveryValue.textContent = percent(state.recovery);
+  if (sleepValue) sleepValue.textContent = percent(state.sleep);
+  paintArc(recoveryArc, state.recovery);
+  paintArc(sleepArc, state.sleep);
 }
 
 if (api && card && lockBtn && opacity) {

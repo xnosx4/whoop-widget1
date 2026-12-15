@@ -184,6 +184,16 @@ export class WidgetController {
     return this.emit();
   }
 
+  setOverlayParts(parts: { showBpm?: boolean; showRecovery?: boolean; showSleep?: boolean }): AppState {
+    this.settings = this.deps.store.save({
+      ...this.settings,
+      overlayShowBpm: typeof parts.showBpm === "boolean" ? parts.showBpm : this.settings.overlayShowBpm,
+      overlayShowRecovery: typeof parts.showRecovery === "boolean" ? parts.showRecovery : this.settings.overlayShowRecovery,
+      overlayShowSleep: typeof parts.showSleep === "boolean" ? parts.showSleep : this.settings.overlayShowSleep,
+    });
+    return this.emit();
+  }
+
   setOpacity(value: number): Promise<AppState> {
     return this.enqueue(async () => {
       const opacity = Number.isFinite(value)
@@ -430,6 +440,9 @@ export class WidgetController {
       overlayOpacity: this.settings.overlayOpacity,
       overlayClickThrough: this.settings.overlayClickThrough,
       overlayShortcut: this.settings.overlayShortcut,
+      overlayShowBpm: this.settings.overlayShowBpm,
+      overlayShowRecovery: this.settings.overlayShowRecovery,
+      overlayShowSleep: this.settings.overlayShowSleep,
       redirectUri: this.deps.redirectUri ?? REDIRECT_URI,
       connectionError: this.connectionError,
       busy: this.busy,
