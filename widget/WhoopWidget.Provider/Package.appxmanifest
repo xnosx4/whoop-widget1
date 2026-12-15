@@ -10,11 +10,11 @@
   <Identity
     Name="WhoopWidget.LockScreen"
     Publisher="CN=WHOOP Widget Dev"
-    Version="1.0.6.0" />
+    Version="1.0.9.0" />
 
   <Properties>
-    <DisplayName>WHOOP</DisplayName>
-    <PublisherDisplayName>WHOOP Widget</PublisherDisplayName>
+    <DisplayName>Strap Stats</DisplayName>
+    <PublisherDisplayName>Strap Stats</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
@@ -29,8 +29,8 @@
   <Applications>
     <Application Id="App" Executable="WhoopWidget.Provider.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="WHOOP"
-        Description="WHOOP recovery, strain, and sleep"
+        DisplayName="Strap Stats"
+        Description="Works with a WHOOP account. Recovery, strain, and sleep."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png"
@@ -40,13 +40,13 @@
       <Extensions>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:ExeServer Executable="WhoopWidget.Provider.exe" DisplayName="WHOOP Widget">
-              <com:Class Id="7B6E2A14-9C31-4F08-B5D2-1E8A6C4F90D3" DisplayName="WHOOP Widget Provider" />
+            <com:ExeServer Executable="WhoopWidget.Provider.exe" DisplayName="Strap Stats">
+              <com:Class Id="7B6E2A14-9C31-4F08-B5D2-1E8A6C4F90D3" DisplayName="Strap Stats widget" />
             </com:ExeServer>
           </com:ComServer>
         </com:Extension>
         <uap3:Extension Category="windows.appExtension">
-          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="WHOOP" Id="WhoopWidget" PublicFolder="Assets">
+          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Strap Stats" Id="WhoopWidget" PublicFolder="Assets">
             <uap3:Properties>
               <WidgetProvider>
                 <ProviderIcons>
@@ -58,8 +58,8 @@
                 <Definitions>
                   <Definition
                     Id="Whoop_Recovery"
-                    DisplayName="WHOOP"
-                    Description="Recovery, strain, and sleep from your WHOOP account."
+                    DisplayName="Strap Stats"
+                    Description="Recovery, strain, and sleep. Works with a WHOOP account."
                     AllowMultiple="false"
                     IsCustomizable="true">
                     <Capabilities>
@@ -75,14 +75,14 @@
                         <Icon Path="Assets\WidgetIcon.png" />
                       </Icons>
                       <Screenshots>
-                        <Screenshot Path="Assets\WidgetScreenshot.png" DisplayAltText="WHOOP recovery, strain, and sleep" />
+                        <Screenshot Path="Assets\WidgetScreenshot.png" DisplayAltText="Strap Stats recovery, strain, and sleep" />
                       </Screenshots>
                       <DarkMode>
                         <Icons>
                           <Icon Path="Assets\WidgetIcon.png" />
                         </Icons>
                         <Screenshots>
-                          <Screenshot Path="Assets\WidgetScreenshot.png" DisplayAltText="WHOOP recovery, strain, and sleep" />
+                          <Screenshot Path="Assets\WidgetScreenshot.png" DisplayAltText="Strap Stats recovery, strain, and sleep" />
                         </Screenshots>
                       </DarkMode>
                       <LightMode>
@@ -90,7 +90,7 @@
                           <Icon Path="Assets\WidgetIcon.png" />
                         </Icons>
                         <Screenshots>
-                          <Screenshot Path="Assets\WidgetScreenshot.png" DisplayAltText="WHOOP recovery, strain, and sleep" />
+                          <Screenshot Path="Assets\WidgetScreenshot.png" DisplayAltText="Strap Stats recovery, strain, and sleep" />
                         </Screenshots>
                       </LightMode>
                     </ThemeResources>

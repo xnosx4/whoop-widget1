@@ -1,4 +1,4 @@
-import { DEFAULT_REFRESH_MINUTES, isAllowedInterval } from "./constants";
+import { DEFAULT_OVERLAY_SHORTCUT, DEFAULT_REFRESH_MINUTES, MAX_OPACITY, MIN_OPACITY, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "./constants";
 import { asNumber, asString, isRecord } from "./parse";
 import type { CachedMetrics, Metrics } from "./types";
 
@@ -6,6 +6,9 @@ export interface PersistedSettings {
   version: 1;
   windowX: number | null;
   windowY: number | null;
+  windowWidth: number | null;
+  windowHeight: number | null;
+  windowMaximized: boolean;
   alwaysOnTop: boolean;
   aboveFullscreen: boolean;
   showOnScreensaver: boolean;
@@ -14,6 +17,18 @@ export interface PersistedSettings {
   refreshIntervalMinutes: number;
   demoMode: boolean;
   clientId: string;
+  /** 20–100. How solid the window background is. Text and rings stay fully opaque. */
+  opacity: number;
+  heartRateDeviceId: string | null;
+  heartRateDeviceName: string | null;
+  overlayEnabled: boolean;
+  overlayX: number | null;
+  overlayY: number | null;
+  overlayWidth: number | null;
+  overlayHeight: number | null;
+  overlayOpacity: number;
+  overlayClickThrough: boolean;
+  overlayShortcut: string;
   sawTrayHint: boolean;
   cache: CachedMetrics | null;
 }
@@ -23,6 +38,9 @@ export function defaultSettings(): PersistedSettings {
     version: 1,
     windowX: null,
     windowY: null,
+    windowWidth: null,
+    windowHeight: null,
+    windowMaximized: false,
     alwaysOnTop: false,
     aboveFullscreen: false,
     showOnScreensaver: false,
@@ -31,15 +49,65 @@ export function defaultSettings(): PersistedSettings {
     refreshIntervalMinutes: DEFAULT_REFRESH_MINUTES,
     demoMode: true,
     clientId: "",
+    opacity: 100,
+    heartRateDeviceId: null,
+    heartRateDeviceName: null,
+    overlayEnabled: false,
+    overlayX: null,
+    overlayY: null,
+    overlayWidth: null,
+    overlayHeight: null,
+    overlayOpacity: 100,
+    overlayClickThrough: false,
+    overlayShortcut: DEFAULT_OVERLAY_SHORTCUT,
     sawTrayHint: false,
     cache: null,
   };
+}
+
+function heartRate(value: unknown): number | null {
+  const bpm = asNumber(value);
+  if (bpm == null || bpm < 1 || bpm > 250) return null;
+  return Math.round(bpm);
+}
+
+export function normalizeShortcut(value: unknown): string {
+  if (typeof value !== "string") return DEFAULT_OVERLAY_SHORTCUT;
+  const cleaned = value.trim().replace(/\s+/g, "").slice(0, 60);
+  if (!/^[A-Za-z0-9+]+$/.test(cleaned)) return DEFAULT_OVERLAY_SHORTCUT;
+  if (!/(CommandOrControl|Command|Control|Ctrl|Alt|Shift)\+/.test(cleaned)) return DEFAULT_OVERLAY_SHORTCUT;
+  return cleaned;
+}
+
+function deviceId(value: unknown): string | null {
+  const text = asString(value);
+  if (!text || text.length > 300) return null;
+  return text;
+}
+
+function deviceName(value: unknown): string | null {
+  const text = asString(value);
+  if (!text) return null;
+  return text.slice(0, 80);
+}
+
+function finiteSize(value: unknown, min: number): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const rounded = Math.round(value);
+  if (rounded < min || rounded > 8000) return null;
+  return rounded;
 }
 
 function finiteCoord(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   if (value < -10_000 || value > 100_000) return null;
   return Math.round(value);
+}
+
+function clampOpacity(value: unknown): number {
+  const parsed = asNumber(value);
+  if (parsed == null) return 100;
+  return Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(parsed)));
 }
 
 function cleanClientId(value: unknown): string {
@@ -73,6 +141,11 @@ function parseMetrics(value: unknown): Metrics | null {
     calibrating: value.calibrating === true,
     pending: value.pending === true,
     steps: wholeCount(value.steps),
+    sleepId: asString(value.sleepId),
+    sleepStart: asString(value.sleepStart),
+    sleepEnd: asString(value.sleepEnd),
+    averageHeartRate: heartRate(value.averageHeartRate),
+    maxHeartRate: heartRate(value.maxHeartRate),
   };
 }
 
@@ -92,6 +165,9 @@ export function normalizeSettings(input: unknown): PersistedSettings {
     version: 1,
     windowX: finiteCoord(input.windowX),
     windowY: finiteCoord(input.windowY),
+    windowWidth: finiteSize(input.windowWidth, WINDOW_MIN_WIDTH),
+    windowHeight: finiteSize(input.windowHeight, WINDOW_MIN_HEIGHT),
+    windowMaximized: input.windowMaximized === true,
     alwaysOnTop: input.alwaysOnTop === true,
     aboveFullscreen: input.aboveFullscreen === true,
     showOnScreensaver: input.showOnScreensaver === true,
@@ -100,6 +176,17 @@ export function normalizeSettings(input: unknown): PersistedSettings {
     refreshIntervalMinutes: interval != null && isAllowedInterval(interval) ? interval : defaults.refreshIntervalMinutes,
     demoMode: typeof input.demoMode === "boolean" ? input.demoMode : defaults.demoMode,
     clientId: cleanClientId(input.clientId),
+    opacity: clampOpacity(input.opacity),
+    heartRateDeviceId: deviceId(input.heartRateDeviceId),
+    heartRateDeviceName: deviceName(input.heartRateDeviceName),
+    overlayEnabled: input.overlayEnabled === true,
+    overlayX: finiteCoord(input.overlayX),
+    overlayY: finiteCoord(input.overlayY),
+    overlayWidth: finiteSize(input.overlayWidth, OVERLAY_MIN_WIDTH),
+    overlayHeight: finiteSize(input.overlayHeight, OVERLAY_MIN_HEIGHT),
+    overlayOpacity: clampOpacity(input.overlayOpacity),
+    overlayClickThrough: input.overlayClickThrough === true,
+    overlayShortcut: normalizeShortcut(input.overlayShortcut),
     sawTrayHint: input.sawTrayHint === true,
     cache: parseCachedMetrics(input.cache),
   };

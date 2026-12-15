@@ -18,7 +18,10 @@ public sealed record Metrics(
     double? Calories,
     bool Calibrating,
     bool Pending,
-    int? Steps = null);
+    int? Steps = null,
+    string? SleepId = null,
+    string? SleepStart = null,
+    string? SleepEnd = null);
 
 public sealed record CachedMetrics(string UpdatedAt, Metrics Metrics);
 
@@ -182,6 +185,9 @@ public static class ShareCodec
         writer.WriteBoolean("pending", metrics.Pending);
         if (metrics.Steps is null) writer.WriteNull("steps");
         else writer.WriteNumber("steps", metrics.Steps.Value);
+        WriteNullableString(writer, "sleepId", metrics.SleepId);
+        WriteNullableString(writer, "sleepStart", metrics.SleepStart);
+        WriteNullableString(writer, "sleepEnd", metrics.SleepEnd);
         writer.WriteEndObject();
     }
 
@@ -235,7 +241,10 @@ public static class ShareCodec
             ReadDouble(element, "calories"),
             element.TryGetProperty("calibrating", out var calibrating) && calibrating.ValueKind == JsonValueKind.True,
             element.TryGetProperty("pending", out var pending) && pending.ValueKind == JsonValueKind.True,
-            ReadInt(element, "steps"));
+            ReadInt(element, "steps"),
+            ReadString(element, "sleepId"),
+            ReadString(element, "sleepStart"),
+            ReadString(element, "sleepEnd"));
     }
 
     private static string? ReadString(JsonElement element, string name)

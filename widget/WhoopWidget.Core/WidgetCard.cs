@@ -221,13 +221,13 @@ public static class WidgetCard
         bool medium = false)
     {
         _ = medium;
-        if (signedOut) return Connect("The WHOOP sign-in expired. Connect again in the WHOOP Widget app.");
+        if (signedOut) return Connect("The WHOOP sign-in expired. Connect again in Strap Stats.");
         if (document.DemoMode)
             return FromMetrics(WhoopData.Demo, "Demo", document.WrittenAt, now, placeholder: false, style);
         if (document.Cache is null)
         {
             if (document.Tokens is null || document.ClientId.Length == 0 || document.ClientSecret.Length == 0)
-                return Connect("Connect your account in the WHOOP Widget app on this PC.");
+                return Connect("Connect your account in Strap Stats on this PC.");
             return Connect("Updating from WHOOP.");
         }
         var subtitle = stale

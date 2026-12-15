@@ -2,17 +2,24 @@
  * Electron entry: frameless window, tray, and the local WHOOP sign-in server.
  * The page talks to this process only through the preload bridge.
  */
-import { app, BrowserWindow, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, shell } from "electron";
+import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, session as electronSession, shell } from "electron";
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { CALLBACK_PORT, WINDOW_HEIGHT, WINDOW_WIDTH } from "../shared/constants";
+import { APP_USER_MODEL_ID, CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
+import { normalizeShortcut } from "../shared/settings";
 import type { AppState } from "../shared/types";
-import { defaultWindowPosition, positionIsVisible } from "../shared/window-placement";
+import { isResizeEdge, resizeBounds, restoreWindowRect, type Rect, type ResizeEdge } from "../shared/window-placement";
+import type { ResizeGesture } from "../shared/bridge";
+import { startAppLog, appLog } from "./app-log";
+import { bpmOverlayWindow, createBpmOverlay, registerOverlayShortcut, syncBpmOverlay, unregisterOverlayShortcut } from "./bpm-overlay";
 import { listenForCallback } from "./callback-server";
+import { CallbackError } from "../shared/errors";
+import { parseOAuthRedirect } from "../shared/oauth";
+import type { CallbackWait } from "./contracts";
 import { WidgetController } from "./controller";
 import { createWindowsProtector } from "./dpapi";
 import { createSecureStores } from "./secure-store";
@@ -29,8 +36,10 @@ if (screenshotPath) {
   app.commandLine.appendSwitch("no-sandbox");
 }
 
-app.setName("WHOOP Widget");
-app.setAppUserModelId("com.whoopwidget.desktop");
+app.setName("Strap Stats");
+// Keep the existing data folder so a PC that already signed in does not lose its tokens.
+app.setPath("userData", path.join(app.getPath("appData"), "WHOOP Widget"));
+app.setAppUserModelId(APP_USER_MODEL_ID);
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -42,22 +51,75 @@ let moveTimer: NodeJS.Timeout | null = null;
 let syncShare: () => Promise<void> = async () => {};
 let beforeRefresh: () => Promise<void> = async () => {};
 let closeShareWatch: () => void = () => {};
+let deliverProtocol: (url: string) => void = () => {};
+
+function listenForProtocol(expectedState: string): Promise<CallbackWait> {
+  const timeoutMs = 3 * 60 * 1000;
+  let cancel = () => {};
+  const result = new Promise<{ code: string }>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      deliverProtocol = () => {};
+      reject(new CallbackError("WHOOP sign-in timed out. Try Connect again."));
+    }, timeoutMs);
+    cancel = () => {
+      clearTimeout(timer);
+      deliverProtocol = () => {};
+      reject(new CallbackError("WHOOP sign-in was cancelled."));
+    };
+    deliverProtocol = (url) => {
+      clearTimeout(timer);
+      deliverProtocol = () => {};
+      try {
+        resolve(parseOAuthRedirect(url, expectedState));
+      } catch (error) {
+        reject(error);
+      }
+    };
+  });
+  return Promise.resolve({ port: 0, result, cancel });
+}
+
+function enableAutostartOnce(userData: string): void {
+  if (!app.isPackaged || process.platform !== "win32" || process.windowsStore) return;
+  var renamed = path.join(userData, "login-item-strap-stats");
+  if (fs.existsSync(renamed)) return;
+  fs.mkdirSync(userData, { recursive: true });
+  app.setLoginItemSettings({ openAtLogin: false, name: "WHOOP Widget" });
+  app.setLoginItemSettings({ openAtLogin: true, name: "Strap Stats" });
+  fs.writeFileSync(path.join(userData, "login-item-initialized"), "1\n");
+  fs.writeFileSync(renamed, "1\n");
+}
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    win?.show();
-    win?.focus();
+  app.on("second-instance", (_event, argv) => {
+    const url = argv.find((arg) => arg.startsWith(`${STORE_PROTOCOL}:`));
+    if (url) deliverProtocol(url);
+    revealWindow();
   });
   app.whenReady().then(() => {
     void start();
   });
 }
 
+function installAppMenu(): void {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: "File",
+        submenu: [{ label: "Quit", accelerator: "CommandOrControl+Q", click: () => quitApp() }],
+      },
+    ]),
+  );
+}
+
 async function start(): Promise<void> {
+  installAppMenu();
   const userData = app.getPath("userData");
+  startAppLog(userData);
+  enableAutostartOnce(userData);
   const settingsStore = new SettingsStore(path.join(userData, "settings.json"));
   const secure = createSecureStores(path.join(userData, "secrets"));
   const share: WidgetShare | null =
@@ -71,8 +133,11 @@ async function start(): Promise<void> {
         generationFile: path.join(userData, "secrets", "token-generation.json"),
       })
     : secure.tokens;
+  const storeSignIn = process.platform === "win32" && process.windowsStore === true;
+  const redirectUri = storeSignIn ? STORE_REDIRECT_URI : REDIRECT_URI;
   const session = new WhoopSession({
     tokens,
+    redirectUri,
     exclusive: share ? (run) => share.exclusive(run) : undefined,
     credentials: async () => {
       const settings = settingsStore.load();
@@ -87,13 +152,16 @@ async function start(): Promise<void> {
     session,
     client: new WhoopClient(session),
     openBrowser: (url) => shell.openExternal(url),
+    redirectUri,
     listenForCallback: (expectedState) =>
-      listenForCallback({
-        port: CALLBACK_PORT,
-        expectedState,
-        timeoutMs: 3 * 60 * 1000,
-        bindIpv6: true,
-      }),
+      storeSignIn
+        ? listenForProtocol(expectedState)
+        : listenForCallback({
+            port: CALLBACK_PORT,
+            expectedState,
+            timeoutMs: 3 * 60 * 1000,
+            bindIpv6: true,
+          }),
   });
 
   await controller.init();
@@ -137,7 +205,17 @@ async function start(): Promise<void> {
     }
   };
   controller.onChange = (state) => publish(state, controller);
+  electronSession.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(true);
+  });
   createWindow(controller);
+  createBpmOverlay({
+    controller,
+    screenshot: screenshotPath != null,
+    isQuitting: () => quitting,
+    getState: () => latestState,
+  });
+  attachBluetoothPicker();
   createTray(controller);
   publish(controller.getState(), controller);
   wireIpc(controller);
@@ -156,28 +234,29 @@ async function start(): Promise<void> {
 
 function createWindow(controller: WidgetController): void {
   const settings = controller.getSettings();
-  const position = initialPosition(settings.windowX, settings.windowY);
+  const frame = initialFrame(settings);
+  lastNormal = frame.rect;
+  const workArea = screen.getPrimaryDisplay().workArea;
   win = new BrowserWindow({
-    width: WINDOW_WIDTH,
-    height: WINDOW_HEIGHT,
-    minWidth: WINDOW_WIDTH,
-    maxWidth: WINDOW_WIDTH,
-    minHeight: WINDOW_HEIGHT,
-    maxHeight: WINDOW_HEIGHT,
-    x: position.x,
-    y: position.y,
+    width: frame.rect.width,
+    height: frame.rect.height,
+    minWidth: Math.min(WINDOW_MIN_WIDTH, workArea.width),
+    minHeight: Math.min(WINDOW_MIN_HEIGHT, workArea.height),
+    x: frame.rect.x,
+    y: frame.rect.y,
     useContentSize: true,
     show: false,
+    transparent: true,
     frame: false,
-    thickFrame: false,
+    thickFrame: true,
     roundedCorners: true,
-    resizable: false,
-    maximizable: false,
+    resizable: true,
+    maximizable: true,
     fullscreenable: false,
-    minimizable: false,
-    skipTaskbar: true,
+    minimizable: true,
+    skipTaskbar: false,
     alwaysOnTop: settings.alwaysOnTop,
-    backgroundColor: "#07080a",
+    backgroundColor: "#00000000",
     autoHideMenuBar: true,
     hasShadow: false,
     icon: path.join(__dirname, "../assets/icon.png"),
@@ -191,24 +270,33 @@ function createWindow(controller: WidgetController): void {
   });
 
   win.setMenuBarVisibility(false);
+  if (process.platform === "win32") {
+    const icon = path.join(__dirname, "../assets/icon.ico");
+    const command = app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${app.getAppPath()}"`;
+    win.setAppDetails({
+      appId: APP_USER_MODEL_ID,
+      appIconPath: fs.existsSync(icon) ? icon : undefined,
+      relaunchCommand: command,
+      relaunchDisplayName: "Strap Stats",
+    });
+  }
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (event) => event.preventDefault());
 
-  win.on("moved", () => {
+  const saveFrame = () => {
     if (moveTimer) clearTimeout(moveTimer);
-    moveTimer = setTimeout(() => {
-      if (!win) return;
-      const [x, y] = win.getPosition();
-      controller.setWindowPosition(x, y);
-    }, 250);
-  });
+    moveTimer = setTimeout(() => rememberWindow(controller), 200);
+  };
+  win.on("moved", saveFrame);
+  win.on("resized", saveFrame);
+  win.on("maximize", () => rememberWindow(controller));
+  win.on("unmaximize", () => rememberWindow(controller));
+  if (frame.maximized) win.maximize();
 
   win.on("close", (event) => {
-    if (quitting || screenshotPath || !tray) return;
+    if (quitting || screenshotPath) return;
     event.preventDefault();
-    win?.hide();
-    showTrayHint(controller);
-    publish(controller.getState(), controller);
+    win?.minimize();
   });
 
   win.on("show", () => {
@@ -221,15 +309,84 @@ function createWindow(controller: WidgetController): void {
   if (process.env.WHOOP_DEVTOOLS === "1" && !screenshotPath) {
     win.webContents.openDevTools({ mode: "detach" });
   }
+  if (screenshotPath) {
+    win.webContents.on("console-message", (event) => {
+      console.error(`[renderer] ${event.message}`);
+    });
+  }
 
   void win.loadFile(path.join(__dirname, "../renderer/index.html"));
 }
 
-function initialPosition(x: number | null, y: number | null): { x: number; y: number } {
-  const size = { width: WINDOW_WIDTH, height: WINDOW_HEIGHT };
+function initialFrame(settings: ReturnType<WidgetController["getSettings"]>): { rect: Rect; maximized: boolean } {
   const areas = screen.getAllDisplays().map((display) => display.workArea);
-  if (x != null && y != null && positionIsVisible(x, y, areas)) return { x, y };
-  return defaultWindowPosition(screen.getPrimaryDisplay().workArea, size);
+  const primary = screen.getPrimaryDisplay().workArea;
+  return {
+    rect: restoreWindowRect(
+      {
+        x: settings.windowX,
+        y: settings.windowY,
+        width: settings.windowWidth,
+        height: settings.windowHeight,
+      },
+      areas,
+      primary,
+      { width: WINDOW_WIDTH, height: WINDOW_HEIGHT },
+      { width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT },
+    ),
+    maximized: settings.windowMaximized,
+  };
+}
+
+let lastNormal: Rect = { x: 0, y: 0, width: WINDOW_WIDTH, height: WINDOW_HEIGHT };
+let resizeDrag: { edge: ResizeEdge; startX: number; startY: number; bounds: Rect } | null = null;
+
+function rememberWindow(controller: WidgetController): void {
+  if (!win || win.isDestroyed() || screenshotPath) return;
+  const maximized = win.isMaximized();
+  if (!maximized) {
+    const bounds = win.getContentBounds();
+    lastNormal = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+  }
+  controller.setWindowPosition(lastNormal.x, lastNormal.y, {
+    width: lastNormal.width,
+    height: lastNormal.height,
+    maximized,
+  });
+}
+
+function readResizeGesture(value: unknown): ResizeGesture | null {
+  if (!isRecord(value)) return null;
+  if (value.phase !== "start" && value.phase !== "move" && value.phase !== "end") return null;
+  if (typeof value.edge !== "string" || !isResizeEdge(value.edge)) return null;
+  if (typeof value.x !== "number" || typeof value.y !== "number") return null;
+  if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) return null;
+  return { phase: value.phase, edge: value.edge, x: value.x, y: value.y };
+}
+
+function onResizeGesture(controller: WidgetController, gesture: ResizeGesture): void {
+  if (!win || win.isDestroyed()) return;
+  if (gesture.phase === "end") {
+    resizeDrag = null;
+    rememberWindow(controller);
+    return;
+  }
+  if (gesture.phase === "start") {
+    if (win.isMaximized()) win.unmaximize();
+    const bounds = win.getContentBounds();
+    resizeDrag = { edge: gesture.edge, startX: gesture.x, startY: gesture.y, bounds };
+    return;
+  }
+  if (!resizeDrag || resizeDrag.edge !== gesture.edge) return;
+  const [minWidth, minHeight] = win.getMinimumSize();
+  const next = resizeBounds(
+    resizeDrag.bounds,
+    gesture.x - resizeDrag.startX,
+    gesture.y - resizeDrag.startY,
+    resizeDrag.edge,
+    { width: minWidth, height: minHeight },
+  );
+  win.setContentBounds(next);
 }
 
 function createTray(controller: WidgetController): void {
@@ -237,7 +394,7 @@ function createTray(controller: WidgetController): void {
     const image = nativeImage.createFromPath(path.join(__dirname, "../assets/tray.png"));
     if (image.isEmpty()) return;
     tray = new Tray(image.resize({ width: 32, height: 32 }));
-    tray.setToolTip("WHOOP Widget");
+    tray.setToolTip("Strap Stats");
     tray.on("click", () => {
       win?.show();
       win?.focus();
@@ -267,7 +424,16 @@ function applyPresence(state: AppState): void {
 
 function watchPresence(controller: WidgetController): void {
   if (screenshotPath) return;
+  const refreshAfter = (reason: string) => {
+    appLog(`refresh on ${reason}`);
+    void controller.refresh().catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : "unknown";
+      appLog(`refresh on ${reason} failed ${message}`);
+    });
+  };
+  powerMonitor.on("resume", () => refreshAfter("resume"));
   powerMonitor.on("unlock-screen", () => {
+    refreshAfter("unlock-screen");
     const state = controller.getState();
     if (!state.showOnLockScreen || !win || win.isDestroyed()) return;
     win.show();
@@ -289,32 +455,33 @@ function publish(state: AppState, controller: WidgetController): void {
   latestState = state;
   applyPresence(state);
   for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) window.webContents.send(CHANNELS.stateEvent, state);
+    if (window.isDestroyed() || window === bpmOverlayWindow()) continue;
+    window.webContents.send(CHANNELS.stateEvent, state);
   }
+  syncBpmOverlay(state);
   arm(state.refreshIntervalMinutes, controller);
   void syncShare();
   if (!tray || !win) return;
   const recovery = roundRecovery(state.dashboard.recovery);
-  tray.setToolTip(recovery == null ? "WHOOP Widget" : `WHOOP Widget · Recovery ${recovery}%`);
+  tray.setToolTip(recovery == null ? "Strap Stats" : `Strap Stats · Recovery ${recovery}%`);
   tray.setContextMenu(
     buildTrayMenu({
       visible: win.isVisible(),
       alwaysOnTop: state.alwaysOnTop,
+      opacity: state.opacity,
       aboveFullscreen: state.aboveFullscreen,
       showOnScreensaver: state.showOnScreensaver,
       showOnLockScreen: state.showOnLockScreen,
       everyDesktop: state.everyDesktop,
       demoMode: state.demoMode,
-      onToggleVisible: () => {
-        if (!win) return;
-        if (win.isVisible()) win.hide();
-        else {
-          win.show();
-          win.focus();
-        }
-      },
+      overlayEnabled: state.overlayEnabled,
+      overlayClickThrough: state.overlayClickThrough,
+      onToggleVisible: () => revealWindow(),
       onAlwaysOnTop: (value) => {
         void controller.setAlwaysOnTop(value);
+      },
+      onOpacity: (percent) => {
+        void controller.setOpacity(percent);
       },
       onPresence: (key, value) => {
         void controller.setPresence({ [key]: value });
@@ -325,15 +492,17 @@ function publish(state: AppState, controller: WidgetController): void {
       onDemoMode: (value) => {
         void controller.setDemoMode(value);
       },
+      onOverlay: (value) => {
+        controller.setOverlayEnabled(value);
+      },
+      onOverlayClickThrough: (value) => {
+        controller.setOverlayClickThrough(value);
+      },
       onSettings: () => {
-        win?.show();
-        win?.focus();
+        revealWindow();
         win?.webContents.send(CHANNELS.openSettingsEvent);
       },
-      onQuit: () => {
-        quitting = true;
-        app.quit();
-      },
+      onQuit: () => quitApp(),
     }),
   );
 }
@@ -347,19 +516,52 @@ function arm(minutes: number, controller: WidgetController): void {
   }, minutes * 60_000);
 }
 
-function showTrayHint(controller: WidgetController): void {
-  if (process.platform !== "win32" || !tray) return;
-  if (!controller.consumeTrayHint()) return;
-  tray.displayBalloon({
-    title: "WHOOP Widget",
-    content: "The widget is still running in the system tray. Right-click the icon to quit.",
+function revealWindow(): void {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function quitApp(): void {
+  quitting = true;
+  app.quit();
+}
+
+let bluetoothCallback: ((deviceId: string) => void) | null = null;
+
+function attachBluetoothPicker(): void {
+  if (!win) return;
+  win.webContents.on("select-bluetooth-device", (event, devices, callback) => {
+    event.preventDefault();
+    bluetoothCallback = callback;
+    const list = devices.map((device) => ({
+      id: device.deviceId,
+      name: device.deviceName || "Unknown strap",
+    }));
+    win?.webContents.send(CHANNELS.bluetoothDevices, list);
   });
+}
+
+function chooseBluetooth(id: string): void {
+  const callback = bluetoothCallback;
+  bluetoothCallback = null;
+  callback?.(id);
+}
+
+function cancelBluetooth(): void {
+  const callback = bluetoothCallback;
+  bluetoothCallback = null;
+  callback?.("");
 }
 
 function wireIpc(controller: WidgetController): void {
   ipcMain.handle(CHANNELS.getState, () => controller.getState());
   ipcMain.handle(CHANNELS.refresh, () => controller.refresh());
   ipcMain.handle(CHANNELS.alwaysOnTop, (_event, value: unknown) => controller.setAlwaysOnTop(value === true));
+  ipcMain.handle(CHANNELS.opacity, (_event, value: unknown) =>
+    controller.setOpacity(typeof value === "number" ? value : Number(value)),
+  );
   ipcMain.handle(CHANNELS.presence, (_event, patch: unknown) => controller.setPresence(patch));
   ipcMain.handle(CHANNELS.demoMode, (_event, value: unknown) => controller.setDemoMode(value === true));
   ipcMain.handle(CHANNELS.interval, (_event, value: unknown) =>
@@ -373,9 +575,39 @@ function wireIpc(controller: WidgetController): void {
   ipcMain.handle(CHANNELS.connect, () => controller.connect());
   ipcMain.handle(CHANNELS.disconnect, () => controller.disconnect());
   ipcMain.handle(CHANNELS.hide, () => {
-    win?.hide();
-    showTrayHint(controller);
+    if (!win || win.isDestroyed() || win.isMinimized()) return;
+    win.minimize();
   });
+  ipcMain.on(CHANNELS.resize, (_event, payload: unknown) => {
+    const gesture = readResizeGesture(payload);
+    if (gesture) onResizeGesture(controller, gesture);
+  });
+  ipcMain.on(CHANNELS.maximize, () => {
+    if (!win || win.isDestroyed()) return;
+    if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+  });
+  ipcMain.handle(CHANNELS.heartRateDevice, (_event, payload: unknown) => {
+    const id = isRecord(payload) && (typeof payload.id === "string" || payload.id === null) ? payload.id : null;
+    const name = isRecord(payload) && typeof payload.name === "string" ? payload.name : null;
+    return controller.setHeartRateDevice(typeof id === "string" ? id : null, name);
+  });
+  ipcMain.handle(CHANNELS.overlayEnabled, (_event, value: unknown) => controller.setOverlayEnabled(value === true));
+  ipcMain.handle(CHANNELS.overlayOpacity, (_event, value: unknown) =>
+    controller.setOverlayOpacity(typeof value === "number" ? value : Number(value)),
+  );
+  ipcMain.handle(CHANNELS.overlayClickThrough, (_event, value: unknown) => controller.setOverlayClickThrough(value === true));
+  ipcMain.handle(CHANNELS.overlayShortcut, (_event, value: unknown) => {
+    const shortcut = normalizeShortcut(value);
+    if (!registerOverlayShortcut(shortcut)) {
+      return { ok: false, message: "That shortcut is already used or isn't valid.", state: controller.getState() };
+    }
+    return { ok: true, message: null, state: controller.setOverlayShortcut(shortcut) };
+  });
+  ipcMain.on(CHANNELS.bluetoothChoose, (_event, id: unknown) => {
+    if (typeof id === "string") chooseBluetooth(id);
+  });
+  ipcMain.on(CHANNELS.bluetoothCancel, () => cancelBluetooth());
   ipcMain.handle(CHANNELS.copyText, (_event, value: unknown) => {
     if (typeof value === "string") clipboard.writeText(value.slice(0, 500));
   });
@@ -403,15 +635,117 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     await delay(250);
     const dest = path.resolve(destArg);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const settings = document.getElementById("settings");
+        const dashboard = document.getElementById("dashboard");
+        if (settings) settings.hidden = true;
+        if (dashboard) dashboard.hidden = false;
+        return "ok";
+      })()
+    `);
+    window.setContentSize(380, 680);
+    await delay(150);
+    const scrollInfo = await window.webContents.executeJavaScript(`
+      (() => {
+        const dashboard = document.getElementById("dashboard");
+        const launch = document.getElementById("healthBtn");
+        const health = document.getElementById("health");
+        if (launch) launch.hidden = false;
+        if (health) health.hidden = true;
+        if (dashboard) dashboard.scrollTop = 0;
+        return dashboard ? dashboard.scrollHeight + " " + dashboard.clientHeight : "missing";
+      })()
+    `);
+    console.error("[whoop-widget] dashboard scroll", scrollInfo);
     fs.writeFileSync(dest, (await window.webContents.capturePage()).toPNG());
-    await window.webContents.executeJavaScript(`document.getElementById("settingsBtn")?.click()`);
+    await window.webContents.executeJavaScript(`
+      (() => {
+        document.getElementById("sleepGauge")?.click();
+        const view = document.getElementById("sleepView");
+        if (view) view.scrollTop = 0;
+        return "ok";
+      })()
+    `);
+    window.setContentSize(400, 980);
+    await delay(250);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-sleep.png"), (await window.webContents.capturePage()).toPNG());
+    window.setContentSize(380, 680);
+    await window.webContents.executeJavaScript(`
+      (() => {
+        document.getElementById("sleepBack")?.click();
+        return "ok";
+      })()
+    `);
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const dashboard = document.getElementById("dashboard");
+        if (dashboard) dashboard.scrollTop = dashboard.scrollHeight;
+        return "ok";
+      })()
+    `);
+    await delay(150);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-dashboard-bottom.png"), (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const dashboard = document.getElementById("dashboard");
+        if (dashboard) dashboard.scrollTop = 0;
+        return "ok";
+      })()
+    `);
+    await window.webContents.executeJavaScript(`
+      const slider = document.getElementById("opacitySlider");
+      if (slider instanceof HTMLInputElement) {
+        slider.value = "50";
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      "ok"
+    `);
+    await delay(400);
+    const fadedDest = path.join(path.dirname(dest), "whoop-widget-50.png");
+    fs.writeFileSync(fadedDest, (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const settings = document.getElementById("settings");
+        const dashboard = document.getElementById("dashboard");
+        if (dashboard) dashboard.hidden = true;
+        if (settings) settings.hidden = false;
+        const slider = document.getElementById("opacitySlider");
+        if (slider) slider.scrollIntoView();
+        return "ok";
+      })()
+    `);
     await delay(150);
     const settingsDest = path.join(path.dirname(dest), "whoop-widget-settings.png");
     fs.writeFileSync(settingsDest, (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const settings = document.getElementById("settings");
+        const dashboard = document.getElementById("dashboard");
+        const health = document.getElementById("health");
+        const launch = document.getElementById("healthBtn");
+        if (settings) settings.hidden = true;
+        if (dashboard) dashboard.hidden = true;
+        if (launch) launch.hidden = true;
+        if (health) health.hidden = false;
+        return "ok";
+      })()
+    `);
+    window.setContentSize(420, 980);
+    await delay(250);
+    const healthDest = path.join(path.dirname(dest), "whoop-widget-health.png");
+    fs.writeFileSync(healthDest, (await window.webContents.capturePage()).toPNG());
+    const overlay = bpmOverlayWindow();
+    if (overlay && !overlay.isDestroyed()) {
+      overlay.showInactive();
+      await delay(400);
+      const overlayDest = path.join(path.dirname(dest), "whoop-widget-overlay.png");
+      fs.writeFileSync(overlayDest, (await overlay.webContents.capturePage()).toPNG());
+    }
     quitting = true;
     app.exit(0);
-  } catch {
-    console.error("[whoop-widget] Screenshot failed.");
+  } catch (error) {
+    console.error("[whoop-widget] Screenshot failed.", error);
     quitting = true;
     app.exit(1);
   }
@@ -429,6 +763,7 @@ function readArg(flag: string): string | null {
 
 app.on("before-quit", () => {
   quitting = true;
+  unregisterOverlayShortcut();
   if (timer) clearInterval(timer);
   closeShareWatch();
 });
@@ -438,5 +773,5 @@ app.on("window-all-closed", () => {
 });
 
 app.on("activate", () => {
-  win?.show();
+  revealWindow();
 });

@@ -14,6 +14,7 @@ export interface WhoopSessionOptions {
   now?: () => number;
   /** Held across a token refresh so the lock screen provider cannot rotate the same refresh token. Reentrant on the same call. */
   exclusive?: <T>(run: () => Promise<T>) => Promise<T>;
+  redirectUri?: string;
 }
 
 export class WhoopSession implements AuthSession {
@@ -22,6 +23,7 @@ export class WhoopSession implements AuthSession {
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
   private readonly exclusive: <T>(run: () => Promise<T>) => Promise<T>;
+  private readonly redirectUri: string;
   private inFlight: Promise<TokenSet> | null = null;
 
   constructor(options: WhoopSessionOptions) {
@@ -30,6 +32,7 @@ export class WhoopSession implements AuthSession {
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.now = options.now ?? (() => Date.now());
     this.exclusive = options.exclusive ?? ((run) => run());
+    this.redirectUri = options.redirectUri ?? REDIRECT_URI;
   }
 
   async hasTokens(): Promise<boolean> {
@@ -55,7 +58,7 @@ export class WhoopSession implements AuthSession {
           code,
           clientId: creds.clientId,
           clientSecret: creds.clientSecret,
-          redirectUri: REDIRECT_URI,
+          redirectUri: this.redirectUri,
         }),
       ),
     );
@@ -96,7 +99,7 @@ export class WhoopSession implements AuthSession {
   private async refresh(): Promise<TokenSet> {
     return this.exclusive(async () => {
       const current = await this.tokens.load();
-      if (!current) throw new AuthError("Connect WHOOP in Settings.");
+      if (!current) throw new AuthError("Connect your account in Settings.");
       const creds = await this.requireCredentials();
       return this.postToken(
         refreshTokenBody({

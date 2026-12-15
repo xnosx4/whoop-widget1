@@ -1,0 +1,8 @@
+{
+  "packageName": "REPLACE_WITH_PARTNER_CENTER_PACKAGE_NAME",
+  "publisher": "CN=REPLACE_WITH_PARTNER_CENTER_PUBLISHER",
+  "publisherDisplayName": "REPLACE_WITH_PUBLISHER_DISPLAY_NAME",
+  "displayName": "Strap Stats",
+  "protocolScheme": "strapstats",
+  "version": "1.0.9.0"
+}

@@ -9,7 +9,7 @@ const SUCCESS_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>WHOOP Widget</title>
+  <title>Strap Stats</title>
   <style>
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0d10; color: #f4f6f8; font-family: "Segoe UI", sans-serif; }
     main { max-width: 28rem; padding: 2rem; text-align: center; }
@@ -19,7 +19,7 @@ const SUCCESS_HTML = `<!DOCTYPE html>
 </head>
 <body>
   <main>
-    <h1>WHOOP WIDGET</h1>
+    <h1>STRAP STATS</h1>
     <p>You're connected. You can close this tab and return to the widget.</p>
   </main>
 </body>
@@ -29,7 +29,7 @@ const ERROR_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>WHOOP Widget</title>
+  <title>Strap Stats</title>
   <style>
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0d10; color: #f4f6f8; font-family: "Segoe UI", sans-serif; }
     main { max-width: 28rem; padding: 2rem; text-align: center; }
@@ -39,8 +39,8 @@ const ERROR_HTML = `<!DOCTYPE html>
 </head>
 <body>
   <main>
-    <h1>WHOOP WIDGET</h1>
-    <p>Sign-in didn't finish. Close this tab and try Connect WHOOP again.</p>
+    <h1>STRAP STATS</h1>
+    <p>Sign-in didn't finish. Close this tab and try Connect account again.</p>
   </main>
 </body>
 </html>`;
@@ -154,7 +154,7 @@ export async function listenForCallback(options: {
     const code = url.searchParams.get("code");
 
     if (oauthError) {
-      reply(res, 400, ERROR_HTML, () => fail(new CallbackError("WHOOP did not grant access. Try Connect WHOOP again.")));
+      reply(res, 400, ERROR_HTML, () => fail(new CallbackError("WHOOP did not grant access. Try Connect account again.")));
       return;
     }
     if (!statesMatch(options.expectedState, state)) {
@@ -178,7 +178,7 @@ export async function listenForCallback(options: {
     if (errno.code === "EADDRINUSE") {
       const shown = options.port === 0 ? 8765 : options.port;
       throw new CallbackError(
-        `Port ${shown} is already in use. Close the other program using it, then try Connect WHOOP again.`,
+        `Port ${shown} is already in use. Close the other program using it, then try Connect account again.`,
       );
     }
     throw new CallbackError("Couldn't start the local sign-in page.");
@@ -197,7 +197,7 @@ export async function listenForCallback(options: {
   }
 
   timer = setTimeout(() => {
-    fail(new CallbackError("Sign-in timed out. Try Connect WHOOP again."));
+    fail(new CallbackError("Sign-in timed out. Try Connect account again."));
   }, options.timeoutMs);
 
   return {

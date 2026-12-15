@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'" />
+    <title>Live BPM</title>
+    <link rel="stylesheet" href="./overlay.css" />
+  </head>
+  <body>
+    <div id="card" class="card disconnected">
+      <div class="face">
+        <svg id="heart" class="heart" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 19.2c-4.4-2.7-6.6-5.4-6.6-8.2A3.4 3.4 0 0 1 12 8.5a3.4 3.4 0 0 1 6.6 2.5c0 2.8-2.2 5.5-6.6 8.2z" />
+        </svg>
+        <div>
+          <div id="bpm" class="bpm">--</div>
+          <div id="label" class="label">Disconnected</div>
+        </div>
+      </div>
+      <div id="sub" class="sub"></div>
+      <div class="tools">
+        <button type="button" id="lockBtn" title="Pass clicks through. Turn this off from the tray or Settings.">Lock</button>
+        <input id="opacity" type="range" min="20" max="100" value="100" aria-label="Overlay opacity" />
+      </div>
+      <div class="resize-handle" data-edge="n"></div>
+      <div class="resize-handle" data-edge="s"></div>
+      <div class="resize-handle" data-edge="e"></div>
+      <div class="resize-handle" data-edge="w"></div>
+      <div class="resize-handle" data-edge="nw"></div>
+      <div class="resize-handle" data-edge="ne"></div>
+      <div class="resize-handle" data-edge="sw"></div>
+      <div class="resize-handle" data-edge="se"></div>
+    </div>
+    <script src="./overlay.js"></script>
+  </body>
+</html>

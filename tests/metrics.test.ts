@@ -4,6 +4,7 @@ import { DEMO_METRICS } from "../src/shared/dashboard";
 import {
   formatPercent,
   formatRespiratory,
+  formatLocalWhen,
   formatSleepDuration,
   formatStrain,
   formatUpdated,
@@ -42,6 +43,16 @@ test("strain, sleep, and calories format for the widget", () => {
   assert.equal(formatSleepDuration(null), "—");
   assert.equal(formatSleepDuration(-1), "—");
   assert.equal(formatSleepDuration((7 * 60 + 42) * 60 * 1000), "7h 42m");
+  assert.equal(formatLocalWhen(null), null);
+  const local = new Date("2026-12-15T06:19:00.000Z");
+  const when = formatLocalWhen("2026-12-15T06:19:00.000Z");
+  const hours = local.getHours() % 12 || 12;
+  const minutes = String(local.getMinutes()).padStart(2, "0");
+  const ampm = local.getHours() >= 12 ? "PM" : "AM";
+  assert.ok(when);
+  assert.equal(when.text.includes("UTC"), false);
+  assert.equal(when.text.includes("ended"), false);
+  assert.ok(when.text.includes(`${hours}:${minutes} ${ampm}`));
   assert.equal(formatPercent(91.2), "91%");
   assert.equal(formatWhole(31.8), "32");
   assert.equal(formatRespiratory(14.84), "14.8");
@@ -135,6 +146,8 @@ test("API records map onto today's metrics and skip naps", () => {
   assert.equal(metrics.calibrating, false);
   assert.equal(metrics.pending, false);
   assert.equal(metrics.steps, 8234);
+  assert.equal(metrics.averageHeartRate, 68);
+  assert.equal(metrics.maxHeartRate, 141);
   assert.equal("email" in metrics, false);
 });
 
@@ -150,4 +163,118 @@ test("pending and unscorable activities do not invent scores", () => {
   assert.equal(pending.pending, true);
   assert.equal(pending.profileName, null);
   assert.equal(pending.steps, null);
+});
+
+test("a naps-first page keeps the newest scored night", () => {
+  const metrics = mapWhoopPayload({
+    recovery: { records: [] },
+    sleep: {
+      records: [
+        {
+          id: "nap-new",
+          nap: true,
+          end: "2026-12-15T09:00:00.000Z",
+          score_state: "SCORED",
+          score: { sleep_performance_percentage: 1 },
+        },
+        {
+          id: "old-night",
+          nap: false,
+          end: "2026-12-13T06:00:00.000Z",
+          score_state: "SCORED",
+          score: { sleep_performance_percentage: 70 },
+        },
+        {
+          id: "night",
+          nap: false,
+          end: "2026-12-14T06:40:00.000Z",
+          score_state: "SCORED",
+          score: { sleep_performance_percentage: 91 },
+        },
+      ],
+    },
+  });
+  assert.equal(metrics.sleepId, "night");
+  assert.equal(metrics.sleepStart, null);
+  assert.equal(metrics.sleepEnd, "2026-12-14T06:40:00.000Z");
+  assert.equal(metrics.sleepPerformance, 91);
+  assert.equal(metrics.pending, false);
+});
+
+test("a pending-first page shows the pending sleep and skips unscorable rows", () => {
+  const metrics = mapWhoopPayload({
+    recovery: null,
+    sleep: {
+      records: [
+        {
+          id: "unscorable",
+          nap: false,
+          end: "2026-12-15T08:00:00.000Z",
+          score_state: "UNSCORABLE",
+          score: { sleep_performance_percentage: 1 },
+        },
+        { id: "today", nap: false, end: "2026-12-15T07:00:00.000Z", score_state: "PENDING_SCORE" },
+        {
+          id: "yesterday",
+          nap: false,
+          end: "2026-12-14T06:00:00.000Z",
+          score_state: "SCORED",
+          score: { sleep_performance_percentage: 88 },
+        },
+      ],
+    },
+  });
+  assert.equal(metrics.sleepId, "today");
+  assert.equal(metrics.sleepEnd, "2026-12-15T07:00:00.000Z");
+  assert.equal(metrics.pending, true);
+  assert.equal(metrics.sleepPerformance, null);
+});
+
+test("the recovery sleep_id is the sleep behind today's recovery", () => {
+  const metrics = mapWhoopPayload({
+    recovery: {
+      records: [{ sleep_id: "night", score_state: "SCORED", score: { recovery_score: 18 } }],
+    },
+    sleep: {
+      records: [
+        {
+          id: "nap",
+          nap: true,
+          end: "2026-12-15T10:00:00.000Z",
+          score_state: "SCORED",
+          score: { sleep_performance_percentage: 1 },
+        },
+        {
+          id: "night",
+          nap: false,
+          start: "2026-12-14T23:00:00.000Z",
+          end: "2026-12-15T06:19:00.000Z",
+          score_state: "SCORED",
+          score: { sleep_performance_percentage: 64, respiratory_rate: 15 },
+        },
+      ],
+    },
+  });
+  assert.equal(metrics.recovery, 18);
+  assert.equal(metrics.sleepId, "night");
+  assert.equal(metrics.sleepStart, "2026-12-14T23:00:00.000Z");
+  assert.equal(metrics.sleepEnd, "2026-12-15T06:19:00.000Z");
+  assert.equal(metrics.sleepPerformance, 64);
+  assert.equal(metrics.pending, false);
+
+  const fetched = mapWhoopPayload({
+    recovery: {
+      records: [{ sleep_id: "night", score_state: "SCORED", score: { recovery_score: 18 } }],
+    },
+    sleep: {
+      id: "night",
+      nap: false,
+      start: "2026-12-14T23:00:00.000Z",
+      end: "2026-12-15T06:19:00.000Z",
+      score_state: "SCORED",
+      score: { sleep_performance_percentage: 64 },
+    },
+  });
+  assert.equal(fetched.sleepId, "night");
+  assert.equal(fetched.sleepPerformance, 64);
 });

@@ -12,6 +12,9 @@ export const WHOOP_SCOPES = [
 ] as const;
 
 export const REDIRECT_URI = "http://localhost:8765/callback";
+/** Store packages cannot accept a browser connection on localhost. This redirect is registered on the package instead. */
+export const STORE_PROTOCOL = "strapstats";
+export const STORE_REDIRECT_URI = "strapstats://oauth/callback";
 export const CALLBACK_PORT = 8765;
 export const CALLBACK_PATH = "/callback";
 export const AUTH_URL = "https://api.prod.whoop.com/oauth/oauth2/auth";
@@ -20,8 +23,23 @@ export const API_BASE = "https://api.prod.whoop.com/developer";
 export const DEFAULT_REFRESH_MINUTES = 15;
 export const STATE_LENGTH = 8;
 export const WINDOW_WIDTH = 380;
-export const WINDOW_HEIGHT = 632;
+export const WINDOW_HEIGHT = 680;
+export const WINDOW_MIN_WIDTH = 320;
+export const WINDOW_MIN_HEIGHT = 520;
+/** Dashboard area under the header and above the footer at the default window size. */
+export const DESIGN_DASHBOARD_HEIGHT = 550;
+export const OVERLAY_WIDTH = 220;
+export const OVERLAY_HEIGHT = 156;
+export const OVERLAY_MIN_WIDTH = 160;
+export const OVERLAY_MIN_HEIGHT = 120;
+export const DEFAULT_OVERLAY_SHORTCUT = "CommandOrControl+Shift+H";
+/** Shown in Demo Mode so the heart-rate tile and overlay can be previewed without a strap. */
+export const DEMO_LIVE_BPM = 162;
 export const USER_AGENT = "WHOOPWidget/1.0";
+/** Windows taskbar identity. Shortcuts and pinned icons must use this same id. */
+export const APP_USER_MODEL_ID = "com.strapstats.app";
+export const MIN_OPACITY = 20;
+export const MAX_OPACITY = 100;
 export const STRAIN_MAX = 21;
 export const ALLOWED_INTERVALS = [5, 15, 30, 60] as const;
 

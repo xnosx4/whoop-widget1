@@ -3,16 +3,22 @@ import { Menu, type MenuItemConstructorOptions } from "electron";
 export function buildTrayMenu(input: {
   visible: boolean;
   alwaysOnTop: boolean;
+  opacity: number;
   aboveFullscreen: boolean;
   showOnScreensaver: boolean;
   showOnLockScreen: boolean;
   everyDesktop: boolean;
   demoMode: boolean;
+  overlayEnabled: boolean;
+  overlayClickThrough: boolean;
   onToggleVisible: () => void;
   onAlwaysOnTop: (value: boolean) => void;
+  onOpacity: (percent: number) => void;
   onPresence: (key: "aboveFullscreen" | "showOnScreensaver" | "showOnLockScreen" | "everyDesktop", value: boolean) => void;
   onRefresh: () => void;
   onDemoMode: (value: boolean) => void;
+  onOverlay: (value: boolean) => void;
+  onOverlayClickThrough: (value: boolean) => void;
   onSettings: () => void;
   onQuit: () => void;
 }): Menu {
@@ -27,8 +33,17 @@ export function buildTrayMenu(input: {
     click: (item) => input.onPresence(key, item.checked),
   });
   const template: MenuItemConstructorOptions[] = [
-    { label: input.visible ? "Hide" : "Show", click: input.onToggleVisible },
+    { label: "Show", click: input.onToggleVisible },
     { type: "separator" },
+    {
+      label: "Transparency",
+      submenu: [100, 75, 50, 25].map((percent) => ({
+        label: `${percent}% solid`,
+        type: "radio" as const,
+        checked: input.opacity === percent,
+        click: () => input.onOpacity(percent),
+      })),
+    },
     {
       label: "Always on Top",
       type: "checkbox",
@@ -50,6 +65,18 @@ export function buildTrayMenu(input: {
       type: "checkbox",
       checked: input.demoMode,
       click: (item) => input.onDemoMode(item.checked),
+    },
+    {
+      label: "Live BPM overlay",
+      type: "checkbox",
+      checked: input.overlayEnabled,
+      click: (item) => input.onOverlay(item.checked),
+    },
+    {
+      label: "Overlay click-through",
+      type: "checkbox",
+      checked: input.overlayClickThrough,
+      click: (item) => input.onOverlayClickThrough(item.checked),
     },
     { type: "separator" },
     { label: "Settings", click: input.onSettings },

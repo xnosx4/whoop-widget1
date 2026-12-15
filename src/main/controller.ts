@@ -1,10 +1,13 @@
-import { REDIRECT_URI, WHOOP_SCOPES, isAllowedInterval } from "../shared/constants";
+import { MAX_OPACITY, MIN_OPACITY, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, REDIRECT_URI, WHOOP_SCOPES, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "../shared/constants";
 import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
+import { demoHealth, emptyHealth } from "../shared/health";
+import { demoSleepDetail, emptySleepDetail } from "../shared/sleep-detail";
 import { AuthError, CallbackError, OfflineError, WhoopRequestError } from "../shared/errors";
 import { buildAuthorizeUrl, createOAuthState } from "../shared/oauth";
 import { isRecord } from "../shared/parse";
-import type { PersistedSettings } from "../shared/settings";
-import type { AppState, CachedMetrics, DashboardModel } from "../shared/types";
+import { normalizeShortcut, type PersistedSettings } from "../shared/settings";
+import type { AppState, CachedMetrics, DashboardModel, HealthReport, SleepDetail } from "../shared/types";
+import { appLog } from "./app-log";
 import type { ListenForCallback, MetricsClient, SecretStore } from "./contracts";
 import type { AuthSession } from "./contracts";
 import type { SettingsStore } from "./settings-store";
@@ -16,6 +19,7 @@ export interface ControllerDeps {
   client: MetricsClient;
   openBrowser: (url: string) => Promise<void>;
   listenForCallback: ListenForCallback;
+  redirectUri?: string;
   createState?: () => string;
   now?: () => number;
 }
@@ -43,6 +47,8 @@ export class WidgetController {
   private readonly createState: () => string;
   private settings: PersistedSettings;
   private dashboard: DashboardModel;
+  private health: HealthReport = emptyHealth();
+  private sleep: SleepDetail = emptySleepDetail();
   private connected = false;
   private hasSecret = false;
   private busy = false;
@@ -60,7 +66,10 @@ export class WidgetController {
     this.hasSecret = (await this.deps.secrets.getClientSecret()) != null;
     this.connected = await this.deps.session.hasTokens();
     if (this.settings.demoMode || !this.connected) {
-      this.dashboard = demoDashboard(new Date(this.now()).toISOString());
+      const nowIso = new Date(this.now()).toISOString();
+      this.dashboard = demoDashboard(nowIso);
+      this.health = this.settings.demoMode ? demoHealth(nowIso) : emptyHealth();
+      this.sleep = this.settings.demoMode ? demoSleepDetail() : emptySleepDetail();
     } else if (this.settings.cache) {
       this.dashboard = toDashboard(this.settings.cache.metrics, {
         source: "cache",
@@ -107,23 +116,81 @@ export class WidgetController {
     this.emit();
   }
 
-  setWindowPosition(x: number, y: number): void {
+  setWindowPosition(
+    x: number,
+    y: number,
+    size?: { width?: number; height?: number; maximized?: boolean },
+  ): void {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    this.settings = this.deps.store.save({
+    const next: PersistedSettings = {
       ...this.settings,
       windowX: Math.round(x),
       windowY: Math.round(y),
-    });
-  }
-
-  consumeTrayHint(): boolean {
-    if (this.settings.sawTrayHint) return false;
-    this.settings = this.deps.store.save({ ...this.settings, sawTrayHint: true });
-    return true;
+    };
+    if (size?.width != null && Number.isFinite(size.width)) {
+      next.windowWidth = Math.min(8000, Math.max(WINDOW_MIN_WIDTH, Math.round(size.width)));
+    }
+    if (size?.height != null && Number.isFinite(size.height)) {
+      next.windowHeight = Math.min(8000, Math.max(WINDOW_MIN_HEIGHT, Math.round(size.height)));
+    }
+    if (typeof size?.maximized === "boolean") next.windowMaximized = size.maximized;
+    this.settings = this.deps.store.save(next);
   }
 
   refresh(): Promise<AppState> {
     return this.enqueue(() => this.refreshUnlocked());
+  }
+
+  setHeartRateDevice(id: string | null, name: string | null): AppState {
+    const cleanId = typeof id === "string" && id.trim().length > 0 && id.length <= 300 ? id.trim() : null;
+    const cleanName = typeof name === "string" && name.trim() ? name.trim().replace(/[\u0000-\u001F\u007F]/g, "").slice(0, 80) : null;
+    this.settings = this.deps.store.save({
+      ...this.settings,
+      heartRateDeviceId: cleanId,
+      heartRateDeviceName: cleanId ? cleanName : null,
+    });
+    return this.emit();
+  }
+
+  setOverlayEnabled(value: boolean): AppState {
+    this.settings = this.deps.store.save({ ...this.settings, overlayEnabled: value === true });
+    return this.emit();
+  }
+
+  setOverlayOpacity(value: number): AppState {
+    const opacity = Number.isFinite(value) ? Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(value))) : this.settings.overlayOpacity;
+    this.settings = this.deps.store.save({ ...this.settings, overlayOpacity: opacity });
+    return this.emit();
+  }
+
+  setOverlayClickThrough(value: boolean): AppState {
+    this.settings = this.deps.store.save({ ...this.settings, overlayClickThrough: value === true });
+    return this.emit();
+  }
+
+  setOverlayFrame(frame: { x: number; y: number; width: number; height: number }): void {
+    if (![frame.x, frame.y, frame.width, frame.height].every(Number.isFinite)) return;
+    this.settings = this.deps.store.save({
+      ...this.settings,
+      overlayX: Math.round(frame.x),
+      overlayY: Math.round(frame.y),
+      overlayWidth: Math.min(4000, Math.max(OVERLAY_MIN_WIDTH, Math.round(frame.width))),
+      overlayHeight: Math.min(4000, Math.max(OVERLAY_MIN_HEIGHT, Math.round(frame.height))),
+    });
+  }
+
+  setOverlayShortcut(value: string): AppState {
+    this.settings = this.deps.store.save({ ...this.settings, overlayShortcut: normalizeShortcut(value) });
+    return this.emit();
+  }
+
+  setOpacity(value: number): Promise<AppState> {
+    return this.enqueue(async () => {
+      const opacity = Number.isFinite(value)
+        ? Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(value)))
+        : this.settings.opacity;
+      this.settings = this.deps.store.save({ ...this.settings, opacity });
+    });
   }
 
   setAlwaysOnTop(value: boolean): Promise<AppState> {
@@ -227,7 +294,7 @@ export class WidgetController {
       const state = this.createState();
       const url = buildAuthorizeUrl({
         clientId: this.settings.clientId,
-        redirectUri: REDIRECT_URI,
+        redirectUri: this.deps.redirectUri ?? REDIRECT_URI,
         state,
         scopes: WHOOP_SCOPES,
       });
@@ -262,7 +329,10 @@ export class WidgetController {
     this.connected = false;
     this.settings = this.deps.store.save({ ...this.settings, demoMode: true, cache: null });
     this.connectionError = null;
-    this.dashboard = demoDashboard(new Date(this.now()).toISOString());
+    const nowIso = new Date(this.now()).toISOString();
+    this.dashboard = demoDashboard(nowIso);
+    this.health = demoHealth(nowIso);
+    this.sleep = demoSleepDetail();
   }
 
   private async refreshUnlocked(options?: { keepBusy?: boolean }): Promise<void> {
@@ -272,19 +342,25 @@ export class WidgetController {
     }
     try {
       if (this.settings.demoMode) {
-        this.dashboard = demoDashboard(new Date(this.now()).toISOString());
+        const nowIso = new Date(this.now()).toISOString();
+        this.dashboard = demoDashboard(nowIso);
+        this.health = demoHealth(nowIso);
+        this.sleep = demoSleepDetail();
         return;
       }
       if (!this.connected) {
         this.dashboard = toDashboard(emptyMetrics(), {
           source: "live",
           status: "error",
-          errorMessage: "Connect WHOOP in Settings, or turn Demo Mode on.",
+          errorMessage: "Connect your account in Settings, or turn Demo Mode on.",
           updatedAt: null,
         });
+        this.health = emptyHealth();
+        this.sleep = emptySleepDetail();
         return;
       }
       const metrics = await this.deps.client.loadMetrics();
+      this.sleep = this.deps.client.sleepDetail?.() ?? emptySleepDetail();
       const updatedAt = new Date(this.now()).toISOString();
       this.dashboard = toDashboard(metrics, {
         source: "live",
@@ -296,10 +372,22 @@ export class WidgetController {
         ...this.settings,
         cache: { updatedAt, metrics },
       });
+      appLog(
+        `refresh sleep ${metrics.sleepId ?? "none"} ended ${metrics.sleepEnd ?? "none"} recovery ${metrics.recovery ?? "none"}`,
+      );
+      if (this.deps.client.loadHealth) {
+        try {
+          this.health = await this.deps.client.loadHealth(updatedAt);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "unknown";
+          appLog(`health refresh failed ${message}`);
+        }
+      }
     } catch (error) {
       this.connected = await this.deps.session.hasTokens();
       const offline = error instanceof OfflineError;
       const message = dashboardErrorMessage(error, this.settings.cache != null);
+      appLog(`refresh failed ${message}`);
       if (this.settings.cache) {
         this.dashboard = toDashboard(this.settings.cache.metrics, {
           source: "cache",
@@ -323,6 +411,8 @@ export class WidgetController {
   private snapshot(): AppState {
     return {
       dashboard: this.dashboard,
+      health: this.health,
+      sleep: this.sleep,
       alwaysOnTop: this.settings.alwaysOnTop,
       aboveFullscreen: this.settings.aboveFullscreen,
       showOnScreensaver: this.settings.showOnScreensaver,
@@ -333,7 +423,14 @@ export class WidgetController {
       connected: this.connected,
       secretSaved: this.hasSecret,
       clientId: this.settings.clientId,
-      redirectUri: REDIRECT_URI,
+      opacity: this.settings.opacity,
+      heartRateDeviceId: this.settings.heartRateDeviceId,
+      heartRateDeviceName: this.settings.heartRateDeviceName,
+      overlayEnabled: this.settings.overlayEnabled,
+      overlayOpacity: this.settings.overlayOpacity,
+      overlayClickThrough: this.settings.overlayClickThrough,
+      overlayShortcut: this.settings.overlayShortcut,
+      redirectUri: this.deps.redirectUri ?? REDIRECT_URI,
       connectionError: this.connectionError,
       busy: this.busy,
     };

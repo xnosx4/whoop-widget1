@@ -1,11 +1,16 @@
-appId: com.whoopwidget.desktop
-productName: WHOOP Widget
+appId: com.strapstats.app
+productName: Strap Stats
 asar: true
 directories:
   output: release
 files:
   - dist/**/*
   - package.json
+extraResources:
+  - from: build/payload
+    to: payload
+    filter:
+      - "**/*"
 win:
   icon: assets/icon.ico
   target:
@@ -16,11 +21,11 @@ win:
       arch:
         - x64
 nsis:
-  oneClick: false
+  oneClick: true
   perMachine: false
-  allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
-  shortcutName: WHOOP Widget
-  artifactName: WHOOP-Widget-Setup-${version}.${ext}
+  shortcutName: Strap Stats
+  include: build/installer.nsh
+  artifactName: Strap-Stats-Setup-${version}.${ext}
 portable:
-  artifactName: WHOOP-Widget-${version}-portable.${ext}
+  artifactName: Strap-Stats-${version}-portable.${ext}

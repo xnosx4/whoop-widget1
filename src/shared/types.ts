@@ -19,6 +19,12 @@ export interface Metrics {
   pending: boolean;
   /** Steps in the current physiological cycle. Null when WHOOP has no step data. */
   steps: number | null;
+  sleepId: string | null;
+  sleepStart: string | null;
+  sleepEnd: string | null;
+  /** Today's cycle score. Not a live strap reading. */
+  averageHeartRate: number | null;
+  maxHeartRate: number | null;
 }
 
 export interface DashboardModel extends Metrics {
@@ -34,8 +40,64 @@ export interface CachedMetrics {
   metrics: Metrics;
 }
 
+export interface SleepStage {
+  key: "deep" | "rem" | "light" | "awake";
+  label: string;
+  durationMs: number | null;
+  percent: number | null;
+}
+
+/** The night behind the recovery the main card shows. Wake time is for this view only. */
+export interface SleepDetail {
+  available: boolean;
+  pending: boolean;
+  nap: boolean;
+  performance: number | null;
+  hoursSleptMs: number | null;
+  sleepNeededMs: number | null;
+  stages: SleepStage[];
+  efficiency: number | null;
+  consistency: number | null;
+  disturbances: number | null;
+  cycles: number | null;
+  inBedMs: number | null;
+  bedtime: string | null;
+  wake: string | null;
+  restingHeartRate: number | null;
+  hrvMs: number | null;
+  respiratoryRate: number | null;
+}
+
+export type HealthStatus = "in-range" | "out-of-range" | "unavailable" | "learning";
+
+export interface HealthReading {
+  key: "rhr" | "hrv" | "spo2" | "skinTemp" | "respiratory";
+  label: string;
+  unit: string;
+  /** Digits after the decimal point. */
+  digits: number;
+  value: number | null;
+  low: number | null;
+  high: number | null;
+  status: HealthStatus;
+}
+
+export interface HealthReport {
+  /** When the latest scored recovery was recorded. */
+  asOf: string | null;
+  /** The newest recovery is still scoring. Values are the previous scored day. */
+  pending: boolean;
+  readings: HealthReading[];
+  inRange: number;
+  judged: number;
+  /** For example "1/4 in range, SpO2 unavailable". */
+  summary: string;
+}
+
 export interface AppState {
   dashboard: DashboardModel;
+  health: HealthReport;
+  sleep: SleepDetail;
   alwaysOnTop: boolean;
   aboveFullscreen: boolean;
   showOnScreensaver: boolean;
@@ -46,6 +108,13 @@ export interface AppState {
   connected: boolean;
   secretSaved: boolean;
   clientId: string;
+  opacity: number;
+  heartRateDeviceId: string | null;
+  heartRateDeviceName: string | null;
+  overlayEnabled: boolean;
+  overlayOpacity: number;
+  overlayClickThrough: boolean;
+  overlayShortcut: string;
   redirectUri: string;
   connectionError: string | null;
   busy: boolean;

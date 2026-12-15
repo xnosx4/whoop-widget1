@@ -25,6 +25,26 @@ export function formatSleepDuration(ms: number | null): string {
   return `${hours}h ${minutes.toString().padStart(2, "0")}m`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Local clock, with the date when the reading is not from today. */
+export function formatLocalWhen(iso: string | null): { text: string; short: string } | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const hours24 = date.getHours();
+  const hours = hours24 % 12 || 12;
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const ampm = hours24 >= 12 ? "PM" : "AM";
+  const clock = `${hours}:${minutes} ${ampm}`;
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+  if (sameDay) return { text: clock, short: clock };
+  const month = MONTHS[date.getMonth()] ?? "";
+  return { text: `${month} ${date.getDate()}, ${clock}`, short: `${month} ${date.getDate()}` };
+}
+
 export function formatPercent(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—";
   return `${Math.max(0, Math.min(100, Math.round(value)))}%`;

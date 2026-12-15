@@ -14,6 +14,11 @@ export const DEMO_METRICS: Metrics = {
   calibrating: false,
   pending: false,
   steps: 8432,
+  sleepId: null,
+  sleepStart: null,
+  sleepEnd: null,
+  averageHeartRate: 72,
+  maxHeartRate: 186,
 };
 
 export function emptyMetrics(): Metrics {
@@ -30,6 +35,11 @@ export function emptyMetrics(): Metrics {
     calibrating: false,
     pending: false,
     steps: null,
+    sleepId: null,
+    sleepStart: null,
+    sleepEnd: null,
+    averageHeartRate: null,
+    maxHeartRate: null,
   };
 }
 

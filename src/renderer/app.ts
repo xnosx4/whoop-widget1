@@ -1,5 +1,11 @@
+import { DEMO_LIVE_BPM } from "../shared/constants";
+import { formatLocalWhen, formatPercent, formatSleepDuration } from "../shared/format";
+import { rangeMarker } from "../shared/health";
+import { heartRateZone, isLiveBeat } from "../shared/heart-rate";
 import { present } from "../shared/present";
-import type { AppState } from "../shared/types";
+import type { AppState, HealthReading, HealthReport, SleepDetail } from "../shared/types";
+import { isResizeEdge, windowScale } from "../shared/window-placement";
+import { bindStrap, reconnectSaved, type StrapReading } from "./strap";
 
 const RECOVERY_RADIUS = 52;
 const MINI_RADIUS = 36;
@@ -13,6 +19,33 @@ const minimizeBtn = byId<HTMLButtonElement>("minimizeBtn");
 const closeBtn = byId<HTMLButtonElement>("closeBtn");
 const dashboard = byId<HTMLElement>("dashboard");
 const settings = byId<HTMLElement>("settings");
+const healthBtn = byId<HTMLButtonElement>("healthBtn");
+const healthBack = byId<HTMLButtonElement>("healthBack");
+const healthPanel = byId<HTMLElement>("health");
+const healthSummary = byId<HTMLElement>("healthSummary");
+const healthAsOf = byId<HTMLElement>("healthAsOf");
+const healthNote = byId<HTMLElement>("healthNote");
+const healthList = byId<HTMLElement>("healthList");
+const bpmCard = byId<HTMLElement>("bpmCard");
+const bpmHeart = byId<HTMLElement>("bpmHeart");
+const bpmLabel = byId<HTMLElement>("bpmLabel");
+const bpmValue = byId<HTMLElement>("bpmValue");
+const bpmSub = byId<HTMLElement>("bpmSub");
+const bpmRest = byId<HTMLElement>("bpmRest");
+const bpmStatus = byId<HTMLElement>("bpmStatus");
+const healthHeart = byId<HTMLElement>("healthHeart");
+const healthBpmLabel = byId<HTMLElement>("healthBpmLabel");
+const healthBpmValue = byId<HTMLElement>("healthBpmValue");
+const healthBpmSub = byId<HTMLElement>("healthBpmSub");
+const strapPicker = byId<HTMLElement>("strapPicker");
+const strapList = byId<HTMLElement>("strapList");
+const strapCancel = byId<HTMLButtonElement>("strapCancel");
+const overlayToggle = byId<HTMLInputElement>("overlayToggle");
+const overlayClickToggle = byId<HTMLInputElement>("overlayClickToggle");
+const overlayShortcutInput = byId<HTMLInputElement>("overlayShortcut");
+const overlayShortcutHint = byId<HTMLElement>("overlayShortcutHint");
+const overlayOpacitySlider = byId<HTMLInputElement>("overlayOpacity");
+const overlayOpacityValue = byId<HTMLElement>("overlayOpacityValue");
 const banner = byId<HTMLElement>("banner");
 const ringScore = byId<HTMLElement>("ringScore");
 const percentSign = byId<HTMLElement>("percentSign");
@@ -23,7 +56,14 @@ const recovery = byId<HTMLElement>("recovery");
 const strainGauge = byId<HTMLElement>("strainGauge");
 const strainRing = byId<SVGCircleElement>("strainRing");
 const strainValue = byId<HTMLElement>("strainValue");
-const sleepGauge = byId<HTMLElement>("sleepGauge");
+const sleepGauge = byId<HTMLButtonElement>("sleepGauge");
+const sleepView = byId<HTMLElement>("sleepView");
+const sleepBack = byId<HTMLButtonElement>("sleepBack");
+const sleepLead = byId<HTMLElement>("sleepLead");
+const sleepHours = byId<HTMLElement>("sleepHours");
+const sleepNote = byId<HTMLElement>("sleepNote");
+const sleepStages = byId<HTMLElement>("sleepStages");
+const sleepFacts = byId<HTMLElement>("sleepFacts");
 const sleepRing = byId<SVGCircleElement>("sleepRing");
 const sleepPerformance = byId<HTMLElement>("sleepPerformance");
 const sleepDuration = byId<HTMLElement>("sleepDuration");
@@ -51,10 +91,16 @@ const screensaverToggle = byId<HTMLInputElement>("screensaverToggle");
 const lockToggle = byId<HTMLInputElement>("lockToggle");
 const everyDesktopToggle = byId<HTMLInputElement>("everyDesktopToggle");
 const demoToggle = byId<HTMLInputElement>("demoToggle");
+const opacitySlider = byId<HTMLInputElement>("opacitySlider");
+const opacityValue = byId<HTMLElement>("opacityValue");
 const settingsMessage = byId<HTMLElement>("settingsMessage");
 
 let latest: AppState | null = null;
+let strap: StrapReading = { bpm: null, gattConnected: false, beatAt: null, message: null };
+let triedReconnect = false;
+let publishedLive = "";
 let signingIn = false;
+let offeredSetup = false;
 let applying = false;
 let copyTimer = 0;
 
@@ -136,7 +182,7 @@ function render(state: AppState): void {
     "aria-label",
     view.sleepPerformanceText === "—"
       ? "Sleep unavailable"
-      : `Sleep ${view.sleepPerformanceText}, time asleep ${view.sleepDurationText}`,
+      : `Sleep ${view.sleepPerformanceText}, time asleep ${view.sleepDurationText.replace("\n", ", ")}`,
   );
   hrvValue.textContent = view.hrvText;
   rhrValue.textContent = view.rhrText;
@@ -159,6 +205,13 @@ function render(state: AppState): void {
   pinBtn.classList.toggle("active", state.alwaysOnTop);
   pinBtn.setAttribute("aria-pressed", state.alwaysOnTop ? "true" : "false");
   settingsBtn.setAttribute("aria-pressed", settings.hidden ? "false" : "true");
+  renderHealth(state.health);
+  renderSleep(state.sleep);
+  paintHeart(state);
+  if (!triedReconnect && !state.demoMode && state.heartRateDeviceId) {
+    triedReconnect = true;
+    void reconnectSaved(state.heartRateDeviceId);
+  }
 
   if (document.activeElement !== clientId) clientId.value = state.clientId;
   redirectUri.value = state.redirectUri;
@@ -170,13 +223,28 @@ function render(state: AppState): void {
   syncCheck(lockToggle, state.showOnLockScreen);
   syncCheck(everyDesktopToggle, state.everyDesktop);
   if (document.activeElement !== demoToggle) demoToggle.checked = state.demoMode;
-  connectBtn.textContent = state.connected ? "Reconnect" : "Connect WHOOP";
+  if (document.activeElement !== overlayToggle) overlayToggle.checked = state.overlayEnabled;
+  if (document.activeElement !== overlayClickToggle) overlayClickToggle.checked = state.overlayClickThrough;
+  if (document.activeElement !== overlayShortcutInput) overlayShortcutInput.value = state.overlayShortcut;
+  if (document.activeElement !== overlayOpacitySlider) {
+    overlayOpacitySlider.value = String(state.overlayOpacity);
+    overlayOpacityValue.textContent = `${state.overlayOpacity}%`;
+  }
+  if (document.activeElement !== opacitySlider) opacitySlider.value = String(state.opacity);
+  opacityValue.textContent = `${state.opacity}% solid`;
+  applyCardAlpha(state.opacity);
+  connectBtn.textContent = state.connected ? "Reconnect" : "Connect account";
   connectBtn.disabled = state.busy;
   disconnectBtn.disabled = !state.connected || state.busy;
   if (!signingIn) settingsMessage.textContent = state.connectionError ?? "";
 
   applying = false;
   document.body.dataset.ready = "1";
+  if (!offeredSetup && !state.secretSaved) {
+    offeredSetup = true;
+    setSettingsOpen(true);
+  }
+  applyWindowScale();
 }
 
 function bindSegment(buttons: HTMLButtonElement[], onPick: (minutes: number) => void): void {
@@ -201,11 +269,253 @@ function bindSegment(buttons: HTMLButtonElement[], onPick: (minutes: number) => 
   });
 }
 
+type AppView = "dashboard" | "settings" | "health" | "sleep";
+const scrollMemory: Record<AppView, number> = { dashboard: 0, settings: 0, health: 0, sleep: 0 };
+
+function currentView(): AppView {
+  if (!settings.hidden) return "settings";
+  if (!healthPanel.hidden) return "health";
+  if (!sleepView.hidden) return "sleep";
+  return "dashboard";
+}
+
+function viewElement(view: AppView): HTMLElement {
+  if (view === "settings") return settings;
+  if (view === "health") return healthPanel;
+  if (view === "sleep") return sleepView;
+  return dashboard;
+}
+
+function setView(view: AppView): void {
+  const leaving = currentView();
+  scrollMemory[leaving] = viewElement(leaving).scrollTop;
+  dashboard.hidden = view !== "dashboard";
+  settings.hidden = view !== "settings";
+  healthPanel.hidden = view !== "health";
+  sleepView.hidden = view !== "sleep";
+  healthBtn.hidden = view !== "dashboard";
+  settingsBtn.setAttribute("aria-pressed", view === "settings" ? "true" : "false");
+  healthBtn.setAttribute("aria-pressed", view === "health" ? "true" : "false");
+  viewElement(view).scrollTop = scrollMemory[view];
+  if (view === "settings" && !clientId.value) clientId.focus();
+  applyWindowScale();
+}
+
 function setSettingsOpen(open: boolean): void {
-  settings.hidden = !open;
-  dashboard.hidden = open;
-  settingsBtn.setAttribute("aria-pressed", open ? "true" : "false");
-  if (open && !clientId.value) clientId.focus();
+  setView(open ? "settings" : "dashboard");
+}
+
+const HEALTH_ICONS: Record<HealthReading["key"], string> = {
+  rhr: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-6-3.6-6-7.6A3.2 3.2 0 0 1 12 8.6a3.2 3.2 0 0 1 6 2.8C18 15.4 12 19 12 19z"></path></svg>`,
+  hrv: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-5 3 10 2-5h8"></path></svg>`,
+  spo2: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s6 5.2 6 9.2a6 6 0 0 1-12 0c0-4 6-9.2 6-9.2z"></path></svg>`,
+  skinTemp: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14.2V5.5a2 2 0 1 1 4 0v8.7a3.4 3.4 0 1 1-4 0z"></path><path d="M12 8.5v6"></path></svg>`,
+  respiratory: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8c2.2 0 2.2 2.2 4.4 2.2S10.6 8 12.8 8 15 10.2 17.2 10.2 19.4 8 21 8"></path><path d="M4 14c2.2 0 2.2 2.2 4.4 2.2s2.2-2.2 4.4-2.2 2.2 2.2 4.4 2.2 2.2-2.2 3.8-2.2"></path></svg>`,
+};
+
+const HEALTH_STATUS: Record<HealthReading["status"], string> = {
+  "in-range": "In range",
+  "out-of-range": "Out of range",
+  unavailable: "No reading",
+  learning: "Learning range",
+};
+
+function renderSleep(detail: SleepDetail): void {
+  if (detail.nap) {
+    sleepLead.textContent = "Nap";
+    sleepHours.textContent = "";
+    sleepNote.hidden = false;
+    sleepNote.textContent = "Naps are left out of this night view.";
+    sleepStages.replaceChildren();
+    sleepFacts.replaceChildren();
+    return;
+  }
+  if (detail.pending) {
+    sleepLead.textContent = "Scoring";
+    sleepHours.textContent = clockLine(detail);
+    sleepNote.hidden = false;
+    sleepNote.textContent = "This sleep is still scoring.";
+    sleepStages.replaceChildren();
+    sleepFacts.replaceChildren();
+    return;
+  }
+  if (!detail.available) {
+    sleepLead.textContent = "—";
+    sleepHours.textContent = "";
+    sleepNote.hidden = false;
+    sleepNote.textContent = "No scored sleep for the latest recovery.";
+    sleepStages.replaceChildren();
+    sleepFacts.replaceChildren();
+    return;
+  }
+  sleepNote.hidden = true;
+  sleepLead.textContent = detail.performance == null ? "—" : formatPercent(detail.performance);
+  const slept = formatSleepDuration(detail.hoursSleptMs);
+  const needed = formatSleepDuration(detail.sleepNeededMs);
+  sleepHours.textContent = `${slept} slept · ${needed} needed`;
+  const bar = document.createElement("div");
+  bar.className = "sleep-bar";
+  for (const stage of detail.stages) {
+    const piece = document.createElement("span");
+    piece.className = stage.key;
+    piece.style.width = `${Math.max(0, stage.percent ?? 0)}%`;
+    bar.append(piece);
+  }
+  const rows = detail.stages.map((stage) => {
+    const row = document.createElement("div");
+    row.className = "sleep-row";
+    const name = document.createElement("span");
+    const dot = document.createElement("span");
+    dot.className = `stage-dot ${stage.key}`;
+    name.append(dot, document.createTextNode(stage.label));
+    const value = document.createElement("strong");
+    const pct = stage.percent == null ? "—" : `${Math.round(stage.percent)}%`;
+    value.textContent = `${formatSleepDuration(stage.durationMs)} · ${pct}`;
+    row.append(name, value);
+    return row;
+  });
+  sleepStages.replaceChildren(bar, ...rows);
+  sleepFacts.replaceChildren(...sleepFactRows(detail));
+}
+
+const SLEEP_FACT_ICONS: Record<string, string> = {
+  efficiency: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle><path d="M12 8.5V12l2.2 1.4"></path></svg>`,
+  consistency: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="5" width="15" height="14" rx="2"></rect><path d="M8 3.5v3M16 3.5v3M8 12.5l2.2 2.2 5-5"></path></svg>`,
+  disturbances: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14l3-5 3 7 3-9 3 7 4-5"></path></svg>`,
+  cycles: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 12a7.2 7.2 0 1 1-2-5"></path><path d="M19.2 4.6V9h-4.4"></path></svg>`,
+  inBed: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V9.2A2.2 2.2 0 0 1 6.2 7H18"></path><path d="M3.5 16.5h17V19"></path><path d="M7 16.5v-3.2h6.2a3 3 0 0 1 3 3.2"></path></svg>`,
+  bedtime: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.2A6.6 6.6 0 1 0 19.8 13 5.4 5.4 0 0 1 14.5 4.2z"></path></svg>`,
+  wake: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"></circle><path d="M12 4.2v1.8M12 18v1.8M4.2 12H6M18 12h1.8M6.4 6.4l1.3 1.3M16.3 16.3l1.3 1.3M17.6 6.4l-1.3 1.3M7.7 16.3l-1.3 1.3"></path></svg>`,
+  rhr: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19s-6-3.6-6-7.6A3.2 3.2 0 0 1 12 8.6a3.2 3.2 0 0 1 6 2.8C18 15.4 12 19 12 19z"></path></svg>`,
+  hrv: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-5 3 10 2-5h8"></path></svg>`,
+  respiratory: `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8c2.2 0 2.2 2.2 4.4 2.2S10.6 8 12.8 8 15 10.2 17.2 10.2 19.4 8 21 8"></path><path d="M4 14c2.2 0 2.2 2.2 4.4 2.2s2.2-2.2 4.4-2.2 2.2 2.2 4.4 2.2 2.2-2.2 3.8-2.2"></path></svg>`,
+};
+
+function sleepFactRows(detail: SleepDetail): HTMLElement[] {
+  const facts: { key: string; label: string; value: string }[] = [
+    { key: "efficiency", label: "Efficiency", value: detail.efficiency == null ? "—" : formatPercent(detail.efficiency) },
+    { key: "consistency", label: "Consistency", value: detail.consistency == null ? "—" : formatPercent(detail.consistency) },
+    { key: "disturbances", label: "Disturbances", value: detail.disturbances == null ? "—" : String(detail.disturbances) },
+    { key: "cycles", label: "Cycles", value: detail.cycles == null ? "—" : String(detail.cycles) },
+    { key: "inBed", label: "Time in bed", value: formatSleepDuration(detail.inBedMs) },
+    { key: "bedtime", label: "Bedtime", value: formatLocalWhen(detail.bedtime)?.text ?? "—" },
+    { key: "wake", label: "Wake", value: formatLocalWhen(detail.wake)?.text ?? "—" },
+    { key: "rhr", label: "Resting HR", value: detail.restingHeartRate == null ? "—" : `${Math.round(detail.restingHeartRate)} bpm` },
+    { key: "hrv", label: "HRV", value: detail.hrvMs == null ? "—" : `${detail.hrvMs.toFixed(1)} ms` },
+    { key: "respiratory", label: "Resp. rate", value: detail.respiratoryRate == null ? "—" : `${detail.respiratoryRate.toFixed(1)} rpm` },
+  ];
+  return facts.map((fact) => {
+    const row = document.createElement("div");
+    row.className = "sleep-fact";
+    const name = document.createElement("span");
+    name.innerHTML = SLEEP_FACT_ICONS[fact.key] ?? "";
+    name.append(document.createTextNode(fact.label));
+    const strong = document.createElement("strong");
+    strong.textContent = fact.value;
+    row.append(name, strong);
+    return row;
+  });
+}
+
+function clockLine(detail: SleepDetail): string {
+  const bed = formatLocalWhen(detail.bedtime)?.text;
+  const wake = formatLocalWhen(detail.wake)?.text;
+  if (bed && wake) return `${bed} – ${wake}`;
+  return bed ?? wake ?? "";
+}
+
+function renderHealth(report: HealthReport): void {
+  healthSummary.textContent = report.summary;
+  const when = formatLocalWhen(report.asOf);
+  healthAsOf.textContent = when ? `as of ${when.text}` : "as of —";
+  healthNote.hidden = !report.pending;
+  healthList.replaceChildren(...report.readings.map(healthCard));
+}
+
+function healthCard(reading: HealthReading): HTMLElement {
+  const card = document.createElement("article");
+  card.className = `health-card ${reading.status}`;
+  const top = document.createElement("div");
+  top.className = "health-card-top";
+  const icon = document.createElement("span");
+  icon.innerHTML = HEALTH_ICONS[reading.key];
+  const label = document.createElement("span");
+  label.className = "health-label";
+  label.textContent = reading.label;
+  const state = document.createElement("span");
+  state.className = "health-state";
+  state.textContent = HEALTH_STATUS[reading.status];
+  top.append(icon, label, state);
+  const value = document.createElement("div");
+  value.className = "health-value";
+  value.textContent = reading.value == null ? "—" : reading.value.toFixed(reading.digits);
+  if (reading.value != null) {
+    const unit = document.createElement("small");
+    unit.textContent = reading.unit;
+    value.append(unit);
+  }
+  card.append(top, value);
+  if (reading.value != null && reading.low != null && reading.high != null) {
+    const marker = rangeMarker(reading.value, reading.low, reading.high);
+    const track = document.createElement("div");
+    track.className = "range-track";
+    const band = document.createElement("div");
+    band.className = "range-band";
+    band.style.left = `${marker.bandLeft}%`;
+    band.style.width = `${marker.bandWidth}%`;
+    const dot = document.createElement("div");
+    dot.className = "range-mark";
+    dot.style.left = `${marker.marker}%`;
+    track.append(band, dot);
+    const ends = document.createElement("div");
+    ends.className = "range-ends";
+    const low = document.createElement("span");
+    low.textContent = reading.low.toFixed(reading.digits);
+    const high = document.createElement("span");
+    high.textContent = reading.high.toFixed(reading.digits);
+    ends.append(low, high);
+    card.append(track, ends);
+  }
+  return card;
+}
+
+function applyWindowScale(): void {
+  const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
+  const footer = document.querySelector("footer")?.getBoundingClientRect().height ?? 0;
+  const launch = healthBtn.hidden ? 0 : healthBtn.getBoundingClientRect().height + 8;
+  const dashboardHeight = window.innerHeight - header - footer - launch;
+  document.documentElement.style.setProperty("--ui", windowScale(window.innerWidth, dashboardHeight).toFixed(3));
+  const wide = window.innerWidth >= window.screen.availWidth - 16;
+  const tall = window.innerHeight >= window.screen.availHeight - 16;
+  document.body.classList.toggle("maximized", wide && tall);
+}
+
+function bindResize(api: NonNullable<Window["whoop"]>): void {
+  for (const handle of Array.from(document.querySelectorAll<HTMLElement>(".resize-handle"))) {
+    handle.addEventListener("pointerdown", (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      const edge = handle.dataset.edge ?? "";
+      if (!isResizeEdge(edge)) return;
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      api.resizeWindow({ phase: "start", edge, x: event.screenX, y: event.screenY });
+      const move = (ev: PointerEvent) => {
+        api.resizeWindow({ phase: "move", edge, x: ev.screenX, y: ev.screenY });
+      };
+      const up = (ev: PointerEvent) => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", up);
+        api.resizeWindow({ phase: "end", edge, x: ev.screenX, y: ev.screenY });
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", up);
+    });
+  }
+  document.querySelector("header")?.addEventListener("dblclick", (event: Event) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest(".controls")) return;
+    api.toggleMaximize();
+  });
 }
 
 function bind(api: NonNullable<Window["whoop"]>): void {
@@ -213,6 +523,62 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     void api.refresh();
   });
   settingsBtn.addEventListener("click", () => setSettingsOpen(settings.hidden));
+  healthBtn.addEventListener("click", () => setView("health"));
+  bindStrap(api, (reading) => {
+    strap = reading;
+    if (latest) paintHeart(latest);
+  });
+  api.onBluetoothDevices((devices) => {
+    strapPicker.hidden = false;
+    strapList.replaceChildren();
+    if (devices.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "hint";
+      empty.textContent = "Looking for a strap…";
+      strapList.append(empty);
+      return;
+    }
+    for (const device of devices) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "strap-choice";
+      button.textContent = device.name || "Unknown strap";
+      button.addEventListener("click", () => {
+        api.chooseBluetoothDevice(device.id);
+        strapPicker.hidden = true;
+      });
+      strapList.append(button);
+    }
+  });
+  strapCancel.addEventListener("click", () => {
+    api.cancelBluetooth();
+    strapPicker.hidden = true;
+  });
+  overlayToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setOverlayEnabled(overlayToggle.checked);
+  });
+  overlayClickToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setOverlayClickThrough(overlayClickToggle.checked);
+  });
+  overlayShortcutInput.addEventListener("change", () => {
+    void api.setOverlayShortcut(overlayShortcutInput.value).then((result) => {
+      overlayShortcutHint.textContent = result.message ?? "";
+      render(result.state);
+    });
+  });
+  overlayOpacitySlider.addEventListener("input", () => {
+    const percent = Number(overlayOpacitySlider.value);
+    overlayOpacityValue.textContent = `${percent}%`;
+    void api.setOverlayOpacity(percent);
+  });
+  healthBack.addEventListener("click", () => setView("dashboard"));
+  sleepGauge.addEventListener("click", () => setView("sleep"));
+  sleepBack.addEventListener("click", () => setView("dashboard"));
+  bindResize(api);
+  window.addEventListener("resize", applyWindowScale);
+  applyWindowScale();
   pinBtn.addEventListener("click", () => {
     if (latest) void api.setAlwaysOnTop(!latest.alwaysOnTop);
   });
@@ -268,6 +634,12 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     if (applying) return;
     void api.setDemoMode(demoToggle.checked);
   });
+  opacitySlider.addEventListener("input", () => {
+    const percent = Number(opacitySlider.value);
+    opacityValue.textContent = `${percent}% solid`;
+    applyCardAlpha(percent);
+    void api.setOpacity(percent);
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !settings.hidden) setSettingsOpen(false);
   });
@@ -305,6 +677,60 @@ async function signIn(api: NonNullable<Window["whoop"]>): Promise<void> {
   }
 }
 
+function applyCardAlpha(percent: number): void {
+  const alpha = Math.min(100, Math.max(20, percent)) / 100;
+  document.documentElement.style.setProperty("--card-alpha", String(alpha));
+}
+
+function fmtBpm(value: number | null): string {
+  return value == null ? "—" : String(Math.round(value));
+}
+
+function paintHeart(state: AppState): void {
+  const beatLive = strap.gattConnected && strap.bpm != null && isLiveBeat(strap.beatAt, Date.now());
+  const demoLive = state.demoMode && !strap.gattConnected;
+  const liveBpm = beatLive ? strap.bpm : demoLive ? DEMO_LIVE_BPM : null;
+  const live = liveBpm != null;
+  const fallback = state.dashboard.restingHeartRate ?? state.dashboard.averageHeartRate;
+  const number = live ? String(liveBpm) : fmtBpm(fallback);
+  const caption = live
+    ? demoLive
+      ? "Live · demo"
+      : "Live"
+    : strap.gattConnected
+      ? "No signal"
+      : state.dashboard.restingHeartRate != null
+        ? "Resting"
+        : state.dashboard.averageHeartRate != null
+          ? "Today avg"
+          : "No signal";
+  const zone = live ? heartRateZone(liveBpm, state.dashboard.maxHeartRate) : null;
+  const sub = `today avg ${fmtBpm(state.dashboard.averageHeartRate)} · max ${fmtBpm(state.dashboard.maxHeartRate)}`;
+  bpmValue.textContent = number;
+  bpmLabel.textContent = caption;
+  bpmSub.textContent = sub;
+  bpmRest.textContent = `Resting ${fmtBpm(state.dashboard.restingHeartRate)}`;
+  bpmCard.classList.toggle("disconnected", !live);
+  bpmCard.dataset.hrZone = zone == null ? "" : String(zone);
+  bpmHeart.classList.toggle("pulse", live);
+  bpmStatus.hidden = !strap.message;
+  bpmStatus.textContent = strap.message ?? "";
+  healthBpmValue.textContent = number;
+  healthBpmLabel.textContent = caption;
+  healthBpmSub.textContent = sub;
+  healthHeart.classList.toggle("disconnected", !live);
+  healthHeart.dataset.hrZone = zone == null ? "" : String(zone);
+  for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>(".connect-strap"))) {
+    button.dataset.connected = strap.gattConnected ? "true" : "false";
+    button.textContent = strap.gattConnected ? "Disconnect" : "Connect strap";
+  }
+  const key = `${liveBpm}:${live}`;
+  if (key !== publishedLive && window.whoop) {
+    publishedLive = key;
+    window.whoop.setLiveHeartRate({ bpm: live ? liveBpm : null, connected: live });
+  }
+}
+
 function boot(): void {
   const api = window.whoop;
   if (!api) {
@@ -314,6 +740,9 @@ function boot(): void {
     return;
   }
   bind(api);
+  window.setInterval(() => {
+    if (latest) paintHeart(latest);
+  }, 1000);
   void api.getState().then(render);
 }
 
