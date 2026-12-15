@@ -3,11 +3,11 @@
  * The page talks to this process only through the preload bridge.
  */
 import { app, BrowserWindow, Menu, Tray, clipboard, ipcMain, nativeImage, powerMonitor, screen, session as electronSession, shell } from "electron";
+import { execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
 import { APP_USER_MODEL_ID, CALLBACK_PORT, OVERLAY_HEIGHT, OVERLAY_WIDTH, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
-import { overlayDragBounds, snapDip } from "../shared/overlay-metrics";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
@@ -797,13 +797,24 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function moveCursor(x: number, y: number): void {
+  const scale = screen.getPrimaryDisplay().scaleFactor || 1;
+  execFileSync("xdotool", ["mousemove", "--sync", String(Math.round(x * scale)), String(Math.round(y * scale))], {
+    timeout: 2000,
+  });
+}
+
+async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T | "timeout"> {
+  return Promise.race([work, delay(ms).then(() => "timeout" as const)]);
+}
+
 async function runOverlayDragTest(dest: string): Promise<void> {
   const started = Date.now();
   let overlay: BrowserWindow | null = null;
   while (Date.now() - started < 8000) {
     overlay = bpmOverlayWindow();
     if (overlay && !overlay.isDestroyed() && !overlay.webContents.isLoading() && overlay.isVisible()) break;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await delay(50);
   }
   if (!overlay || overlay.isDestroyed()) {
     fs.writeFileSync(dest, JSON.stringify({ ok: false, reason: "no overlay" }));
@@ -816,59 +827,71 @@ async function runOverlayDragTest(dest: string): Promise<void> {
     thrown = error.stack ?? error.message;
   };
   process.on("uncaughtException", onError);
-  try {
-    await overlay.webContents.executeJavaScript(`
-      const drag = window.overlay.drag.bind(window.overlay);
-      drag({ phase: "start", x: 1.5, y: 2.25 });
-      drag({ phase: "move", x: 12.8, y: NaN });
-      drag({ phase: "move", x: "bad", y: 4 });
-      drag({ phase: "move", x: Infinity, y: -687 });
-      drag({ phase: "end", x: 0, y: 0 });
-      true
+  const pointer = (type: "pointerdown" | "pointermove" | "pointerup") =>
+    overlay!.webContents.executeJavaScript(`
+      (() => {
+        const card = document.getElementById("card");
+        if (!card) return "no-card";
+        card.dispatchEvent(new PointerEvent(${JSON.stringify(type)}, {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          buttons: ${type === "pointerup" ? 0 : 1},
+          pointerId: 1,
+          pointerType: "mouse",
+          clientX: 40,
+          clientY: 24,
+          isPrimary: true
+        }));
+        return "ok";
+      })()
     `);
+  try {
+    moveCursor(500, 300);
   } catch (error) {
     thrown = error instanceof Error ? error.message : String(error);
   }
-  const scale = screen.getPrimaryDisplay().scaleFactor || 1;
-  const work = screen.getPrimaryDisplay().workArea;
-  const size = { width: snapDip(OVERLAY_WIDTH, scale), height: snapDip(OVERLAY_HEIGHT, scale) };
-  const next = overlayDragBounds(
-    { x: before.x, y: before.y },
-    { x: 200, y: 200 },
-    { x: 240.6, y: 200 - 900 },
-    size,
-    work,
-  );
-  if (next && !overlay.isDestroyed()) {
-    try {
-      overlay.setBounds(next);
-    } catch (error) {
-      thrown = error instanceof Error ? error.message : String(error);
-    }
-  }
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  const cursorStart = screen.getCursorScreenPoint();
+  const down = await withTimeout(pointer("pointerdown"), 2000);
+  if (down === "timeout") thrown = "pointerdown hung";
+  moveCursor(cursorStart.x - 70, cursorStart.y + 36);
+  const cursorEnd = screen.getCursorScreenPoint();
+  const move = down === "timeout" ? "skipped" : await withTimeout(pointer("pointermove"), 2000);
+  if (move === "timeout") thrown = "pointermove hung";
+  await delay(120);
+  const up = move === "timeout" ? "skipped" : await withTimeout(pointer("pointerup"), 2000);
+  if (up === "timeout") thrown = "pointerup hung";
+  await delay(80);
   const after = overlay.isDestroyed() ? before : overlay.getBounds();
-  const dpr = overlay.isDestroyed() ? null : await overlay.webContents.executeJavaScript("window.devicePixelRatio");
-  process.off("uncaughtException", onError);
+  const expectedX = Math.round(before.x + (cursorEnd.x - cursorStart.x));
+  const expectedY = Math.round(before.y + (cursorEnd.y - cursorStart.y));
   const report = {
     ok:
       thrown == null &&
-      next != null &&
-      Math.abs(after.width - size.width) <= 2 &&
-      Math.abs(after.height - size.height) <= 2 &&
-      after.width < 600 &&
-      after.y > -2,
+      down === "ok" &&
+      move === "ok" &&
+      up === "ok" &&
+      Math.abs(cursorEnd.x - cursorStart.x) > 20 &&
+      Math.abs(after.x - expectedX) <= 2 &&
+      Math.abs(after.y - expectedY) <= 2 &&
+      Math.abs(after.width - OVERLAY_WIDTH) <= 2 &&
+      Math.abs(after.height - OVERLAY_HEIGHT) <= 2,
     thrown,
+    down,
+    move,
+    up,
     before,
     after,
-    next,
-    dpr,
-    scale,
+    cursorStart,
+    cursorEnd,
+    expectedX,
+    expectedY,
     movedX: after.x - before.x,
     movedY: after.y - before.y,
   };
   fs.writeFileSync(dest, JSON.stringify(report, null, 2));
   console.error("[whoop-widget] drag test", JSON.stringify(report));
+  process.off("uncaughtException", onError);
   app.exit(report.ok ? 0 : 1);
 }
 

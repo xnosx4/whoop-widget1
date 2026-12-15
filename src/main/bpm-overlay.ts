@@ -106,6 +106,7 @@ export function createBpmOverlay(host: Host): void {
     host.controller.setOverlayEnabled(false);
   });
   void overlay.loadFile(path.join(__dirname, "../renderer/overlay.html"));
+  onOverlaySync(CHANNELS.overlayDragStart, beginDrag);
   onOverlay(CHANNELS.overlayDrag, onDrag);
   onOverlay(CHANNELS.overlayHit, (event, value) => {
     if (!hostRef || event.sender !== overlay?.webContents) return;
@@ -243,6 +244,28 @@ function onOverlay(channel: string, handler: (event: IpcMainEvent, payload: unkn
   });
 }
 
+/** Synchronous start. returnValue is set on every path so the renderer cannot hang. */
+function onOverlaySync(channel: string, handler: (event: IpcMainEvent, payload: unknown) => void): void {
+  ipcMain.on(channel, (event, payload: unknown) => {
+    try {
+      handler(event, payload);
+    } catch (error) {
+      console.error(`[whoop-widget] ${channel} failed`, error);
+    } finally {
+      event.returnValue = null;
+    }
+  });
+}
+
+function beginDrag(event: IpcMainEvent): void {
+  if (!overlay || overlay.isDestroyed() || event.sender !== overlay.webContents) return;
+  const cursor = screen.getCursorScreenPoint();
+  const bounds = overlay.getBounds();
+  if (!Number.isFinite(cursor.x) || !Number.isFinite(cursor.y) || !Number.isFinite(bounds.x) || !Number.isFinite(bounds.y)) return;
+  drag = { cursorX: cursor.x, cursorY: cursor.y, originX: bounds.x, originY: bounds.y };
+  dragging = true;
+}
+
 function fixedSize(scale: number): { width: number; height: number } {
   return { width: snapDip(OVERLAY_WIDTH, scale), height: snapDip(OVERLAY_HEIGHT, scale) };
 }
@@ -250,16 +273,7 @@ function fixedSize(scale: number): { width: number; height: number } {
 function onDrag(event: IpcMainEvent, payload: unknown): void {
   if (!overlay || overlay.isDestroyed() || event.sender !== overlay.webContents || !isRecord(payload)) return;
   const phase = payload.phase;
-  if (phase !== "start" && phase !== "move" && phase !== "end") return;
-  if (phase === "start") {
-    // Pointerdown sends this synchronously, so the cursor and the window are from the same moment.
-    const cursor = screen.getCursorScreenPoint();
-    const bounds = overlay.getBounds();
-    if (!Number.isFinite(cursor.x) || !Number.isFinite(cursor.y) || !Number.isFinite(bounds.x) || !Number.isFinite(bounds.y)) return;
-    drag = { cursorX: cursor.x, cursorY: cursor.y, originX: bounds.x, originY: bounds.y };
-    dragging = true;
-    return;
-  }
+  if (phase !== "move" && phase !== "end") return;
   if (phase === "end") {
     dragging = false;
     drag = null;

@@ -101,7 +101,11 @@ if (api && card && lockBtn) {
     if (target.closest("button, input, .tools, .unlock")) return;
     api.drag({ phase: "start", x: 0, y: 0 });
     event.preventDefault();
-    card.setPointerCapture(event.pointerId);
+    try {
+      card.setPointerCapture(event.pointerId);
+    } catch {
+      /* A synthetic pointer has no active id. A real press still captures. */
+    }
     const move = () => api.drag({ phase: "move", x: 0, y: 0 });
     const up = () => {
       card.removeEventListener("pointermove", move);

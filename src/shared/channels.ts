@@ -21,6 +21,7 @@ export const CHANNELS = {
   overlayShortcut: "pref:overlay-shortcut",
   overlayParts: "pref:overlay-parts",
   overlayDrag: "overlay:drag",
+  overlayDragStart: "overlay:drag-start",
   overlayHit: "overlay:hit",
   overlayState: "overlay:state",
   bluetoothDevices: "bluetooth:devices",

@@ -12,8 +12,11 @@ const api: OverlayBridge = {
   setClickThrough: (value) => ipcRenderer.send(CHANNELS.overlayClickThrough, value),
   setUnlockHover: (over) => ipcRenderer.send(CHANNELS.overlayHit, over),
   drag: (gesture) => {
-    if (gesture.phase === "start") ipcRenderer.sendSync(CHANNELS.overlayDrag, gesture);
-    else ipcRenderer.send(CHANNELS.overlayDrag, gesture);
+    if (gesture.phase === "start") {
+      ipcRenderer.sendSync(CHANNELS.overlayDragStart, gesture);
+      return;
+    }
+    ipcRenderer.send(CHANNELS.overlayDrag, gesture);
   },
 };
 
