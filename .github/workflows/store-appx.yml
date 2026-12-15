@@ -1,0 +1,32 @@
+name: Store package
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  appx:
+    runs-on: windows-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install and build the unsigned AppX
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm test
+          npm run package:appx
+
+      - name: Upload the unsigned Store package
+        uses: actions/upload-artifact@v4
+        with:
+          name: strap-stats-store-appx
+          path: release/*.{appx,msix}
