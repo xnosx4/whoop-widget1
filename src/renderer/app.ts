@@ -12,6 +12,7 @@ const MINI_RADIUS = 36;
 const refreshBtn = byId<HTMLButtonElement>("refreshBtn");
 const settingsBtn = byId<HTMLButtonElement>("settingsBtn");
 const pinBtn = byId<HTMLButtonElement>("pinBtn");
+const maximizeBtn = byId<HTMLButtonElement>("maximizeBtn");
 const minimizeBtn = byId<HTMLButtonElement>("minimizeBtn");
 const closeBtn = byId<HTMLButtonElement>("closeBtn");
 const dashboard = byId<HTMLElement>("dashboard");
@@ -577,6 +578,9 @@ function bind(api: NonNullable<Window["whoop"]>): void {
   applyWindowScale();
   pinBtn.addEventListener("click", () => {
     if (latest) void api.setAlwaysOnTop(!latest.alwaysOnTop);
+  });
+  maximizeBtn.addEventListener("click", () => {
+    api.toggleMaximize();
   });
   minimizeBtn.addEventListener("click", () => {
     void api.hideWindow();

@@ -678,6 +678,13 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
       const layout = await window.webContents.executeJavaScript(`
         (() => {
           if (document.body.dataset.density !== "widget") return JSON.stringify([{ skip: true }]);
+          const header = document.querySelector("header");
+          const controls = document.querySelector(".controls");
+          if (!header || !controls) return JSON.stringify({ error: "missing header" });
+          const h = header.getBoundingClientRect();
+          const c = controls.getBoundingClientRect();
+          const headerShown = h.height >= 16 && Number(getComputedStyle(header).opacity) > 0.9;
+          const headerFits = c.right <= window.innerWidth - 1 && c.left >= 0;
           const rows = [];
           for (const id of ["recovery", "strainGauge", "sleepGauge"]) {
             const root = document.getElementById(id);
@@ -695,6 +702,8 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
               labelClears: l.height > 0 && l.top >= d.bottom - 0.5,
               scoreInside: s.top >= d.top && s.bottom <= d.bottom + 0.5,
               iconInside: i.height > 0 && i.top >= d.top && i.bottom <= d.bottom + 0.5,
+              headerClears: headerShown && d.top >= h.bottom - 0.5,
+              headerFits,
               scoreLabelGap: Math.round(l.top - s.bottom),
             });
           }
@@ -702,8 +711,8 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
         })()
       `);
       console.error("[whoop-widget] compact layout", width, height, layout);
-      const parsed = JSON.parse(String(layout)) as { error?: string; skip?: boolean; labelClears?: boolean; scoreInside?: boolean; iconInside?: boolean }[];
-      if (!Array.isArray(parsed) || parsed.some((row) => !row.skip && (row.error || !row.labelClears || !row.scoreInside || !row.iconInside))) {
+      const parsed = JSON.parse(String(layout)) as { error?: string; skip?: boolean; labelClears?: boolean; scoreInside?: boolean; iconInside?: boolean; headerClears?: boolean; headerFits?: boolean }[];
+      if (!Array.isArray(parsed) || parsed.some((row) => !row.skip && (row.error || !row.labelClears || !row.scoreInside || !row.iconInside || !row.headerClears || !row.headerFits))) {
         throw new Error(`Compact labels overlap at ${width}x${height}: ${layout}`);
       }
       fs.writeFileSync(path.join(shotDir, name), (await window.webContents.capturePage()).toPNG());

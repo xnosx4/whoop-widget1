@@ -4,6 +4,11 @@ export interface Box {
   height: number;
 }
 
+/** The always-visible header ends above the disc. */
+export function headerClearsDisc(header: Box, disc: Box): boolean {
+  return header.height > 0 && disc.top >= header.bottom - 0.5;
+}
+
 /** The compact label sits under its disc. A hidden label (no box) is clear too. */
 export function labelClearsDisc(disc: Box, label: Box): boolean {
   if (!(label.height > 0)) return true;

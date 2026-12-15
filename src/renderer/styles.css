@@ -999,30 +999,24 @@ footer {
   width: calc(15px * var(--ui, 1));
   height: calc(15px * var(--ui, 1));
 }
-body[data-density="widget"] { -webkit-app-region: drag; }
-body[data-density="widget"] button,
-body[data-density="widget"] .header,
-body[data-density="widget"] .resize-handle { -webkit-app-region: no-drag; }
 body[data-density="widget"] .header {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  left: 8px;
-  z-index: 6;
-  opacity: 0;
-  pointer-events: none;
-  padding: 4px 6px;
-  border-radius: 12px;
-  background: rgba(8, 10, 14, 0.78);
-  transition: opacity 0.15s ease;
-}
-body[data-density="widget"]:hover .header,
-body[data-density="widget"]:focus-within .header {
+  position: relative;
+  z-index: 2;
   opacity: 1;
-  pointer-events: auto;
+  gap: 4px;
+  padding: 4px 6px 2px;
+  -webkit-app-region: drag;
 }
+body[data-density="widget"] .brand { gap: 0; }
 body[data-density="widget"] .brand-text { display: none; }
-body[data-density="widget"] .icon-btn { width: 28px; height: 28px; }
+body[data-density="widget"] .brand-mark { width: 14px; height: 14px; }
+body[data-density="widget"] .controls { gap: 2px; }
+body[data-density="widget"] .icon-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+body[data-density="widget"] .icon-btn .icon { width: 12px; height: 12px; }
 body[data-density="widget"] footer,
 body[data-density="widget"] #healthBtn,
 body[data-density="widget"] #dashboard .bpm-card,
