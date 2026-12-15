@@ -256,7 +256,7 @@ function createWindow(controller: WidgetController): void {
     minimizable: true,
     skipTaskbar: false,
     alwaysOnTop: settings.alwaysOnTop,
-    backgroundColor: "#00000000",
+    backgroundColor: "#ff07080a",
     autoHideMenuBar: true,
     hasShadow: false,
     icon: path.join(__dirname, "../assets/icon.png"),
@@ -671,12 +671,47 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
       })()
     `);
     const shotDir = path.dirname(dest);
-    const shoot = async (name: string, width: number, height: number) => {
+    const shoot = async (name: string, width: number, height: number, alpha = 1) => {
+      await window.webContents.executeJavaScript(`document.documentElement.style.setProperty("--card-alpha", ${JSON.stringify(String(alpha))})`);
       window.setContentSize(width, height);
-      await delay(220);
+      await delay(240);
+      const layout = await window.webContents.executeJavaScript(`
+        (() => {
+          if (document.body.dataset.density !== "widget") return JSON.stringify([{ skip: true }]);
+          const rows = [];
+          for (const id of ["recovery", "strainGauge", "sleepGauge"]) {
+            const root = document.getElementById(id);
+            const disc = root && root.querySelector(".disc, .gauge-face");
+            const label = root && root.querySelector(".ring-caption, .label");
+            const score = root && root.querySelector(".ring-score, .gauge-value");
+            const icon = root && root.querySelector(".ring-icon");
+            if (!disc || !label || !score || !icon) return JSON.stringify({ error: "missing " + id });
+            const d = disc.getBoundingClientRect();
+            const l = label.getBoundingClientRect();
+            const s = score.getBoundingClientRect();
+            const i = icon.getBoundingClientRect();
+            rows.push({
+              id,
+              labelClears: l.height > 0 && l.top >= d.bottom - 0.5,
+              scoreInside: s.top >= d.top && s.bottom <= d.bottom + 0.5,
+              iconInside: i.height > 0 && i.top >= d.top && i.bottom <= d.bottom + 0.5,
+              scoreLabelGap: Math.round(l.top - s.bottom),
+            });
+          }
+          return JSON.stringify(rows);
+        })()
+      `);
+      console.error("[whoop-widget] compact layout", width, height, layout);
+      const parsed = JSON.parse(String(layout)) as { error?: string; skip?: boolean; labelClears?: boolean; scoreInside?: boolean; iconInside?: boolean }[];
+      if (!Array.isArray(parsed) || parsed.some((row) => !row.skip && (row.error || !row.labelClears || !row.scoreInside || !row.iconInside))) {
+        throw new Error(`Compact labels overlap at ${width}x${height}: ${layout}`);
+      }
       fs.writeFileSync(path.join(shotDir, name), (await window.webContents.capturePage()).toPNG());
     };
     await shoot("whoop-widget-min.png", WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT);
+    await shoot("whoop-widget-mid.png", 332, 420);
+    await shoot("whoop-widget-min-faded.png", WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT, 0.2);
+    await window.webContents.executeJavaScript(`document.documentElement.style.setProperty("--card-alpha", "1")`);
     await shoot("whoop-widget-medium.png", 460, 720);
     await shoot("whoop-widget-large.png", 680, 980);
     await window.webContents.executeJavaScript(`

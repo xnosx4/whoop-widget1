@@ -63,12 +63,19 @@ body {
   text-rendering: geometricPrecision;
 }
 
-body::before {
-  content: "";
+.plate {
   position: absolute;
   inset: 0;
   z-index: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
+  border-radius: inherit;
+}
+.plate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   border-radius: inherit;
   opacity: var(--card-alpha, 1);
   background:
@@ -265,6 +272,24 @@ main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   margin: 0 auto;
   flex: 0 0 auto;
 }
+.disc {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ring-icon {
+  display: none;
+  color: rgba(244, 247, 248, 0.92);
+}
+.ring-icon path,
+.ring-icon circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .ring { width: 100%; height: 100%; display: block; overflow: visible; }
 .ring-track,
 .ring-value {
@@ -336,7 +361,15 @@ main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-.ring-caption { margin-top: 7px; }
+.ring-caption {
+  position: absolute;
+  top: 68%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+}
 .ring-note {
   margin-top: 3px;
   color: var(--zone);
@@ -1007,23 +1040,75 @@ body[data-density="widget"] #dashboard {
 body[data-density="widget"] .gauge-row { display: contents; }
 body[data-density="widget"] .gauge {
   width: 100%;
+  height: auto;
   border: 0;
   background: none;
   padding: 0;
-  gap: clamp(2px, 1.2cqh, 8px);
+  gap: clamp(3px, 1.4cqh, 8px);
 }
-body[data-density="widget"] .recovery,
+body[data-density="widget"] .recovery {
+  width: 100%;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(3px, 1.4cqh, 8px);
+  margin: 0;
+}
+body[data-density="widget"] .disc,
 body[data-density="widget"] .gauge-face {
-  width: min(100%, 36cqh);
-  height: min(100%, 36cqh);
+  width: min(92%, 30cqh);
+  height: auto;
+  aspect-ratio: 1;
+  container-type: size;
+  background: #0e0e10;
+  border-radius: 50%;
 }
-body[data-density="widget"] .ring-score { font-size: clamp(15px, 7cqw, 40px); }
-body[data-density="widget"] .pct { font-size: clamp(8px, 2.4cqw, 14px); margin-top: 0.35em; }
-body[data-density="widget"] .gauge-value { font-size: clamp(13px, 5.4cqw, 32px); }
-body[data-density="widget"] .gauge-sub { font-size: clamp(8px, 2.8cqw, 14px); }
+body[data-density="widget"] .disc > .ring,
+body[data-density="widget"] .gauge-face > .ring {
+  position: absolute;
+  inset: 0;
+}
+body[data-density="widget"] .ring-track { stroke: rgba(255, 255, 255, 0.28); }
+body[data-density="widget"] .ring-recovery .ring-track,
+body[data-density="widget"] .ring-recovery .ring-value,
+body[data-density="widget"] .ring-mini .ring-track,
+body[data-density="widget"] .ring-mini .ring-value { stroke-width: 2.6; }
+body[data-density="widget"] .ring-icon {
+  display: block;
+  width: 20cqmin;
+  height: 20cqmin;
+  flex: 0 0 auto;
+}
+body[data-density="widget"] .ring-center,
+body[data-density="widget"] .gauge-center {
+  inset: 18%;
+  gap: 1cqmin;
+}
+body[data-density="widget"] .ring-score {
+  align-items: baseline;
+  font-size: 20cqmin;
+  line-height: 1;
+}
+body[data-density="widget"] .pct {
+  margin: 0 0 0 1px;
+  font-size: 0.46em;
+}
+body[data-density="widget"] .gauge-value { font-size: 22cqmin; line-height: 1; }
+body[data-density="widget"] .gauge-sub { display: none; }
 body[data-density="widget"] .label,
-body[data-density="widget"] .ring-caption { font-size: clamp(8px, 2.4cqw, 12px); letter-spacing: 0.08em; }
-body[data-density="widget"] .ring-caption { margin-top: 2px; }
+body[data-density="widget"] .ring-caption {
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+  display: block;
+  margin: 0;
+  font-size: clamp(8px, 2.5cqw, 11px);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-align: center;
+}
 
 .resize-handle {
   position: fixed;

@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body data-zone="unknown" data-density="widget">
+    <svg class="plate" aria-hidden="true"><rect width="100%" height="100%" fill="#07080a"></rect></svg>
     <header class="header">
       <div class="brand">
         <svg class="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
@@ -45,15 +46,18 @@
       <section id="dashboard">
         <div id="banner" class="banner" role="status" hidden></div>
         <button type="button" class="recovery" id="recovery" aria-live="polite">
-          <svg class="ring ring-recovery" viewBox="0 0 120 120" aria-hidden="true">
-            <circle class="ring-track" cx="60" cy="60" r="52"></circle>
-            <circle id="ringValue" class="ring-value" cx="60" cy="60" r="52"></circle>
-          </svg>
-          <div class="ring-center">
-            <div class="ring-score"><span id="ringScore">—</span><span id="percentSign" class="pct" hidden>%</span></div>
-            <div class="ring-caption" id="ringCaption">Recovery</div>
-            <div class="ring-note" id="ringNote" hidden>Calibrating</div>
-          </div>
+          <span class="disc">
+            <svg class="ring ring-recovery" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="ring-track" cx="60" cy="60" r="52"></circle>
+              <circle id="ringValue" class="ring-value" cx="60" cy="60" r="52"></circle>
+            </svg>
+            <span class="ring-center">
+              <svg class="ring-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3.3" r="1.5"></circle><path d="M8 4.9v2.7M8 6.1 4.2 8.6M8 6.1 11.8 8.6M4.2 8.6 11.6 12.4M11.8 8.6 4.4 12.4"></path></svg>
+              <span class="ring-score"><span id="ringScore">—</span><span id="percentSign" class="pct" hidden>%</span></span>
+              <span class="ring-note" id="ringNote" hidden>Calibrating</span>
+            </span>
+          </span>
+          <span class="ring-caption" id="ringCaption">Recovery</span>
         </button>
 
         <div class="gauge-row">
@@ -64,6 +68,7 @@
                 <circle id="strainRing" class="ring-value" cx="44" cy="44" r="36"></circle>
               </svg>
               <div class="gauge-center">
+                <svg class="ring-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.3" r="1.45"></circle><path d="M8 6.8v3.2M8 7.6 5.3 5.2M8 7.6 10.7 5.2M3.1 3.6h9.8M3.1 2.3v2.6M12.9 2.3v2.6M8 10 5.5 13.8M8 10 10.5 13.8"></path></svg>
                 <div class="gauge-value num" id="strainValue">—</div>
               </div>
             </div>
@@ -76,6 +81,7 @@
                 <circle id="sleepRing" class="ring-value" cx="44" cy="44" r="36"></circle>
               </svg>
               <div class="gauge-center">
+                <svg class="ring-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 2.6a4.4 4.4 0 1 0 0 8.8 5 5 0 1 1 0-8.8z"></path></svg>
                 <div class="gauge-value num" id="sleepPerformance">—</div>
                 <div class="gauge-sub num" id="sleepDuration">—</div>
               </div>
@@ -263,7 +269,7 @@
             <span id="opacityValue">100% solid</span>
           </div>
           <input id="opacitySlider" type="range" min="20" max="100" step="1" value="100" aria-label="Background opacity" />
-          <p class="hint">Fades the card background. Numbers and rings stay solid. The window stays on the taskbar and can still be dragged.</p>
+          <p class="hint">Fades the glass sheen toward the near-black card. A light desktop does not turn it grey. Numbers and rings stay solid.</p>
         </div>
         <label class="switch-row">
           <span class="switch-title">Live BPM overlay</span>
