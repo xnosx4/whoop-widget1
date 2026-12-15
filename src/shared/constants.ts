@@ -12,6 +12,9 @@ export const WHOOP_SCOPES = [
 ] as const;
 
 export const REDIRECT_URI = "http://localhost:8765/callback";
+/** Store packages cannot accept a browser connection on localhost. This redirect is registered on the package instead. */
+export const STORE_PROTOCOL = "strapstats";
+export const STORE_REDIRECT_URI = "strapstats://oauth/callback";
 export const CALLBACK_PORT = 8765;
 export const CALLBACK_PATH = "/callback";
 export const AUTH_URL = "https://api.prod.whoop.com/oauth/oauth2/auth";

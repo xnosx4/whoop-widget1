@@ -16,6 +16,7 @@ export interface ControllerDeps {
   client: MetricsClient;
   openBrowser: (url: string) => Promise<void>;
   listenForCallback: ListenForCallback;
+  redirectUri?: string;
   createState?: () => string;
   now?: () => number;
 }
@@ -227,7 +228,7 @@ export class WidgetController {
       const state = this.createState();
       const url = buildAuthorizeUrl({
         clientId: this.settings.clientId,
-        redirectUri: REDIRECT_URI,
+        redirectUri: this.deps.redirectUri ?? REDIRECT_URI,
         state,
         scopes: WHOOP_SCOPES,
       });
@@ -333,7 +334,7 @@ export class WidgetController {
       connected: this.connected,
       secretSaved: this.hasSecret,
       clientId: this.settings.clientId,
-      redirectUri: REDIRECT_URI,
+      redirectUri: this.deps.redirectUri ?? REDIRECT_URI,
       connectionError: this.connectionError,
       busy: this.busy,
     };

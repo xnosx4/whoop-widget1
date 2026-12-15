@@ -6,13 +6,16 @@ import { app, BrowserWindow, Tray, clipboard, ipcMain, nativeImage, powerMonitor
 import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { CALLBACK_PORT, WINDOW_HEIGHT, WINDOW_WIDTH } from "../shared/constants";
+import { CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_WIDTH } from "../shared/constants";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
 import type { AppState } from "../shared/types";
 import { defaultWindowPosition, positionIsVisible } from "../shared/window-placement";
 import { listenForCallback } from "./callback-server";
+import { CallbackError } from "../shared/errors";
+import { parseOAuthRedirect } from "../shared/oauth";
+import type { CallbackWait } from "./contracts";
 import { WidgetController } from "./controller";
 import { createWindowsProtector } from "./dpapi";
 import { createSecureStores } from "./secure-store";
@@ -42,9 +45,36 @@ let moveTimer: NodeJS.Timeout | null = null;
 let syncShare: () => Promise<void> = async () => {};
 let beforeRefresh: () => Promise<void> = async () => {};
 let closeShareWatch: () => void = () => {};
+let deliverProtocol: (url: string) => void = () => {};
+
+function listenForProtocol(expectedState: string): Promise<CallbackWait> {
+  const timeoutMs = 3 * 60 * 1000;
+  let cancel = () => {};
+  const result = new Promise<{ code: string }>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      deliverProtocol = () => {};
+      reject(new CallbackError("WHOOP sign-in timed out. Try Connect again."));
+    }, timeoutMs);
+    cancel = () => {
+      clearTimeout(timer);
+      deliverProtocol = () => {};
+      reject(new CallbackError("WHOOP sign-in was cancelled."));
+    };
+    deliverProtocol = (url) => {
+      clearTimeout(timer);
+      deliverProtocol = () => {};
+      try {
+        resolve(parseOAuthRedirect(url, expectedState));
+      } catch (error) {
+        reject(error);
+      }
+    };
+  });
+  return Promise.resolve({ port: 0, result, cancel });
+}
 
 function enableAutostartOnce(userData: string): void {
-  if (!app.isPackaged || process.platform !== "win32") return;
+  if (!app.isPackaged || process.platform !== "win32" || process.windowsStore) return;
   const marker = path.join(userData, "login-item-initialized");
   if (fs.existsSync(marker)) return;
   app.setLoginItemSettings({ openAtLogin: true, name: "WHOOP Widget" });
@@ -56,7 +86,9 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, argv) => {
+    const url = argv.find((arg) => arg.startsWith(`${STORE_PROTOCOL}:`));
+    if (url) deliverProtocol(url);
     win?.show();
     win?.focus();
   });
@@ -81,8 +113,11 @@ async function start(): Promise<void> {
         generationFile: path.join(userData, "secrets", "token-generation.json"),
       })
     : secure.tokens;
+  const storeSignIn = process.platform === "win32" && process.windowsStore === true;
+  const redirectUri = storeSignIn ? STORE_REDIRECT_URI : REDIRECT_URI;
   const session = new WhoopSession({
     tokens,
+    redirectUri,
     exclusive: share ? (run) => share.exclusive(run) : undefined,
     credentials: async () => {
       const settings = settingsStore.load();
@@ -97,13 +132,16 @@ async function start(): Promise<void> {
     session,
     client: new WhoopClient(session),
     openBrowser: (url) => shell.openExternal(url),
+    redirectUri,
     listenForCallback: (expectedState) =>
-      listenForCallback({
-        port: CALLBACK_PORT,
-        expectedState,
-        timeoutMs: 3 * 60 * 1000,
-        bindIpv6: true,
-      }),
+      storeSignIn
+        ? listenForProtocol(expectedState)
+        : listenForCallback({
+            port: CALLBACK_PORT,
+            expectedState,
+            timeoutMs: 3 * 60 * 1000,
+            bindIpv6: true,
+          }),
   });
 
   await controller.init();

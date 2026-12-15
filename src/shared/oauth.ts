@@ -18,6 +18,23 @@ export function createOAuthState(randomIndex: (max: number) => number = (max) =>
   return state;
 }
 
+export function parseOAuthRedirect(raw: string, expectedState: string): { code: string } {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new AuthError("The sign-in redirect was not a valid address.");
+  }
+  if (!statesMatch(expectedState, url.searchParams.get("state"))) {
+    throw new AuthError("The sign-in response did not match this attempt.");
+  }
+  const error = url.searchParams.get("error");
+  if (error) throw new AuthError("WHOOP did not approve access.");
+  const code = url.searchParams.get("code");
+  if (!code) throw new AuthError("WHOOP did not return a code.");
+  return { code };
+}
+
 export function statesMatch(expected: string, received: string | null): boolean {
   if (!received || expected.length !== received.length) return false;
   return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(received));

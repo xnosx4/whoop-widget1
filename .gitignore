@@ -5,6 +5,7 @@ release/
 build/payload/*.msix
 build/payload/*.cer
 build/release.pfx
+store/out/
 widget/**/bin/
 widget/**/obj/
 widget/AppPackages/

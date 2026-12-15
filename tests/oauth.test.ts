@@ -6,10 +6,17 @@ import {
   authorizationCodeBody,
   buildAuthorizeUrl,
   createOAuthState,
+  parseOAuthRedirect,
   parseTokenResponse,
   refreshTokenBody,
   statesMatch,
 } from "../src/shared/oauth";
+
+test("a protocol redirect returns the code only when the state matches", () => {
+  assert.equal(parseOAuthRedirect("strapstats://oauth/callback?code=abc&state=state123", "state123").code, "abc");
+  assert.throws(() => parseOAuthRedirect("strapstats://oauth/callback?code=abc&state=other123", "state123"), AuthError);
+  assert.throws(() => parseOAuthRedirect("not a url", "state123"), AuthError);
+});
 
 test("state is exactly 8 letters or digits", () => {
   assert.equal(createOAuthState(() => 0), "AAAAAAAA");

@@ -29,6 +29,15 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(html, /Connect WHOOP/);
   assert.match(html, /id="setupGuide"/);
   assert.match(html, /developer\.whoop\.com/);
+  assert.match(html, /strapstats:\/\/oauth\/callback/);
+
+  const identity = fs.readFileSync(path.join(root, "store/identity.json"), "utf8");
+  const submit = fs.readFileSync(path.join(root, "docs/store/SUBMIT.md"), "utf8");
+  assert.match(identity, /REPLACE_WITH_PARTNER_CENTER_PACKAGE_NAME/);
+  assert.match(identity, /REPLACE_WITH_PARTNER_CENTER_PUBLISHER/);
+  assert.match(submit, /https:\/\/widget-privacy\.apps\.grok\.bot/);
+  assert.match(submit, /storedeveloper\.microsoft\.com/);
+  assert.match(submit, /United Arab Emirates/);
   assert.match(html, /id="compactBtn"/);
   assert.match(html, />COPY</);
   assert.match(html, /Demo Mode/);

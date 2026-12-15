@@ -135,7 +135,7 @@
         <ol class="setup-steps" id="setupGuide">
           <li>Open <span class="setup-url">https://developer.whoop.com</span> and sign in. WHOOP sends you to id.whoop.com.</li>
           <li>Create a team if asked, then create an app. Enable recovery, cycles, sleep, workout, profile, body measurement, and offline access.</li>
-          <li>Set the redirect URI to the value below. It has to match exactly, including <span class="setup-url">http</span> and port 8765, with no trailing slash.</li>
+          <li>Set the redirect URI to the value below. The installed setup program uses <span class="setup-url">http://localhost:8765/callback</span>. The Microsoft Store package uses <span class="setup-url">strapstats://oauth/callback</span> because a Store app cannot listen on localhost.</li>
           <li>Copy the client ID and client secret into the fields here, then choose Connect WHOOP and approve the browser page.</li>
         </ol>
         <label class="field">

@@ -16,7 +16,48 @@ foreach (var (label, model) in new[] { ("18", low), ("78", high) })
     File.WriteAllBytes(Path.Combine(output, "glass-" + label + "-2x.png"), Magnify(card, 2));
 }
 
+var storeDir = Path.GetFullPath(Path.Combine(output, "..", "store", "screenshots"));
+Directory.CreateDirectory(storeDir);
+WriteStoreShot(Path.Combine(output, "glass-78-1x.png"), Path.Combine(output, "glass-18-1x.png"), 1920, 1080, Path.Combine(storeDir, "lock-screen-1920x1080.png"), face);
+WriteStoreShot(Path.Combine(output, "glass-78-1x.png"), Path.Combine(output, "glass-18-1x.png"), 1366, 768, Path.Combine(storeDir, "lock-screen-1366x768.png"), face);
+
 Console.WriteLine("Wrote previews to " + Path.GetFullPath(output));
+
+static void WriteStoreShot(string primaryPath, string secondaryPath, int width, int height, string dest, SKTypeface face)
+{
+    var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+    using var surface = SKSurface.Create(info);
+    var canvas = surface.Canvas;
+    canvas.Clear(new SKColor(16, 20, 28));
+    using (var wash = new SKPaint
+    {
+        Shader = SKShader.CreateLinearGradient(
+            new SKPoint(0, 0),
+            new SKPoint(width, height),
+            [new SKColor(28, 36, 48), new SKColor(12, 14, 18)],
+            SKShaderTileMode.Clamp),
+    })
+    {
+        canvas.DrawRect(SKRect.Create(width, height), wash);
+    }
+    using var caption = new SKPaint { IsAntialias = true, Color = new SKColor(232, 236, 240), Typeface = face, TextSize = Math.Max(28, width / 48f) };
+    canvas.DrawText("Lock screen", 48, 72, caption);
+    using var sub = new SKPaint { IsAntialias = true, Color = new SKColor(168, 176, 186), Typeface = face, TextSize = Math.Max(16, width / 80f) };
+    canvas.DrawText("The tile uses the same sign-in as the desktop window.", 48, 108, sub);
+    DrawCard(canvas, primaryPath, width * 0.08f, height * 0.28f, Math.Min(2.4f, width / 700f));
+    DrawCard(canvas, secondaryPath, width * 0.52f, height * 0.42f, Math.Min(2.4f, width / 700f));
+    using var image = surface.Snapshot();
+    using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+    File.WriteAllBytes(dest, data.ToArray());
+}
+
+static void DrawCard(SKCanvas canvas, string path, float x, float y, float scale)
+{
+    using var bitmap = SKBitmap.Decode(path);
+    var dest = SKRect.Create(x, y, bitmap.Width * scale, bitmap.Height * scale);
+    using var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
+    canvas.DrawBitmap(bitmap, dest, paint);
+}
 
 static byte[] SimulateHost(ArtModel model, SKTypeface face)
 {

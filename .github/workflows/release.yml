@@ -63,12 +63,26 @@ jobs:
       - name: Package the desktop installer
         run: npm run package
 
+      - name: Package the Store bundle
+        shell: pwsh
+        env:
+          WHOOP_CERT_PASSWORD: ${{ secrets.WHOOP_CERT_PASSWORD }}
+        run: |
+          $pfx = Join-Path $pwd "build\release.pfx"
+          if ((Test-Path $pfx) -and $env:WHOOP_CERT_PASSWORD) {
+            ./scripts/pack-store.ps1 -AllowPlaceholders -PfxPath $pfx -PfxPassword $env:WHOOP_CERT_PASSWORD
+          } else {
+            Write-Host "No release certificate. The Store bundle is unsigned until store\identity.json is filled and a certificate is available."
+            ./scripts/pack-store.ps1 -AllowPlaceholders
+          }
+
       - name: Collect artifacts
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist-release | Out-Null
           Copy-Item release\*.exe dist-release\ -ErrorAction SilentlyContinue
           Copy-Item build\payload\WhoopWidget.msix dist-release\ -ErrorAction SilentlyContinue
+          Copy-Item store\out\StrapStats.msixbundle dist-release\ -ErrorAction SilentlyContinue
 
       - name: Upload the build
         uses: actions/upload-artifact@v4
