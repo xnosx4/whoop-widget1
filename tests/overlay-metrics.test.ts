@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { OVERLAY_LOCK_HINT, OVERLAY_LOCK_SHORTCUT, overlayStats, snapDip } from "../src/shared/overlay-metrics";
+import { OVERLAY_HEIGHT, OVERLAY_WIDTH } from "../src/shared/constants";
+import { OVERLAY_LOCK_HINT, OVERLAY_LOCK_SHORTCUT, overlayIgnoresMouse, overlayOrigin, overlayStats, snapDip } from "../src/shared/overlay-metrics";
 import { normalizeSettings } from "../src/shared/settings";
 
 const root = path.resolve(__dirname, "../..");
@@ -44,6 +45,19 @@ test("overlay part toggles default on and the tray names the mini widget", () =>
   const overlayMain = fs.readFileSync(path.join(root, "src/main/bpm-overlay.ts"), "utf8");
   assert.match(overlayMain, /OVERLAY_LOCK_SHORTCUT/);
   assert.equal(OVERLAY_LOCK_SHORTCUT, "CommandOrControl+Shift+L");
+  assert.equal(overlayIgnoresMouse(false, true), false);
+  assert.equal(overlayIgnoresMouse(false, false), false);
+  assert.equal(overlayIgnoresMouse(true, false), true);
+  assert.equal(overlayIgnoresMouse(true, true), false);
+  const work = { x: 0, y: 0, width: 1920, height: 1080 };
+  assert.deepEqual(overlayOrigin(null, null, work, { width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT }).x, 1920 - OVERLAY_WIDTH - 24);
+  assert.deepEqual(overlayOrigin(5000, -40, work, { width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT }), {
+    x: 1920 - OVERLAY_WIDTH,
+    y: 0,
+  });
+  assert.match(overlayMain, /resizable:\s*false/);
+  const overlayHtml = fs.readFileSync(path.join(root, "src/renderer/overlay.html"), "utf8");
+  assert.equal(overlayHtml.includes("resize-handle"), false);
   assert.equal(snapDip(480, 1), 480);
   assert.equal(snapDip(480, 1.1), 480);
   assert.equal(Number.isInteger(snapDip(104, 1.1)), true);

@@ -1,5 +1,4 @@
 import type { OverlayBridge, OverlayModel } from "../shared/bridge";
-import { isResizeEdge } from "../shared/window-placement";
 
 const RING_RADIUS = 12;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
@@ -21,6 +20,7 @@ const recoveryArc = document.getElementById("recoveryArc");
 const sleepArc = document.getElementById("sleepArc");
 const unlockChip = document.getElementById("unlockChip");
 const lockHint = document.getElementById("lockHint");
+let locked = false;
 
 function whole(value: number | null): string {
   return value == null ? "—" : String(Math.round(value));
@@ -68,7 +68,14 @@ function paint(state: OverlayModel): void {
   if (sleepValue) sleepValue.textContent = percent(state.sleep);
   paintArc(recoveryArc, state.recovery);
   paintArc(sleepArc, state.sleep);
-  if (unlockChip) unlockChip.hidden = !state.locked;
+  const wasLocked = locked;
+  locked = state.locked;
+  card.classList.toggle("locked", locked);
+  if (wasLocked && !locked) api?.setUnlockHover(false);
+  if (unlockChip) {
+    unlockChip.hidden = !locked;
+    if (!locked) unlockChip.classList.remove("show");
+  }
   if (lockHint && state.lockHint) {
     lockHint.hidden = false;
     window.setTimeout(() => {
@@ -88,6 +95,7 @@ if (api && card && lockBtn && opacity) {
   lockBtn.addEventListener("click", () => api.setClickThrough(true));
   unlockChip?.addEventListener("click", () => api.setClickThrough(false));
   window.addEventListener("mousemove", (event) => {
+    if (!locked) return;
     const over = chipHovered(event);
     unlockChip?.classList.toggle("show", over);
     api.setUnlockHover(over);
@@ -110,22 +118,4 @@ if (api && card && lockBtn && opacity) {
     card.addEventListener("pointerup", up);
   });
   opacity.addEventListener("input", () => api.setOpacity(Number(opacity.value)));
-  for (const handle of Array.from(card.querySelectorAll<HTMLElement>(".resize-handle"))) {
-    handle.addEventListener("pointerdown", (event: PointerEvent) => {
-      if (event.button !== 0) return;
-      const edge = handle.dataset.edge ?? "";
-      if (!isResizeEdge(edge)) return;
-      event.preventDefault();
-      handle.setPointerCapture(event.pointerId);
-      api.resize({ phase: "start", edge, x: event.screenX, y: event.screenY });
-      const move = (ev: PointerEvent) => api.resize({ phase: "move", edge, x: ev.screenX, y: ev.screenY });
-      const up = (ev: PointerEvent) => {
-        handle.removeEventListener("pointermove", move);
-        handle.removeEventListener("pointerup", up);
-        api.resize({ phase: "end", edge, x: ev.screenX, y: ev.screenY });
-      };
-      handle.addEventListener("pointermove", move);
-      handle.addEventListener("pointerup", up);
-    });
-  }
 }

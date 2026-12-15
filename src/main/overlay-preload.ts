@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { CHANNELS } from "../shared/channels";
-import type { OverlayBridge, OverlayModel, ResizeGesture } from "../shared/bridge";
+import type { OverlayBridge, OverlayModel } from "../shared/bridge";
 
 const api: OverlayBridge = {
   onState: (listener) => {
@@ -11,7 +11,6 @@ const api: OverlayBridge = {
   setOpacity: (percent) => ipcRenderer.send(CHANNELS.overlayOpacity, percent),
   setClickThrough: (value) => ipcRenderer.send(CHANNELS.overlayClickThrough, value),
   setUnlockHover: (over) => ipcRenderer.send(CHANNELS.overlayHit, over),
-  resize: (gesture: ResizeGesture) => ipcRenderer.send(CHANNELS.overlayResize, gesture),
   drag: (gesture) => ipcRenderer.send(CHANNELS.overlayDrag, gesture),
 };
 

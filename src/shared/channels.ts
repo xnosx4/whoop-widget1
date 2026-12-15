@@ -20,7 +20,6 @@ export const CHANNELS = {
   overlayClickThrough: "pref:overlay-click-through",
   overlayShortcut: "pref:overlay-shortcut",
   overlayParts: "pref:overlay-parts",
-  overlayResize: "overlay:resize",
   overlayDrag: "overlay:drag",
   overlayHit: "overlay:hit",
   overlayState: "overlay:state",

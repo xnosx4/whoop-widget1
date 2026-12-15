@@ -1,4 +1,4 @@
-import { MAX_OPACITY, MIN_OPACITY, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, REDIRECT_URI, WHOOP_SCOPES, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "../shared/constants";
+import { MAX_OPACITY, MIN_OPACITY, REDIRECT_URI, WHOOP_SCOPES, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "../shared/constants";
 import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
 import { demoHealth, emptyHealth } from "../shared/health";
 import { demoSleepDetail, emptySleepDetail } from "../shared/sleep-detail";
@@ -183,14 +183,13 @@ export class WidgetController {
     return show;
   }
 
-  setOverlayFrame(frame: { x: number; y: number; width: number; height: number }): void {
-    if (![frame.x, frame.y, frame.width, frame.height].every(Number.isFinite)) return;
+  /** Persists where the fixed-size mini widget sits. Width and height are not saved. */
+  setOverlayPosition(x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     this.settings = this.deps.store.save({
       ...this.settings,
-      overlayX: Math.round(frame.x),
-      overlayY: Math.round(frame.y),
-      overlayWidth: Math.min(4000, Math.max(OVERLAY_MIN_WIDTH, Math.round(frame.width))),
-      overlayHeight: Math.min(4000, Math.max(OVERLAY_MIN_HEIGHT, Math.round(frame.height))),
+      overlayX: Math.round(x),
+      overlayY: Math.round(y),
     });
   }
 

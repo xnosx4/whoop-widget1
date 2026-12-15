@@ -749,10 +749,14 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
       overlay.setOpacity(1);
       await delay(400);
       const shotDir = path.dirname(dest);
-      fs.writeFileSync(path.join(shotDir, "whoop-widget-overlay.png"), (await overlay.webContents.capturePage()).toPNG());
+      const tag = process.env.WHOOP_SHOT_TAG ?? "";
+      const scale = await overlay.webContents.executeJavaScript("window.devicePixelRatio");
+      const bounds = overlay.getContentBounds();
+      console.error("[whoop-widget] overlay bounds", bounds, "dpr", scale);
+      fs.writeFileSync(path.join(shotDir, `whoop-widget-overlay${tag}.png`), (await overlay.webContents.capturePage()).toPNG());
       await overlay.webContents.executeJavaScript(`document.getElementById("card")?.classList.add("show-tools")`);
       await delay(80);
-      fs.writeFileSync(path.join(shotDir, "whoop-widget-overlay-hover.png"), (await overlay.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(shotDir, `whoop-widget-overlay-hover${tag}.png`), (await overlay.webContents.capturePage()).toPNG());
       await overlay.webContents.executeJavaScript(`
         (() => {
           document.getElementById("card")?.classList.remove("show-tools");
@@ -764,7 +768,7 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
         })()
       `);
       await delay(80);
-      fs.writeFileSync(path.join(shotDir, "whoop-widget-overlay-locked.png"), (await overlay.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(shotDir, `whoop-widget-overlay-locked${tag}.png`), (await overlay.webContents.capturePage()).toPNG());
     }
     await window.webContents.executeJavaScript(`
       (() => {
