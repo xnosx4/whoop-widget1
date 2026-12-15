@@ -73,7 +73,7 @@ export function buildTrayMenu(input: {
       click: (item) => input.onOverlay(item.checked),
     },
     {
-      label: input.overlayClickThrough ? "Unlock mini widget" : "Lock mini widget",
+      label: input.overlayClickThrough ? "Unpin mini widget" : "Pin mini widget",
       type: "checkbox",
       checked: input.overlayClickThrough,
       click: (item) => input.onOverlayClickThrough(item.checked),

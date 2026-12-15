@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { OVERLAY_HEIGHT, OVERLAY_WIDTH } from "../src/shared/constants";
-import { OVERLAY_LOCK_SHORTCUT, overlayDragBounds, overlayIgnoresMouse, overlayOrigin, overlayStats, snapDip } from "../src/shared/overlay-metrics";
+import { OVERLAY_LOCK_HINT, OVERLAY_LOCK_SHORTCUT, overlayDragBounds, overlayIgnoresMouse, overlayOrigin, overlayStats, snapDip } from "../src/shared/overlay-metrics";
 import { normalizeSettings } from "../src/shared/settings";
 
 const root = path.resolve(__dirname, "../..");
@@ -40,8 +40,8 @@ test("overlay part toggles default on and the tray names the mini widget", () =>
   assert.doesNotMatch(css, /\.card\s*\{[^}]*transform:\s*scale/s);
   assert.match(css, /\.bpm,\s*\.stat\s*\{[^}]*font-size:\s*20px/s);
   assert.doesNotMatch(css, /-webkit-app-region:\s*drag(?!-)/);
-  assert.match(tray, /Unlock mini widget/);
-  assert.match(tray, /Lock mini widget/);
+  assert.match(tray, /Unpin mini widget/);
+  assert.match(tray, /Pin mini widget/);
   const overlayMain = fs.readFileSync(path.join(root, "src/main/bpm-overlay.ts"), "utf8");
   assert.match(overlayMain, /OVERLAY_LOCK_SHORTCUT/);
   assert.equal(OVERLAY_LOCK_SHORTCUT, "CommandOrControl+Shift+L");
@@ -77,8 +77,12 @@ test("overlay part toggles default on and the tray names the mini widget", () =>
   const overlayHtml = fs.readFileSync(path.join(root, "src/renderer/overlay.html"), "utf8");
   assert.equal(overlayHtml.includes("resize-handle"), false);
   assert.equal(overlayHtml.includes("type=\"range\""), false);
+  assert.match(overlayHtml, /id="pinBtn"/);
   assert.equal(overlayHtml.includes("lockBtn"), false);
-  assert.match(overlayHtml, /id="unlockChip"/);
+  assert.equal(overlayHtml.includes("unlockChip"), false);
+  assert.equal(overlayHtml.includes("<input"), false);
+  assert.equal(overlayHtml.includes("type=\"range\""), false);
+  assert.ok(overlayHtml.includes(OVERLAY_LOCK_HINT));
   const settingsPage = fs.readFileSync(path.join(root, "src/renderer/index.html"), "utf8");
   assert.match(settingsPage, /Mini widget opacity/);
   assert.equal(snapDip(480, 1), 480);

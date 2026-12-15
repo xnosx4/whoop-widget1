@@ -8,6 +8,7 @@ const card = document.getElementById("card");
 const bpm = document.getElementById("bpm");
 const label = document.getElementById("label");
 const heart = document.getElementById("heart");
+const pinBtn = document.getElementById("pinBtn");
 const bpmMetric = document.getElementById("bpmMetric");
 const recoveryMetric = document.getElementById("recoveryMetric");
 const sleepMetric = document.getElementById("sleepMetric");
@@ -15,7 +16,7 @@ const recoveryValue = document.getElementById("recoveryValue");
 const sleepValue = document.getElementById("sleepValue");
 const recoveryArc = document.getElementById("recoveryArc");
 const sleepArc = document.getElementById("sleepArc");
-const unlockChip = document.getElementById("unlockChip");
+const lockHint = document.getElementById("lockHint");
 let locked = false;
 
 function whole(value: number | null): string {
@@ -64,37 +65,47 @@ function paint(state: OverlayModel): void {
   locked = state.locked;
   card.classList.toggle("locked", locked);
   if (wasLocked && !locked) api?.setUnlockHover(false);
-  if (unlockChip) {
-    unlockChip.hidden = !locked;
-    if (!locked) unlockChip.classList.remove("show");
+  if (pinBtn) {
+    pinBtn.classList.toggle("pinned", locked);
+    pinBtn.setAttribute("aria-label", locked ? "Unpin mini widget" : "Pin mini widget");
+    pinBtn.title = locked
+      ? "Unpin. Hover the widget and click the pin, or press Ctrl+Shift+L."
+      : "Pin the mini widget so clicks pass through.";
+    if (!locked) pinBtn.classList.remove("show");
+  }
+  if (lockHint && state.lockHint) {
+    lockHint.hidden = false;
+    window.setTimeout(() => {
+      lockHint.hidden = true;
+    }, 6000);
   }
 }
 
-function chipHovered(event: MouseEvent): boolean {
-  if (!unlockChip || unlockChip.hidden) return false;
-  const box = unlockChip.getBoundingClientRect();
+function pinHovered(event: MouseEvent): boolean {
+  if (!pinBtn) return false;
+  const box = pinBtn.getBoundingClientRect();
   return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
 }
 
-if (api && card) {
+if (api && card && pinBtn) {
   api.onState(paint);
-  unlockChip?.addEventListener("click", () => api.setClickThrough(false));
+  pinBtn.addEventListener("click", () => api.setClickThrough(!locked));
   window.addEventListener("mousemove", (event) => {
-    if (!locked || !unlockChip) return;
+    if (!locked) return;
     const box = card.getBoundingClientRect();
     const overCard = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-    unlockChip.classList.toggle("show", overCard);
-    api.setUnlockHover(chipHovered(event));
+    pinBtn.classList.toggle("show", overCard);
+    api.setUnlockHover(pinHovered(event));
   });
   window.addEventListener("mouseleave", () => {
-    unlockChip?.classList.remove("show");
+    pinBtn.classList.remove("show");
     if (locked) api.setUnlockHover(false);
   });
   card.addEventListener("pointerdown", (event: PointerEvent) => {
     if (event.button !== 0) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (target.closest("button, .unlock")) return;
+    if (target.closest("button, .pin-btn")) return;
     api.drag({ phase: "start", x: 0, y: 0 });
     event.preventDefault();
     try {

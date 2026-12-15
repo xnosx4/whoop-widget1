@@ -2,7 +2,7 @@ import { recoveryZone, roundRecovery } from "./recovery";
 import type { RecoveryZone } from "./types";
 
 export const OVERLAY_LOCK_SHORTCUT = "CommandOrControl+Shift+L";
-export const OVERLAY_LOCK_HINT = "Hover the widget to unlock, or press Ctrl+Shift+L";
+export const OVERLAY_LOCK_HINT = "Hover the widget and click the pin to unpin, or press Ctrl+Shift+L";
 
 /** Click-through is only active while the widget is locked and the pointer is off the unlock chip. */
 export function overlayIgnoresMouse(locked: boolean, pointerOverUnlock: boolean): boolean {

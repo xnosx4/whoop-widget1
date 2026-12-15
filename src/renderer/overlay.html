@@ -39,7 +39,13 @@
           </div>
         </div>
       </div>
-      <button type="button" id="unlockChip" class="unlock" hidden>Unlock</button>
+      <p id="lockHint" class="lock-hint" hidden>Hover the widget and click the pin to unpin, or press Ctrl+Shift+L</p>
+      <button type="button" id="pinBtn" class="pin-btn" aria-label="Pin mini widget" title="Pin the mini widget so clicks pass through.">
+        <svg viewBox="6 1.5 12 21" aria-hidden="true">
+          <circle class="pin-head" cx="12" cy="6.2" r="4"></circle>
+          <path class="pin-needle" d="M12 10.2v10.2"></path>
+        </svg>
+      </button>
     </div>
     <script src="./overlay.js"></script>
   </body>
