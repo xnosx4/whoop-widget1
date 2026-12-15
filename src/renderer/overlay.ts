@@ -105,9 +105,9 @@ if (api && card && lockBtn && opacity) {
     const target = event.target;
     if (!(target instanceof Element)) return;
     if (target.closest("button, input, .tools, .unlock")) return;
+    api.drag({ phase: "start", x: 0, y: 0 });
     event.preventDefault();
     card.setPointerCapture(event.pointerId);
-    api.drag({ phase: "start", x: 0, y: 0 });
     const move = () => api.drag({ phase: "move", x: 0, y: 0 });
     const up = () => {
       card.removeEventListener("pointermove", move);

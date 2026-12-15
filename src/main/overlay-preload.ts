@@ -11,7 +11,10 @@ const api: OverlayBridge = {
   setOpacity: (percent) => ipcRenderer.send(CHANNELS.overlayOpacity, percent),
   setClickThrough: (value) => ipcRenderer.send(CHANNELS.overlayClickThrough, value),
   setUnlockHover: (over) => ipcRenderer.send(CHANNELS.overlayHit, over),
-  drag: (gesture) => ipcRenderer.send(CHANNELS.overlayDrag, gesture),
+  drag: (gesture) => {
+    if (gesture.phase === "start") ipcRenderer.sendSync(CHANNELS.overlayDrag, gesture);
+    else ipcRenderer.send(CHANNELS.overlayDrag, gesture);
+  },
 };
 
 contextBridge.exposeInMainWorld("overlay", api);

@@ -56,6 +56,10 @@ test("overlay part toggles default on and the tray names the mini widget", () =>
     y: 0,
   });
   assert.match(overlayMain, /resizable:\s*false/);
+  const preload = fs.readFileSync(path.join(root, "src/main/overlay-preload.ts"), "utf8");
+  assert.match(preload, /phase === "start"\) ipcRenderer\.sendSync\(CHANNELS\.overlayDrag/);
+  const overlayPage = fs.readFileSync(path.join(root, "src/renderer/overlay.ts"), "utf8");
+  assert.match(overlayPage, /drag\(\{ phase: "start"/);
   assert.match(overlayMain, /getCursorScreenPoint/);
   assert.match(overlayMain, /setBounds\(bounds\)/);
   assert.doesNotMatch(overlayMain, /setPosition/);

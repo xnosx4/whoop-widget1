@@ -252,6 +252,7 @@ function onDrag(event: IpcMainEvent, payload: unknown): void {
   const phase = payload.phase;
   if (phase !== "start" && phase !== "move" && phase !== "end") return;
   if (phase === "start") {
+    // Pointerdown sends this synchronously, so the cursor and the window are from the same moment.
     const cursor = screen.getCursorScreenPoint();
     const bounds = overlay.getBounds();
     if (!Number.isFinite(cursor.x) || !Number.isFinite(cursor.y) || !Number.isFinite(bounds.x) || !Number.isFinite(bounds.y)) return;
