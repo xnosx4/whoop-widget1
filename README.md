@@ -98,13 +98,14 @@ The small card shows recovery, strain, and sleep. The medium size uses the same 
 
 ### Pick a look
 
-Four graphic looks, plus the original text card, are in `docs/previews/`. Nothing is chosen for you yet. The default after this update is **glossy** until you change it.
+The graphic looks, plus the original text card, are in `docs/previews/`. Nothing is chosen for you yet. The default is **glossy** until you change it.
 
 - `glossy` — thick 3D rings, like the WHOOP app
-- `glass` — thin glowing gauges on a clear center
+- `glass` — glowing gauges. A seated figure, a lifter, and a moon sit above the numbers. Sleep shows a percent. The hours asleep appear only on the larger card.
 - `dial` — one large recovery ring, with smaller strain and sleep arcs
 - `pills` — three beveled bars
 - `text` — the original words-only card
+- `steps` — one ring for today's step count. It fills at 10,000 steps. Strap battery is not in the public API, so it is not offered.
 
 The widget menu has **Customize** for the same choice. Or save this file, then lock the screen again:
 
@@ -126,7 +127,7 @@ From this folder:
 powershell -ExecutionPolicy Bypass -File .\scripts\install-lockscreen-widget.ps1
 ```
 
-The script keeps the `WHOOP Widget Dev` certificate. If that certificate is already in LocalMachine\TrustedPeople, it does not touch CurrentUser\Root, so Windows does not pop a security warning. This build is 1.0.3.0. Numbers are Windows text on top of the rings, not drawn into the picture. The script installs over the copy you have and restarts the widget host. Lock the PC to see it. You do not add the widget again. Your saved `widget-style.json` is left as it is.
+The script keeps the `WHOOP Widget Dev` certificate. If that certificate is already in LocalMachine\TrustedPeople, it does not touch CurrentUser\Root, so Windows does not pop a security warning. This build is 1.0.4.0. Numbers are Windows text. The moon, seated figure, lifter, and shoe are original line drawings for this app, not WHOOP's artwork. Steps come from the cycle's `step_count` (the `read:cycles` scope). The steps ring fills at 10,000. The public API does not include strap battery, so there is no battery widget. The script installs over the copy you have and restarts the widget host. Lock the PC to see it. You do not add the widget again. Your saved `widget-style.json` is left as it is.
 
 ### Install it on your PC
 

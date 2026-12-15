@@ -70,6 +70,7 @@ test("settings file round-trips and survives a corrupt file", () => {
           calories: 1900,
           calibrating: false,
           pending: false,
+          steps: null,
         },
       },
     });

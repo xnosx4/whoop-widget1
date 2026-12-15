@@ -24,7 +24,8 @@ public static class WhoopData
         14.8,
         2140,
         false,
-        false);
+        false,
+        8432);
 
     public static async Task<RefreshOutcome> RefreshAsync(
         ShareDocument document,
@@ -102,7 +103,8 @@ public static class WhoopData
             NumberOf(sleepScore, "respiratory_rate"),
             Formatting.KilojoulesToCalories(NumberOf(cycleScore, "kilojoule")),
             recoveryScore is not null && recoveryScore.Value.TryGetProperty("user_calibrating", out var calibrating) && calibrating.ValueKind == JsonValueKind.True,
-            IsPending(cycleRecord) || IsPending(recoveryRecord) || IsPending(sleepRecord));
+            IsPending(cycleRecord) || IsPending(recoveryRecord) || IsPending(sleepRecord),
+            IntOf(cycleRecord, "step_count"));
     }
 
     private static async Task<ShareDocument> EnsureAccessTokenAsync(
@@ -312,6 +314,13 @@ public static class WhoopData
         if (element is null || !element.Value.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number) return null;
         var number = value.GetDouble();
         return double.IsFinite(number) ? number : null;
+    }
+
+    private static int? IntOf(JsonElement? element, string name)
+    {
+        var number = NumberOf(element, name);
+        if (number is null || number < 0 || number > 1_000_000) return null;
+        return (int)Math.Round(number.Value);
     }
 
     private static string? StringOf(JsonElement element, string name)

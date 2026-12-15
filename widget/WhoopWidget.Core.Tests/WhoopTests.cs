@@ -167,6 +167,8 @@ public class CardTests
         WidgetStyles.Write(dir, WidgetVisualStyle.Dial);
         Assert.Equal(WidgetVisualStyle.Dial, WidgetStyles.Read(dir));
         Assert.Equal(WidgetVisualStyle.Glass, WidgetStyles.Parse("glass"));
+        Assert.Equal(WidgetVisualStyle.Steps, WidgetStyles.Parse("steps"));
+        Assert.Equal(GaugeImage.SmallIcon, SkiaSharp.SKBitmap.Decode(GaugeImage.IconPng("sleep", GaugeImage.SmallIcon)).Width);
         Assert.Equal(WidgetVisualStyle.Glossy, WidgetStyles.Read(dir + "-missing"));
     }
 
@@ -196,7 +198,7 @@ public class RefreshTests
             calls++;
             var path = request.RequestUri!.AbsolutePath;
             if (path.EndsWith("/cycle", StringComparison.Ordinal) || path.Contains("/cycle", StringComparison.Ordinal))
-                return Json(new { records = new[] { new { id = 1, score_state = "SCORED", score = new { strain = 10.5, kilojoule = 8288.297 } } } });
+                return Json(new { records = new[] { new { id = 1, score_state = "SCORED", step_count = 8234, score = new { strain = 10.5, kilojoule = 8288.297 } } } });
             if (path.Contains("/recovery", StringComparison.Ordinal))
                 return Json(new { records = new[] { new { cycle_id = 1, score_state = "SCORED", score = new { recovery_score = 44, resting_heart_rate = 64, hrv_rmssd_milli = 31.813562, user_calibrating = false } } } });
             if (path.Contains("/sleep", StringComparison.Ordinal))
@@ -239,6 +241,7 @@ public class RefreshTests
         Assert.Equal(98, outcome.Document.Cache.Metrics.SleepPerformance);
         Assert.Equal("Jo hn", outcome.Document.Cache.Metrics.ProfileName);
         Assert.Equal(Math.Round(8288.297 / 4.184), outcome.Document.Cache.Metrics.Calories);
+        Assert.Equal(8234, outcome.Document.Cache.Metrics.Steps);
         Assert.Contains("44%", outcome.Card.DataJson, StringComparison.Ordinal);
         Assert.True(calls >= 4);
     }

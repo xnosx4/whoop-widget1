@@ -225,6 +225,101 @@ public static class GaugeImage
     public static SKColor ColorForZone(string zone) => ZoneColor(zone);
     public static SKColor StrainPaint => StrainColor;
     public static SKColor SleepPaint => SleepColor;
+    public static SKColor StepsPaint => new(236, 242, 255);
+    public const int SmallIcon = 16;
+    public const int MediumIcon = 20;
+    public const int StepRingFull = 10_000;
+
+    public static byte[] IconPng(string name, int size)
+    {
+        var info = new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info);
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColors.Transparent);
+        canvas.Save();
+        canvas.Scale(size / 16f);
+        DrawLineIcon(canvas, name);
+        canvas.Restore();
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    static void DrawLineIcon(SKCanvas canvas, string name)
+    {
+        using var pen = new SKPaint
+        {
+            IsAntialias = true,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = 1.4f,
+            StrokeCap = SKStrokeCap.Round,
+            StrokeJoin = SKStrokeJoin.Round,
+            Color = SKColors.White,
+        };
+        switch (name)
+        {
+            case "strain":
+                DrawLifter(canvas, pen);
+                break;
+            case "sleep":
+                DrawMoon(canvas, pen);
+                break;
+            case "steps":
+                DrawShoe(canvas, pen);
+                break;
+            default:
+                DrawMeditation(canvas, pen);
+                break;
+        }
+    }
+
+    static void DrawMoon(SKCanvas canvas, SKPaint pen)
+    {
+        using var outer = new SKPath();
+        outer.AddCircle(7.1f, 8f, 5.1f);
+        using var bite = new SKPath();
+        bite.AddCircle(10.1f, 6.5f, 4.5f);
+        using var moon = outer.Op(bite, SKPathOp.Difference);
+        if (moon is null) return;
+        canvas.DrawPath(moon, pen);
+    }
+
+    static void DrawMeditation(SKCanvas canvas, SKPaint pen)
+    {
+        canvas.DrawCircle(8f, 3.3f, 1.5f, pen);
+        canvas.DrawLine(8f, 4.9f, 8f, 7.6f, pen);
+        canvas.DrawLine(8f, 6.1f, 4.2f, 8.6f, pen);
+        canvas.DrawLine(8f, 6.1f, 11.8f, 8.6f, pen);
+        canvas.DrawLine(4.2f, 8.6f, 11.6f, 12.4f, pen);
+        canvas.DrawLine(11.8f, 8.6f, 4.4f, 12.4f, pen);
+    }
+
+    static void DrawLifter(SKCanvas canvas, SKPaint pen)
+    {
+        canvas.DrawCircle(8f, 5.3f, 1.45f, pen);
+        canvas.DrawLine(8f, 6.8f, 8f, 10f, pen);
+        canvas.DrawLine(8f, 7.6f, 5.3f, 5.2f, pen);
+        canvas.DrawLine(8f, 7.6f, 10.7f, 5.2f, pen);
+        canvas.DrawLine(3.1f, 3.6f, 12.9f, 3.6f, pen);
+        canvas.DrawLine(3.1f, 2.3f, 3.1f, 4.9f, pen);
+        canvas.DrawLine(12.9f, 2.3f, 12.9f, 4.9f, pen);
+        canvas.DrawLine(8f, 10f, 5.5f, 13.8f, pen);
+        canvas.DrawLine(8f, 10f, 10.5f, 13.8f, pen);
+    }
+
+    static void DrawShoe(SKCanvas canvas, SKPaint pen)
+    {
+        using var shoe = new SKPath();
+        shoe.MoveTo(2.2f, 11.6f);
+        shoe.LineTo(13.8f, 11.6f);
+        shoe.LineTo(13.2f, 9.3f);
+        shoe.QuadTo(10.6f, 7.2f, 8f, 7.6f);
+        shoe.LineTo(6.4f, 5.2f);
+        shoe.QuadTo(4.2f, 5f, 3.2f, 7.4f);
+        shoe.LineTo(2.2f, 11.6f);
+        canvas.DrawPath(shoe, pen);
+        canvas.DrawLine(7.4f, 8.3f, 8.6f, 10.4f, pen);
+    }
 
     static void GlassRing(SKCanvas canvas, float cx, float cy, float radius, double progress, SKColor color)
     {
@@ -480,7 +575,9 @@ public sealed record ArtModel(
     string SleepValue,
     double Sleep,
     string SleepCaption,
-    string Updated)
+    string Updated,
+    string StepsValue,
+    double Steps)
 {
     public static ArtModel From(Metrics metrics, string updated)
     {
@@ -497,6 +594,8 @@ public sealed record ArtModel(
             sleep is null ? "\u2014" : Math.Round(sleep.Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
             sleep is null ? 0 : sleep.Value / 100d,
             duration == "\u2014" ? "SLEEP" : duration,
-            updated);
+            updated,
+            metrics.Steps is null ? "\u2014" : metrics.Steps.Value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture),
+            metrics.Steps is null ? 0 : Math.Clamp(metrics.Steps.Value / (double)GaugeImage.StepRingFull, 0, 1));
     }
 }

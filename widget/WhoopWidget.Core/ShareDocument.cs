@@ -17,7 +17,8 @@ public sealed record Metrics(
     double? RespiratoryRate,
     double? Calories,
     bool Calibrating,
-    bool Pending);
+    bool Pending,
+    int? Steps = null);
 
 public sealed record CachedMetrics(string UpdatedAt, Metrics Metrics);
 
@@ -179,6 +180,8 @@ public static class ShareCodec
         WriteNullableNumber(writer, "calories", metrics.Calories);
         writer.WriteBoolean("calibrating", metrics.Calibrating);
         writer.WriteBoolean("pending", metrics.Pending);
+        if (metrics.Steps is null) writer.WriteNull("steps");
+        else writer.WriteNumber("steps", metrics.Steps.Value);
         writer.WriteEndObject();
     }
 
@@ -231,7 +234,8 @@ public static class ShareCodec
             ReadDouble(element, "respiratoryRate"),
             ReadDouble(element, "calories"),
             element.TryGetProperty("calibrating", out var calibrating) && calibrating.ValueKind == JsonValueKind.True,
-            element.TryGetProperty("pending", out var pending) && pending.ValueKind == JsonValueKind.True);
+            element.TryGetProperty("pending", out var pending) && pending.ValueKind == JsonValueKind.True,
+            ReadInt(element, "steps"));
     }
 
     private static string? ReadString(JsonElement element, string name)
@@ -246,6 +250,14 @@ public static class ShareCodec
         if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number) return null;
         var number = value.GetDouble();
         return double.IsFinite(number) ? number : null;
+    }
+
+    private static int? ReadInt(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number))
+            return null;
+        if (!double.IsFinite(number) || number < 0 || number > 1_000_000) return null;
+        return (int)Math.Round(number);
     }
 
     private static string? CleanName(string? value)

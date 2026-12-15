@@ -47,6 +47,12 @@ function cleanClientId(value: unknown): string {
   return value.trim().replace(/[\u0000-\u001F\u007F]/g, "").slice(0, 200);
 }
 
+function wholeCount(value: unknown): number | null {
+  const count = asNumber(value);
+  if (count == null || count < 0 || count > 1_000_000) return null;
+  return Math.round(count);
+}
+
 function nullableNumber(value: unknown): number | null {
   if (value == null) return null;
   return asNumber(value);
@@ -66,6 +72,7 @@ function parseMetrics(value: unknown): Metrics | null {
     calories: nullableNumber(value.calories),
     calibrating: value.calibrating === true,
     pending: value.pending === true,
+    steps: wholeCount(value.steps),
   };
 }
 

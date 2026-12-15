@@ -35,11 +35,11 @@ static byte[] SimulateHost(ArtModel model, SKTypeface face)
     canvas.DrawCircle(16, 20, 4.5f, new SKPaint { Color = new SKColor(47, 224, 154), IsAntialias = true });
     canvas.DrawText("WHOOP", 26, 25, title);
 
-    var rings = new (double progress, SKColor color, string value, string label)[]
+    var rings = new (string icon, double progress, SKColor color, string value)[]
     {
-        (model.Recovery, GaugeImage.ColorForZone(model.Zone), model.RecoveryValue, "REC"),
-        (model.Strain, GaugeImage.StrainPaint, model.StrainValue, "STR"),
-        (model.Sleep, GaugeImage.SleepPaint, model.SleepValue, model.SleepCaption),
+        ("recovery", model.Recovery, GaugeImage.ColorForZone(model.Zone), WithPercent(model.RecoveryValue)),
+        ("strain", model.Strain, GaugeImage.StrainPaint, model.StrainValue),
+        ("sleep", model.Sleep, GaugeImage.SleepPaint, WithPercent(model.SleepValue)),
     };
     for (var i = 0; i < rings.Length; i++)
     {
@@ -48,8 +48,10 @@ static byte[] SimulateHost(ArtModel model, SKTypeface face)
         var x = 12 + i * 96;
         const int y = 32;
         canvas.DrawBitmap(bitmap, x, y);
-        DrawHostText(canvas, face, rings[i].value, x + 44, y + 36, 22, SKColors.White);
-        DrawHostText(canvas, face, rings[i].label, x + 44, y + 50, 10, SKColors.White);
+        var icon = GaugeImage.IconPng(rings[i].icon, GaugeImage.SmallIcon);
+        using var iconBitmap = SKBitmap.Decode(icon);
+        canvas.DrawBitmap(iconBitmap, x + 44 - 8, y + 22);
+        DrawHostText(canvas, face, rings[i].value, x + 44, y + 52, 18, SKColors.White);
     }
     DrawHostText(canvas, face, model.Updated, width / 2f, 136, 13, new SKColor(24, 28, 34));
     using var image = surface.Snapshot();
@@ -92,6 +94,8 @@ static byte[] Magnify(byte[] png, int factor)
     using var data = image.Encode(SKEncodedImageFormat.Png, 100);
     return data.ToArray();
 }
+
+static string WithPercent(string value) => value == "\u2014" ? value : value + "%";
 
 static ArtModel Sample(double recovery, double strain, double sleep, double sleepMs) =>
     ArtModel.From(new Metrics(null, recovery, strain, sleep, sleepMs, 42, 58, 15.2, 1800, false, false), "Updated just now");

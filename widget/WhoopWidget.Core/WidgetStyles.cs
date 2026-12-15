@@ -10,6 +10,7 @@ public enum WidgetVisualStyle
     Dial,
     Pills,
     Text,
+    Steps,
 }
 
 public static class WidgetStyles
@@ -22,6 +23,7 @@ public static class WidgetStyles
         "dial" => WidgetVisualStyle.Dial,
         "pills" or "pill" => WidgetVisualStyle.Pills,
         "text" or "classic" => WidgetVisualStyle.Text,
+        "steps" or "step" => WidgetVisualStyle.Steps,
         _ => WidgetVisualStyle.Glossy,
     };
 
@@ -31,6 +33,7 @@ public static class WidgetStyles
         WidgetVisualStyle.Dial => "dial",
         WidgetVisualStyle.Pills => "pills",
         WidgetVisualStyle.Text => "text",
+        WidgetVisualStyle.Steps => "steps",
         _ => "glossy",
     };
 
