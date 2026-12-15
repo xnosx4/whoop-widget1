@@ -759,16 +759,11 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
       const bounds = overlay.getContentBounds();
       console.error("[whoop-widget] overlay bounds", bounds, "dpr", scale);
       fs.writeFileSync(path.join(shotDir, `whoop-widget-overlay${tag}.png`), (await overlay.webContents.capturePage()).toPNG());
-      await overlay.webContents.executeJavaScript(`document.getElementById("card")?.classList.add("show-tools")`);
-      await delay(80);
       fs.writeFileSync(path.join(shotDir, `whoop-widget-overlay-hover${tag}.png`), (await overlay.webContents.capturePage()).toPNG());
       await overlay.webContents.executeJavaScript(`
         (() => {
-          document.getElementById("card")?.classList.remove("show-tools");
           const chip = document.getElementById("unlockChip");
-          const hint = document.getElementById("lockHint");
           if (chip) { chip.hidden = false; chip.classList.add("show"); }
-          if (hint) hint.hidden = false;
           return "ok";
         })()
       `);

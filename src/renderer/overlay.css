@@ -27,10 +27,9 @@ html, body {
   height: 84px;
   overflow: hidden;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 2px;
-  padding: 6px 8px 4px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(12, 14, 18, 0.82);
@@ -40,20 +39,22 @@ html, body {
 .row {
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: nowrap;
+  width: 100%;
   gap: 0;
   min-width: 0;
-  overflow: hidden;
 }
 .metric {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   min-width: 0;
-  padding: 0 8px;
+  padding: 0 6px;
 }
 .metric + .metric { border-left: 1px solid rgba(255, 255, 255, 0.14); }
-.metric:first-child { padding-left: 2px; }
 .metric-text { min-width: 0; }
 .heart {
   width: 18px;
@@ -101,40 +102,10 @@ html, body {
 .metric[data-band="yellow"] .value { stroke: #f0c14d; }
 .metric[data-band="red"] .value { stroke: #ff5c6c; }
 .mini-ring.sleep .value { stroke: #b0a8ff; }
-.tools {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  height: 16px;
-  flex: 0 0 16px;
-  opacity: 0;
-  pointer-events: none;
-}
-.card:hover .tools,
-.card.show-tools .tools,
-.card:focus-within .tools {
-  opacity: 1;
-  pointer-events: auto;
-}
-.card.locked .tools { opacity: 0; pointer-events: none; }
-.lock-hint {
-  position: absolute;
-  left: 8px;
-  right: 64px;
-  bottom: 5px;
-  margin: 0;
-  color: #f4f7f8;
-  font-size: 9px;
-  line-height: 16px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-shadow: 0 1px 0 #000;
-}
 .unlock {
   position: absolute;
-  right: 8px;
-  bottom: 4px;
+  top: 6px;
+  right: 6px;
   z-index: 4;
   width: 52px;
   height: 16px;
@@ -147,26 +118,10 @@ html, body {
   font-weight: 600;
   opacity: 0;
   pointer-events: none;
-  -webkit-app-region: no-drag;
 }
 .unlock.show {
   opacity: 1;
   pointer-events: auto;
-}
-.tools button, .tools input { -webkit-app-region: no-drag; }
-.tools button {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c5ccd4;
-  border-radius: 6px;
-  font: inherit;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 14px;
-  padding: 0 7px;
-  cursor: pointer;
 }
 @keyframes beat {
   0%, 100% { transform: scale(1); }

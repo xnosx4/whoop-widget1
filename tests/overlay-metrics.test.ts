@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { OVERLAY_HEIGHT, OVERLAY_WIDTH } from "../src/shared/constants";
-import { OVERLAY_LOCK_HINT, OVERLAY_LOCK_SHORTCUT, overlayDragBounds, overlayIgnoresMouse, overlayOrigin, overlayStats, snapDip } from "../src/shared/overlay-metrics";
+import { OVERLAY_LOCK_SHORTCUT, overlayDragBounds, overlayIgnoresMouse, overlayOrigin, overlayStats, snapDip } from "../src/shared/overlay-metrics";
 import { normalizeSettings } from "../src/shared/settings";
 
 const root = path.resolve(__dirname, "../..");
@@ -77,13 +77,13 @@ test("overlay part toggles default on and the tray names the mini widget", () =>
   const overlayHtml = fs.readFileSync(path.join(root, "src/renderer/overlay.html"), "utf8");
   assert.equal(overlayHtml.includes("resize-handle"), false);
   assert.equal(overlayHtml.includes("type=\"range\""), false);
+  assert.equal(overlayHtml.includes("lockBtn"), false);
+  assert.match(overlayHtml, /id="unlockChip"/);
   const settingsPage = fs.readFileSync(path.join(root, "src/renderer/index.html"), "utf8");
   assert.match(settingsPage, /Mini widget opacity/);
   assert.equal(snapDip(480, 1), 480);
   assert.equal(snapDip(480, 1.1), 480);
   assert.equal(Number.isInteger(snapDip(104, 1.1)), true);
-  const hint = fs.readFileSync(path.join(root, "src/renderer/overlay.html"), "utf8");
-  assert.ok(hint.includes(OVERLAY_LOCK_HINT));
   const page = fs.readFileSync(path.join(root, "src/renderer/index.html"), "utf8");
   assert.match(page, /id="healthBack"[\s\S]*Back/);
   assert.match(page, /id="sleepBack"[\s\S]*Back/);
