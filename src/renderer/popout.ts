@@ -1,6 +1,6 @@
 import type { PopoutModel } from "../shared/bridge";
 
-const RING_RADIUS = 52;
+const RING_RADIUS = 44;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 interface PopoutBridge {

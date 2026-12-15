@@ -60,28 +60,42 @@ html, body {
   text-transform: uppercase;
   text-shadow: 0 1px 0 #000;
 }
+.strain-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 .disc {
-  width: 118px;
-  height: 118px;
+  width: 104px;
+  height: 104px;
   border-radius: 50%;
   background: #101218;
   display: grid;
   place-items: center;
   position: relative;
 }
-.ring { position: absolute; inset: 0; width: 118px; height: 118px; }
-.ring circle { fill: none; stroke-width: 3; }
+.ring { position: absolute; inset: 0; width: 104px; height: 104px; }
+.ring circle { fill: none; stroke-width: 2.6; }
 .ring .track { stroke: rgba(255, 255, 255, 0.14); }
 .ring .value {
   stroke: #3ad4ff;
   stroke-linecap: round;
   transform: rotate(-90deg);
-  transform-origin: 59px 59px;
+  transform-origin: 52px 52px;
   filter: drop-shadow(0 0 4px rgba(58, 212, 255, 0.9));
 }
-.mark { width: 22px; height: 22px; color: #d5dee6; }
-.mark path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.disc .strain { font-size: 28px; }
+.pullup { width: 24px; height: 24px; color: #e7eef4; }
+.pullup path,
+.pullup circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.disc .strain { font-size: 30px; }
 .pin-btn {
   position: absolute;
   top: 6px;

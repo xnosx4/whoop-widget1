@@ -265,7 +265,7 @@ public static class GaugeImage
         switch (name)
         {
             case "strain":
-                DrawLifter(canvas, pen, size);
+                DrawPullUp(canvas, pen, size);
                 break;
             case "sleep":
                 DrawMoon(canvas, pen, size);
@@ -300,17 +300,17 @@ public static class GaugeImage
         canvas.DrawLine(IconX(11.8f, size), IconX(8.6f, size), IconX(4.4f, size), IconX(12.4f, size), pen);
     }
 
-    static void DrawLifter(SKCanvas canvas, SKPaint pen, int size)
+    static void DrawPullUp(SKCanvas canvas, SKPaint pen, int size)
     {
-        canvas.DrawCircle(IconX(8f, size), IconX(5.3f, size), IconR(1.45f, size), pen);
-        canvas.DrawLine(IconX(8f, size), IconX(6.8f, size), IconX(8f, size), IconX(10f, size), pen);
-        canvas.DrawLine(IconX(8f, size), IconX(7.6f, size), IconX(5.3f, size), IconX(5.2f, size), pen);
-        canvas.DrawLine(IconX(8f, size), IconX(7.6f, size), IconX(10.7f, size), IconX(5.2f, size), pen);
-        canvas.DrawLine(IconX(3.1f, size), IconX(3.6f, size), IconX(12.9f, size), IconX(3.6f, size), pen);
-        canvas.DrawLine(IconX(3.1f, size), IconX(2.3f, size), IconX(3.1f, size), IconX(4.9f, size), pen);
-        canvas.DrawLine(IconX(12.9f, size), IconX(2.3f, size), IconX(12.9f, size), IconX(4.9f, size), pen);
-        canvas.DrawLine(IconX(8f, size), IconX(10f, size), IconX(5.5f, size), IconX(13.8f, size), pen);
-        canvas.DrawLine(IconX(8f, size), IconX(10f, size), IconX(10.5f, size), IconX(13.8f, size), pen);
+        canvas.DrawLine(IconX(1.4f, size), IconX(1.8f, size), IconX(14.6f, size), IconX(1.8f, size), pen);
+        canvas.DrawLine(IconX(5f, size), IconX(1.8f, size), IconX(2.6f, size), IconX(5.2f, size), pen);
+        canvas.DrawLine(IconX(2.6f, size), IconX(5.2f, size), IconX(5.6f, size), IconX(7.8f, size), pen);
+        canvas.DrawLine(IconX(11f, size), IconX(1.8f, size), IconX(13.4f, size), IconX(5.2f, size), pen);
+        canvas.DrawLine(IconX(13.4f, size), IconX(5.2f, size), IconX(10.4f, size), IconX(7.8f, size), pen);
+        canvas.DrawCircle(IconX(8f, size), IconX(5.2f, size), IconR(1.15f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(6.4f, size), IconX(8f, size), IconX(10.2f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(10.2f, size), IconX(6.2f, size), IconX(14.2f, size), pen);
+        canvas.DrawLine(IconX(8f, size), IconX(10.2f, size), IconX(9.8f, size), IconX(14.2f, size), pen);
     }
 
     static void DrawShoe(SKCanvas canvas, SKPaint pen, int size)
