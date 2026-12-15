@@ -26,7 +26,8 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   for (const minutes of ALLOWED_INTERVALS) assert.ok(html.includes(`value="${minutes}"`));
   assert.match(html, /styles\.css/);
   assert.match(html, /app\.js/);
-  assert.match(html, /Connect WHOOP/);
+  assert.match(html, /Connect account/);
+  assert.match(html, /Strap Stats/);
   assert.match(html, /id="setupGuide"/);
   assert.match(html, /developer\.whoop\.com/);
   assert.match(html, /strapstats:\/\/oauth\/callback/);

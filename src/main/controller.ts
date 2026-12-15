@@ -280,7 +280,7 @@ export class WidgetController {
         this.dashboard = toDashboard(emptyMetrics(), {
           source: "live",
           status: "error",
-          errorMessage: "Connect WHOOP in Settings, or turn Demo Mode on.",
+          errorMessage: "Connect your account in Settings, or turn Demo Mode on.",
           updatedAt: null,
         });
         return;

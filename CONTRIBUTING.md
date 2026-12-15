@@ -20,7 +20,7 @@ npm run typecheck
 npm run package
 ```
 
-`npm run package` writes `WHOOP-Widget-Setup-1.0.0.exe` and a portable exe into `release/`. On Windows, stage the lock screen package first so the setup program can register it:
+`npm run package` writes `Strap-Stats-Setup-1.0.0.exe` and a portable exe into `release/`. On Windows, stage the lock screen package first so the setup program can register it:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\install-lockscreen-widget.ps1 -StageOnly

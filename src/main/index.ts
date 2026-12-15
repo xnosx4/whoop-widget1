@@ -32,7 +32,9 @@ if (screenshotPath) {
   app.commandLine.appendSwitch("no-sandbox");
 }
 
-app.setName("WHOOP Widget");
+app.setName("Strap Stats");
+// Keep the existing data folder so a PC that already signed in does not lose its tokens.
+app.setPath("userData", path.join(app.getPath("appData"), "WHOOP Widget"));
 app.setAppUserModelId("com.whoopwidget.desktop");
 
 let win: BrowserWindow | null = null;
@@ -75,11 +77,13 @@ function listenForProtocol(expectedState: string): Promise<CallbackWait> {
 
 function enableAutostartOnce(userData: string): void {
   if (!app.isPackaged || process.platform !== "win32" || process.windowsStore) return;
-  const marker = path.join(userData, "login-item-initialized");
-  if (fs.existsSync(marker)) return;
-  app.setLoginItemSettings({ openAtLogin: true, name: "WHOOP Widget" });
+  var renamed = path.join(userData, "login-item-strap-stats");
+  if (fs.existsSync(renamed)) return;
   fs.mkdirSync(userData, { recursive: true });
-  fs.writeFileSync(marker, "1\n");
+  app.setLoginItemSettings({ openAtLogin: false, name: "WHOOP Widget" });
+  app.setLoginItemSettings({ openAtLogin: true, name: "Strap Stats" });
+  fs.writeFileSync(path.join(userData, "login-item-initialized"), "1\n");
+  fs.writeFileSync(renamed, "1\n");
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -285,7 +289,7 @@ function createTray(controller: WidgetController): void {
     const image = nativeImage.createFromPath(path.join(__dirname, "../assets/tray.png"));
     if (image.isEmpty()) return;
     tray = new Tray(image.resize({ width: 32, height: 32 }));
-    tray.setToolTip("WHOOP Widget");
+    tray.setToolTip("Strap Stats");
     tray.on("click", () => {
       win?.show();
       win?.focus();
@@ -343,7 +347,7 @@ function publish(state: AppState, controller: WidgetController): void {
   void syncShare();
   if (!tray || !win) return;
   const recovery = roundRecovery(state.dashboard.recovery);
-  tray.setToolTip(recovery == null ? "WHOOP Widget" : `WHOOP Widget · Recovery ${recovery}%`);
+  tray.setToolTip(recovery == null ? "Strap Stats" : `Strap Stats · Recovery ${recovery}%`);
   tray.setContextMenu(
     buildTrayMenu({
       visible: win.isVisible(),
@@ -399,7 +403,7 @@ function showTrayHint(controller: WidgetController): void {
   if (process.platform !== "win32" || !tray) return;
   if (!controller.consumeTrayHint()) return;
   tray.displayBalloon({
-    title: "WHOOP Widget",
+    title: "Strap Stats",
     content: "The widget is still running in the system tray. Right-click the icon to quit.",
   });
 }

@@ -110,24 +110,18 @@ svg { -webkit-user-drag: none; }
   color: var(--zone);
   filter: drop-shadow(0 0 6px var(--glow));
 }
-.brand-track,
-.brand-arc {
+.brand-strap,
+.brand-clasp {
   fill: none;
-  stroke-width: 1.5;
-}
-.brand-track { stroke: rgba(255, 255, 255, 0.16); }
-.brand-arc {
   stroke: currentColor;
-  stroke-linecap: round;
-  stroke-dasharray: 22 12;
-  transform: rotate(-90deg);
-  transform-origin: 8px 8px;
+  stroke-width: 1.35;
 }
+.brand-clasp { stroke-width: 1.2; }
 .brand-text { display: flex; flex-direction: column; min-width: 0; }
 .brand-name {
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.04em;
   line-height: 1;
 }
 .brand-sub {

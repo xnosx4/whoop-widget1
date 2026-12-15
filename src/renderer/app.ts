@@ -171,7 +171,7 @@ function render(state: AppState): void {
   syncCheck(lockToggle, state.showOnLockScreen);
   syncCheck(everyDesktopToggle, state.everyDesktop);
   if (document.activeElement !== demoToggle) demoToggle.checked = state.demoMode;
-  connectBtn.textContent = state.connected ? "Reconnect" : "Connect WHOOP";
+  connectBtn.textContent = state.connected ? "Reconnect" : "Connect account";
   connectBtn.disabled = state.busy;
   disconnectBtn.disabled = !state.connected || state.busy;
   if (!signingIn) settingsMessage.textContent = state.connectionError ?? "";

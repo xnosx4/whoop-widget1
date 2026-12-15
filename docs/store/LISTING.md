@@ -57,4 +57,4 @@ Answer the IARC questionnaire from these facts. The Store computes the rating. D
 
 ## Screenshots
 
-`screenshots/lock-screen-1920x1080.png` and `screenshots/lock-screen-1366x768.png` are made from the 96 DPI glass previews. Desktop screenshots must be PNG, at least 1366 by 768, and no larger than 50 MB. Microsoft suggests at least four. These two meet the size rule. Retake them after you choose the reserved name, because the preview tile still says WHOOP.
+The reserved name is **Strap Stats**. `screenshots/lock-screen-1920x1080.png` and `screenshots/lock-screen-1366x768.png` are made from the 96 DPI glass previews and show that name on the tile. Desktop screenshots must be PNG, at least 1366 by 768, and no larger than 50 MB. Microsoft suggests at least four. These two meet the size rule.

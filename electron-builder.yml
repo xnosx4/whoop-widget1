@@ -1,5 +1,5 @@
 appId: com.whoopwidget.desktop
-productName: WHOOP Widget
+productName: Strap Stats
 asar: true
 directories:
   output: release
@@ -24,8 +24,8 @@ nsis:
   oneClick: true
   perMachine: false
   createDesktopShortcut: true
-  shortcutName: WHOOP Widget
+  shortcutName: Strap Stats
   include: build/installer.nsh
-  artifactName: WHOOP-Widget-Setup-${version}.${ext}
+  artifactName: Strap-Stats-Setup-${version}.${ext}
 portable:
-  artifactName: WHOOP-Widget-${version}-portable.${ext}
+  artifactName: Strap-Stats-${version}-portable.${ext}

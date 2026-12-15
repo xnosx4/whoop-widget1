@@ -20,7 +20,7 @@ When verification finishes, open **Apps & Games**. If the tile is missing, wait 
 
 ## 2. Reserve the name
 
-In Partner Center, create an app and reserve the name. Use one of the names in `LISTING.md`. **Strap Stats** is the recommendation. Do not reserve "WHOOP" or "WHOOP Widget".
+In Partner Center, create an app and reserve the name **Strap Stats**. That is the name already written in `store/identity.json`. Do not reserve "WHOOP" or "WHOOP Widget".
 
 The reserved name, the package identity, and `store/identity.json` must be the same strings.
 

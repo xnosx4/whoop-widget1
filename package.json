@@ -2,8 +2,8 @@
   "name": "whoop-widget",
   "version": "1.0.0",
   "private": true,
-  "description": "Unofficial Windows desktop widget for WHOOP recovery, strain, and sleep.",
-  "author": "WHOOP Widget",
+  "description": "Unofficial Windows desktop app for recovery, strain, and sleep. Works with a WHOOP account.",
+  "author": "Strap Stats",
   "main": "dist/main/index.js",
   "scripts": {
     "build": "node scripts/build.js",

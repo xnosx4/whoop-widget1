@@ -3,18 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'" />
-    <title>WHOOP Widget</title>
+    <title>Strap Stats</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body data-zone="unknown" data-layout="expanded">
     <header class="header">
       <div class="brand">
         <svg class="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
-          <circle class="brand-track" cx="8" cy="8" r="5.25"></circle>
-          <circle class="brand-arc" cx="8" cy="8" r="5.25"></circle>
+          <rect class="brand-strap" x="1.4" y="6.1" width="13.2" height="3.8" rx="1.9"></rect>
+          <rect class="brand-clasp" x="6.3" y="5.1" width="3.4" height="5.8" rx="0.7"></rect>
         </svg>
         <span class="brand-text">
-          <span class="brand-name">WHOOP</span>
+          <span class="brand-name">Strap Stats</span>
           <span class="brand-sub" id="brandSub">Preview</span>
         </span>
       </div>
@@ -136,7 +136,7 @@
           <li>Open <span class="setup-url">https://developer.whoop.com</span> and sign in. WHOOP sends you to id.whoop.com.</li>
           <li>Create a team if asked, then create an app. Enable recovery, cycles, sleep, workout, profile, body measurement, and offline access.</li>
           <li>Set the redirect URI to the value below. The installed setup program uses <span class="setup-url">http://localhost:8765/callback</span>. The Microsoft Store package uses <span class="setup-url">strapstats://oauth/callback</span> because a Store app cannot listen on localhost.</li>
-          <li>Copy the client ID and client secret into the fields here, then choose Connect WHOOP and approve the browser page.</li>
+          <li>Copy the client ID and client secret into the fields here, then choose Connect account and approve the browser page.</li>
         </ol>
         <label class="field">
           <span class="field-label">
@@ -163,7 +163,7 @@
           <input id="redirectUri" readonly spellcheck="false" />
         </div>
         <div class="button-row">
-          <button type="button" id="connectBtn" class="primary">Connect WHOOP</button>
+          <button type="button" id="connectBtn" class="primary">Connect account</button>
           <button type="button" id="disconnectBtn" class="ghost">Disconnect</button>
         </div>
         <div class="field">

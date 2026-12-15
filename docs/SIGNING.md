@@ -1,6 +1,6 @@
 # Signing the public build
 
-Nothing in this file buys or creates an account. It is a recommendation for distributing WHOOP Widget outside this repository.
+Nothing in this file buys or creates an account. It is a recommendation for distributing Strap Stats outside this repository.
 
 Windows SmartScreen warns on an unsigned setup program. An MSIX lock screen package must be signed before Windows will install it. A self-signed certificate works only for people who trust that certificate, which the setup program does for the development signature. It does not remove SmartScreen for the public.
 

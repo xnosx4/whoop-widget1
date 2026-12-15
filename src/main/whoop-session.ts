@@ -99,7 +99,7 @@ export class WhoopSession implements AuthSession {
   private async refresh(): Promise<TokenSet> {
     return this.exclusive(async () => {
       const current = await this.tokens.load();
-      if (!current) throw new AuthError("Connect WHOOP in Settings.");
+      if (!current) throw new AuthError("Connect your account in Settings.");
       const creds = await this.requireCredentials();
       return this.postToken(
         refreshTokenBody({

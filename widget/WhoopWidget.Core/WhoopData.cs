@@ -37,7 +37,7 @@ public static class WhoopData
             return new RefreshOutcome(document, WidgetCard.From(document, now, stale: false, signedOut: false), false);
 
         if (document.Tokens is null || document.ClientId.Length == 0 || document.ClientSecret.Length == 0)
-            return new RefreshOutcome(document, WidgetCard.Connect("Connect your account in the WHOOP Widget app on this PC."), false);
+            return new RefreshOutcome(document, WidgetCard.Connect("Connect your account in Strap Stats on this PC."), false);
 
         var working = document;
         try
@@ -69,7 +69,7 @@ public static class WhoopData
                 TokenGeneration = working.TokenGeneration + 1,
                 WrittenAt = now.ToString("o", CultureInfo.InvariantCulture),
             };
-            return new RefreshOutcome(cleared, WidgetCard.Connect("The WHOOP sign-in expired. Connect again in the WHOOP Widget app."), true, false, true);
+            return new RefreshOutcome(cleared, WidgetCard.Connect("The WHOOP sign-in expired. Connect again in Strap Stats."), true, false, true);
         }
         catch (WhoopCallException)
         {

@@ -1,12 +1,12 @@
-# WHOOP Widget
+# Strap Stats
 
-An unofficial Windows app for today's WHOOP recovery, day strain, and sleep. It is not affiliated with, endorsed by, or supported by WHOOP.
+An unofficial Windows app for today's recovery, day strain, and sleep. It works with a WHOOP account. It is not affiliated with, endorsed by, or supported by WHOOP.
 
 The app is a small window and a tray icon. A matching tile can sit on the Windows 11 lock screen, next to Weather. Each person creates their own free WHOOP developer app and pastes that app's client ID and secret into this program. Those values stay on that PC.
 
 ## Install
 
-1. Download `WHOOP-Widget-Setup-1.0.0.exe` from this project's [GitHub Releases](https://github.com/xnosx4/whoop-widget1/releases).
+1. Download `Strap-Stats-Setup-1.0.0.exe` from this project's [GitHub Releases](https://github.com/xnosx4/whoop-widget1/releases).
 2. Open it. Windows may say the publisher is unknown until the app is signed with a public certificate. If you trust the file you downloaded, choose **More info**, then **Run anyway**.
 3. The setup program installs the desktop app, starts it when you sign in to Windows, and registers the lock screen widget.
 
@@ -34,14 +34,14 @@ http://localhost:8765/callback
 
 ## Connect
 
-The first time you open the app, and whenever no secret is saved, Settings opens with the same steps. Paste the client ID and client secret, then choose **Connect WHOOP**. Approve the page in your browser and close that tab.
+The first time you open the app, and whenever no secret is saved, Settings opens with the same steps. Paste the client ID and client secret, then choose **Connect account**. Approve the page in your browser and close that tab.
 
 The secret and the sign-in tokens are encrypted with Windows DPAPI for your Windows user. The client ID is stored next to your other preferences. Neither is included in the installer.
 
 ## Add the lock screen tile
 
 1. Press Windows key + W, or open **Settings**, **Personalization**, **Lock screen**, and choose **Add widget**.
-2. Find **WHOOP** and add it.
+2. Find **Strap Stats** and add it.
 
 The tile uses the same sign-in as the desktop app. You do not approve WHOOP a second time. Lock the PC with Windows+L to see it. After a reboot, the tile can refresh only once you have signed in to Windows.
 
@@ -52,11 +52,11 @@ Right-click the tile and choose **Customize** to switch looks: glossy, glass, di
 - The desktop app and the lock screen tile talk to WHOOP from this PC. There is no extra server in between.
 - Recovery, strain, sleep, and steps are visible to anyone who can see the lock screen.
 - Disconnect, in Settings, revokes the WHOOP grant when WHOOP is reachable and deletes the saved tokens.
-- Uninstall removes the program. It does not delete `%APPDATA%\WHOOP Widget` until you remove that folder yourself.
+- Uninstall removes the program. It does not delete `%APPDATA%\WHOOP Widget` until you remove that folder yourself. That folder name is kept so an existing install does not lose its sign-in.
 
 ## Uninstall
 
-Open **Settings**, **Apps**, **Installed apps**, choose **WHOOP Widget**, and uninstall it. That removes the desktop app and the lock screen package.
+Open **Settings**, **Apps**, **Installed apps**, choose **Strap Stats**, and uninstall it. That removes the desktop app and the lock screen package. Saved sign-in data stays in `%APPDATA%\WHOOP Widget` until you delete that folder.
 
 ## Art and licenses
 

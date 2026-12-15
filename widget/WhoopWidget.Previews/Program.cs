@@ -20,6 +20,7 @@ var storeDir = Path.GetFullPath(Path.Combine(output, "..", "store", "screenshots
 Directory.CreateDirectory(storeDir);
 WriteStoreShot(Path.Combine(output, "glass-78-1x.png"), Path.Combine(output, "glass-18-1x.png"), 1920, 1080, Path.Combine(storeDir, "lock-screen-1920x1080.png"), face);
 WriteStoreShot(Path.Combine(output, "glass-78-1x.png"), Path.Combine(output, "glass-18-1x.png"), 1366, 768, Path.Combine(storeDir, "lock-screen-1366x768.png"), face);
+WriteBrandAssets(face);
 
 Console.WriteLine("Wrote previews to " + Path.GetFullPath(output));
 
@@ -51,6 +52,79 @@ static void WriteStoreShot(string primaryPath, string secondaryPath, int width, 
     File.WriteAllBytes(dest, data.ToArray());
 }
 
+static void WriteBrandAssets(SKTypeface face)
+{
+    var root = Path.GetFullPath(Path.Combine("widget", "WhoopWidget.Provider", "Assets"));
+    Directory.CreateDirectory(root);
+    File.WriteAllBytes(Path.Combine(root, "WidgetIcon.png"), BrandPng(64, 64, false, face));
+    File.WriteAllBytes(Path.Combine(root, "Square44x44Logo.png"), BrandPng(44, 44, false, face));
+    File.WriteAllBytes(Path.Combine(root, "Square150x150Logo.png"), BrandPng(150, 150, false, face));
+    File.WriteAllBytes(Path.Combine(root, "StoreLogo.png"), BrandPng(50, 50, false, face));
+    File.WriteAllBytes(Path.Combine(root, "Wide310x150Logo.png"), BrandPng(310, 150, true, face));
+    Directory.CreateDirectory("assets");
+    var icon = BrandPng(256, 256, false, face);
+    File.WriteAllBytes(Path.Combine("assets", "icon.png"), icon);
+    File.WriteAllBytes(Path.Combine("assets", "tray.png"), BrandPng(32, 32, false, face));
+    File.WriteAllBytes(Path.Combine("assets", "icon.ico"), PngIco(icon, 256));
+}
+
+static byte[] BrandPng(int width, int height, bool wide, SKTypeface face)
+{
+    var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+    using var surface = SKSurface.Create(info);
+    var canvas = surface.Canvas;
+    canvas.Clear(new SKColor(12, 14, 16));
+    if (wide)
+    {
+        DrawStrapMark(canvas, width * 0.08f, height * 0.28f, height * 0.44f);
+        using var title = new SKPaint { IsAntialias = true, Color = SKColors.White, Typeface = face, TextSize = height * 0.22f };
+        canvas.DrawText("Strap Stats", width * 0.34f, height * 0.58f, title);
+    }
+    else
+    {
+        var mark = Math.Min(width, height) * 0.62f;
+        DrawStrapMark(canvas, (width - mark) / 2f, (height - mark) / 2f, mark);
+    }
+    using var image = surface.Snapshot();
+    using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+    return data.ToArray();
+}
+
+static byte[] PngIco(byte[] png, int size)
+{
+    using var stream = new MemoryStream();
+    using var writer = new BinaryWriter(stream);
+    writer.Write((ushort)0);
+    writer.Write((ushort)1);
+    writer.Write((ushort)1);
+    writer.Write((byte)(size >= 256 ? 0 : size));
+    writer.Write((byte)(size >= 256 ? 0 : size));
+    writer.Write((byte)0);
+    writer.Write((byte)0);
+    writer.Write((ushort)1);
+    writer.Write((ushort)32);
+    writer.Write(png.Length);
+    writer.Write(22);
+    writer.Write(png);
+    return stream.ToArray();
+}
+
+static void DrawStrapMark(SKCanvas canvas, float x, float y, float size)
+{
+    using var pen = new SKPaint
+    {
+        IsAntialias = true,
+        Style = SKPaintStyle.Stroke,
+        StrokeWidth = Math.Max(1.2f, size * 0.09f),
+        Color = new SKColor(47, 224, 154),
+        StrokeJoin = SKStrokeJoin.Round,
+    };
+    var band = SKRect.Create(x, y + size * 0.32f, size, size * 0.36f);
+    canvas.DrawRoundRect(band, size * 0.16f, size * 0.16f, pen);
+    var clasp = SKRect.Create(x + size * 0.36f, y + size * 0.22f, size * 0.28f, size * 0.56f);
+    canvas.DrawRoundRect(clasp, size * 0.06f, size * 0.06f, pen);
+}
+
 static void DrawCard(SKCanvas canvas, string path, float x, float y, float scale)
 {
     using var bitmap = SKBitmap.Decode(path);
@@ -73,8 +147,8 @@ static byte[] SimulateHost(ArtModel model, SKTypeface face)
     using (var edge = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1, Color = new SKColor(255, 255, 255, 170) })
         canvas.DrawRoundRect(plate, edge);
     using var title = new SKPaint { IsAntialias = true, Color = new SKColor(24, 28, 34), TextSize = 13, Typeface = face, HintingLevel = SKPaintHinting.Full };
-    canvas.DrawCircle(16, 20, 4.5f, new SKPaint { Color = new SKColor(47, 224, 154), IsAntialias = true });
-    canvas.DrawText("WHOOP", 26, 25, title);
+    DrawStrapMark(canvas, 12, 14, 14);
+    canvas.DrawText("Strap Stats", 30, 25, title);
 
     var rings = new (string icon, double progress, SKColor color, string value)[]
     {
@@ -170,8 +244,8 @@ static byte[] Frame(byte[] art, int scale, bool lightCard)
         Typeface = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold) ?? SKTypeface.Default,
         HintingLevel = SKPaintHinting.Full,
     };
-    canvas.DrawCircle(16 * scale, 20 * scale, 4.5f * scale, new SKPaint { Color = new SKColor(47, 224, 154), IsAntialias = true });
-    canvas.DrawText("WHOOP", 26 * scale, 25 * scale, title);
+    DrawStrapMark(canvas, 12 * scale, 14 * scale, 14 * scale);
+    canvas.DrawText("Strap Stats", 30 * scale, 25 * scale, title);
     using var decoded = SKBitmap.Decode(art);
     var dest = SKRect.Create(4 * scale, 32 * scale, width - 8 * scale, 104 * scale);
     using var blit = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
