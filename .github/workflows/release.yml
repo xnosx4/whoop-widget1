@@ -1,0 +1,83 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Test the desktop app
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+
+      - name: Test the lock screen package
+        run: dotnet test widget/WhoopWidget.Core.Tests/WhoopWidget.Core.Tests.csproj --nologo
+
+      - name: Decode the release certificate
+        shell: pwsh
+        env:
+          WHOOP_CERT_BASE64: ${{ secrets.WHOOP_CERT_BASE64 }}
+        run: |
+          if (-not $env:WHOOP_CERT_BASE64) {
+            Write-Host "WHOOP_CERT_BASE64 is not configured. The release-certificate step is skipped."
+            exit 0
+          }
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          [IO.File]::WriteAllBytes("$pwd\build\release.pfx", [Convert]::FromBase64String($env:WHOOP_CERT_BASE64))
+
+      - name: Build the lock screen package
+        shell: pwsh
+        env:
+          WHOOP_CERT_PASSWORD: ${{ secrets.WHOOP_CERT_PASSWORD }}
+        run: |
+          $pfx = Join-Path $pwd "build\release.pfx"
+          if ((Test-Path $pfx) -and $env:WHOOP_CERT_PASSWORD) {
+            ./scripts/install-lockscreen-widget.ps1 -StageOnly -PfxPath $pfx -PfxPassword $env:WHOOP_CERT_PASSWORD
+          } else {
+            Write-Host "No release certificate is configured. The package will be signed with the development certificate so Windows can install it."
+            ./scripts/install-lockscreen-widget.ps1 -StageOnly
+          }
+
+      - name: Package the desktop installer
+        run: npm run package
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
+          Copy-Item release\*.exe dist-release\ -ErrorAction SilentlyContinue
+          Copy-Item build\payload\WhoopWidget.msix dist-release\ -ErrorAction SilentlyContinue
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: whoop-widget-windows
+          path: dist-release/*
+
+      - name: Attach the build to the GitHub Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-release/*

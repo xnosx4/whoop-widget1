@@ -1,6 +1,14 @@
 # Builds, signs, and sideloads the WHOOP lock screen widget.
 # Run from the repo folder:
 #   powershell -ExecutionPolicy Bypass -File .\scripts\install-lockscreen-widget.ps1
+# Release builds pass -StageOnly and stop after the signed package is copied
+# into build\payload. -PfxPath uses a certificate from CI secrets instead of
+# the local development certificate.
+param(
+  [switch]$StageOnly,
+  [string]$PfxPath = "",
+  [string]$PfxPassword = ""
+)
 $ErrorActionPreference = "Stop"
 
 $repo = Split-Path -Parent $PSScriptRoot
@@ -53,7 +61,10 @@ function Step-Version([string]$version) {
 }
 
 $manifestVersion = Read-ManifestVersion $manifestPath
-$installed = Get-AppxPackage -Name "WhoopWidget.LockScreen" -ErrorAction SilentlyContinue
+$installed = $null
+if (-not $StageOnly) {
+  $installed = Get-AppxPackage -Name "WhoopWidget.LockScreen" -ErrorAction SilentlyContinue
+}
 $targetVersion = $manifestVersion
 if ($installed -and [version]$installed.Version -ge [version]$manifestVersion) {
   $targetVersion = Step-Version ([string]$installed.Version)
@@ -92,36 +103,47 @@ if (-not $msix) {
 }
 Write-Host "Found $($msix.FullName)"
 
+$payload = Join-Path $repo "build\payload"
+New-Item -ItemType Directory -Force -Path $payload | Out-Null
+$useReleaseCert = $PfxPath -and (Test-Path $PfxPath)
+
 Write-Step "Reusing the WHOOP Widget Dev certificate"
 $subject = "CN=WHOOP Widget Dev"
-$cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq $subject } | Select-Object -First 1
-if (-not $cert) {
-  $cert = New-SelfSignedCertificate -Type Custom -Subject $subject -KeyUsage DigitalSignature -FriendlyName "WHOOP Widget Dev" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
-}
-$cerPath = Join-Path $env:TEMP "WhoopWidgetDev.cer"
-Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
-Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\CurrentUser\TrustedPeople | Out-Null
-$machineTrusted = $false
-try {
-  $machineTrusted = @(Get-ChildItem Cert:\LocalMachine\TrustedPeople -ErrorAction Stop | Where-Object { $_.Thumbprint -eq $cert.Thumbprint }).Count -gt 0
-} catch {
-  $machineTrusted = $false
-}
-if (-not $machineTrusted) {
-  try {
-    Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-    $machineTrusted = $true
-  } catch {
-    Write-Host "Skipped LocalMachine\TrustedPeople. Run this script in an elevated PowerShell if install says the certificate is not trusted."
-  }
-}
-if ($machineTrusted) {
-  Write-Host "Certificate is already in LocalMachine\TrustedPeople. Skipping CurrentUser\Root so Windows does not show a security warning."
+$cert = $null
+$cerPath = Join-Path $payload "WhoopWidget.cer"
+if ($useReleaseCert) {
+  Write-Host "Signing with the certificate supplied to this build."
 } else {
+  $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq $subject } | Select-Object -First 1
+  if (-not $cert) {
+    $cert = New-SelfSignedCertificate -Type Custom -Subject $subject -KeyUsage DigitalSignature -FriendlyName "WHOOP Widget Dev" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+  }
+  Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
+}
+if (-not $StageOnly -and -not $useReleaseCert) {
+  Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\CurrentUser\TrustedPeople | Out-Null
+  $machineTrusted = $false
   try {
-    Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+    $machineTrusted = @(Get-ChildItem Cert:\LocalMachine\TrustedPeople -ErrorAction Stop | Where-Object { $_.Thumbprint -eq $cert.Thumbprint }).Count -gt 0
   } catch {
-    Write-Host "Skipped CurrentUser\Root ($($_.Exception.Message)). TrustedPeople is enough for this sideload."
+    $machineTrusted = $false
+  }
+  if (-not $machineTrusted) {
+    try {
+      Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+      $machineTrusted = $true
+    } catch {
+      Write-Host "Skipped LocalMachine\TrustedPeople. Run this script in an elevated PowerShell if install says the certificate is not trusted."
+    }
+  }
+  if ($machineTrusted) {
+    Write-Host "Certificate is already in LocalMachine\TrustedPeople. Skipping CurrentUser\Root so Windows does not show a security warning."
+  } else {
+    try {
+      Import-Certificate -FilePath $cerPath -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+    } catch {
+      Write-Host "Skipped CurrentUser\Root ($($_.Exception.Message)). TrustedPeople is enough for this sideload."
+    }
   }
 }
 
@@ -147,8 +169,20 @@ if (-not $signtool) {
 }
 
 Write-Step "Signing $($msix.Name)"
-& $signtool sign /fd SHA256 /sha1 $cert.Thumbprint $msix.FullName
+if ($useReleaseCert) {
+  & $signtool sign /fd SHA256 /f $PfxPath /p $PfxPassword $msix.FullName
+} else {
+  & $signtool sign /fd SHA256 /sha1 $cert.Thumbprint $msix.FullName
+}
 if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE)." }
+
+$stagedMsix = Join-Path $payload "WhoopWidget.msix"
+Copy-Item $msix.FullName $stagedMsix -Force
+if ($StageOnly) {
+  Write-Host "Staged $stagedMsix"
+  if (Test-Path $cerPath) { Write-Host "Staged $cerPath" }
+  return
+}
 
 Write-Step "Installing the package over the current one"
 Get-Process -Name "WhoopWidget.Provider" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue

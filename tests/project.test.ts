@@ -9,13 +9,15 @@ const root = path.resolve(__dirname, "../..");
 
 test("the README matches the redirect URI, scopes, and Windows commands", () => {
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  const contributing = fs.readFileSync(path.join(root, "CONTRIBUTING.md"), "utf8");
   assert.ok(readme.includes(REDIRECT_URI));
   assert.ok(readme.includes("https://developer.whoop.com"));
-  assert.ok(readme.includes("npm install"));
-  assert.ok(readme.includes("npm start"));
-  assert.ok(readme.includes("npm test"));
-  assert.ok(readme.includes("npm run typecheck"));
-  assert.ok(readme.includes("npm run package"));
+  assert.ok(readme.includes("not affiliated"));
+  assert.ok(contributing.includes("npm install"));
+  assert.ok(contributing.includes("npm start"));
+  assert.ok(contributing.includes("npm test"));
+  assert.ok(contributing.includes("npm run typecheck"));
+  assert.ok(contributing.includes("npm run package"));
   for (const scope of WHOOP_SCOPES) assert.ok(readme.includes(scope), scope);
 });
 
@@ -25,6 +27,8 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(html, /styles\.css/);
   assert.match(html, /app\.js/);
   assert.match(html, /Connect WHOOP/);
+  assert.match(html, /id="setupGuide"/);
+  assert.match(html, /developer\.whoop\.com/);
   assert.match(html, /id="compactBtn"/);
   assert.match(html, />COPY</);
   assert.match(html, /Demo Mode/);
@@ -53,11 +57,12 @@ test("the lock screen package declares a small widget and the install script", (
   const manifest = fs.readFileSync(path.join(root, "widget/WhoopWidget.Provider/Package.appxmanifest"), "utf8");
   const program = fs.readFileSync(path.join(root, "widget/WhoopWidget.Provider/ComFactory.cs"), "utf8");
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  const contributing = fs.readFileSync(path.join(root, "CONTRIBUTING.md"), "utf8");
   const script = fs.readFileSync(path.join(root, "scripts/install-lockscreen-widget.ps1"), "utf8");
   assert.match(manifest, /<Size Name="small" \/>/);
   assert.match(manifest, /7B6E2A14-9C31-4F08-B5D2-1E8A6C4F90D3/);
   assert.match(program, /7B6E2A14-9C31-4F08-B5D2-1E8A6C4F90D3/);
-  assert.match(readme, /install-lockscreen-widget\.ps1/);
+  assert.match(contributing, /install-lockscreen-widget\.ps1/);
   assert.match(readme, /Add widget/);
   assert.match(readme, /Personalization/);
   assert.match(script, /Add-AppxPackage/);

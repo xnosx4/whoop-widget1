@@ -43,6 +43,15 @@ let syncShare: () => Promise<void> = async () => {};
 let beforeRefresh: () => Promise<void> = async () => {};
 let closeShareWatch: () => void = () => {};
 
+function enableAutostartOnce(userData: string): void {
+  if (!app.isPackaged || process.platform !== "win32") return;
+  const marker = path.join(userData, "login-item-initialized");
+  if (fs.existsSync(marker)) return;
+  app.setLoginItemSettings({ openAtLogin: true, name: "WHOOP Widget" });
+  fs.mkdirSync(userData, { recursive: true });
+  fs.writeFileSync(marker, "1\n");
+}
+
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
@@ -58,6 +67,7 @@ if (!gotLock) {
 
 async function start(): Promise<void> {
   const userData = app.getPath("userData");
+  enableAutostartOnce(userData);
   const settingsStore = new SettingsStore(path.join(userData, "settings.json"));
   const secure = createSecureStores(path.join(userData, "secrets"));
   const share: WidgetShare | null =

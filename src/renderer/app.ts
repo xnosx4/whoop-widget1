@@ -55,6 +55,7 @@ const settingsMessage = byId<HTMLElement>("settingsMessage");
 
 let latest: AppState | null = null;
 let signingIn = false;
+let offeredSetup = false;
 let applying = false;
 let copyTimer = 0;
 
@@ -177,6 +178,10 @@ function render(state: AppState): void {
 
   applying = false;
   document.body.dataset.ready = "1";
+  if (!offeredSetup && !state.secretSaved) {
+    offeredSetup = true;
+    setSettingsOpen(true);
+  }
 }
 
 function bindSegment(buttons: HTMLButtonElement[], onPick: (minutes: number) => void): void {

@@ -2,6 +2,9 @@ node_modules/
 dist/
 dist-test/
 release/
+build/payload/*.msix
+build/payload/*.cer
+build/release.pfx
 widget/**/bin/
 widget/**/obj/
 widget/AppPackages/

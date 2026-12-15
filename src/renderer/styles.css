@@ -478,6 +478,15 @@ body[data-layout="compact"] .tile-value small { margin-left: 2px; font-size: 8px
   line-height: 1.45;
 }
 .fine-print { margin: 0; font-size: 11px; }
+.setup-steps {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.setup-steps li { margin: 0 0 8px; }
+.setup-url { font-variant-numeric: tabular-nums; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field-label,
 .field-label-name {

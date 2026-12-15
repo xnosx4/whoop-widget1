@@ -6,6 +6,11 @@ directories:
 files:
   - dist/**/*
   - package.json
+extraResources:
+  - from: build/payload
+    to: payload
+    filter:
+      - "**/*"
 win:
   icon: assets/icon.ico
   target:
@@ -16,11 +21,11 @@ win:
       arch:
         - x64
 nsis:
-  oneClick: false
+  oneClick: true
   perMachine: false
-  allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   shortcutName: WHOOP Widget
+  include: build/installer.nsh
   artifactName: WHOOP-Widget-Setup-${version}.${ext}
 portable:
   artifactName: WHOOP-Widget-${version}-portable.${ext}
