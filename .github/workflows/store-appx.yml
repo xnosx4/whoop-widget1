@@ -29,4 +29,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: strap-stats-store-appx
-          path: release/*.{appx,msix}
+          if-no-files-found: error
+          path: |
+            release/*.appx
+            release/*.msix
