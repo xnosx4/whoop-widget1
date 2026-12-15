@@ -24,8 +24,9 @@ test("the range bar keeps the normal band in the middle of the track", () => {
 
 test("the recovery sleep_id supplies respiratory rate, not a newer nap", () => {
   const report = buildHealthReport({
+    currentCycle: { records: [{ id: 7 }] },
     recoveries: [
-      scored("2026-12-15T08:00:00.000Z", "night", { resting_heart_rate: 49, hrv_rmssd_milli: 61, spo2_percentage: 97, skin_temp_celsius: 33.2 }),
+      scored("2026-12-15T08:00:00.000Z", "night", { resting_heart_rate: 49, hrv_rmssd_milli: 61, spo2_percentage: 97, skin_temp_celsius: 33.2 }, 7),
       scored("2026-12-14T08:00:00.000Z", "older-1", { resting_heart_rate: 48, hrv_rmssd_milli: 60, spo2_percentage: 96, skin_temp_celsius: 34.1 }),
       scored("2026-12-13T08:00:00.000Z", "older-2", { resting_heart_rate: 50, hrv_rmssd_milli: 62, spo2_percentage: 96.5, skin_temp_celsius: 34.2 }),
       scored("2026-12-12T08:00:00.000Z", "older-3", { resting_heart_rate: 47, hrv_rmssd_milli: 58, spo2_percentage: 97.2, skin_temp_celsius: 34.0 }),
@@ -52,10 +53,14 @@ test("the recovery sleep_id supplies respiratory rate, not a newer nap", () => {
   assert.equal(report.pending, false);
 });
 
-test("a missing SpO2 is not counted, and a pending recovery keeps the last scored day", () => {
+test("a pending current recovery is not replaced by an older scored day", () => {
   const report = buildHealthReport({
+    currentCycle: { records: [{ id: 9 }] },
+    currentRecovery: {
+      records: [{ created_at: "2026-12-15T09:00:00.000Z", cycle_id: 9, sleep_id: "today", score_state: "PENDING_SCORE" }],
+    },
     recoveries: [
-      { created_at: "2026-12-15T09:00:00.000Z", sleep_id: "today", score_state: "PENDING_SCORE" },
+      { created_at: "2026-12-15T09:00:00.000Z", cycle_id: 9, sleep_id: "today", score_state: "PENDING_SCORE" },
       scored("2026-12-14T08:00:00.000Z", "night", { resting_heart_rate: 49, hrv_rmssd_milli: 64, skin_temp_celsius: 34.1 }),
       scored("2026-12-13T08:00:00.000Z", "a", { resting_heart_rate: 48, hrv_rmssd_milli: 60, spo2_percentage: 96, skin_temp_celsius: 34.1 }),
       scored("2026-12-12T08:00:00.000Z", "b", { resting_heart_rate: 50, hrv_rmssd_milli: 62, spo2_percentage: 96.5, skin_temp_celsius: 34.2 }),
@@ -72,13 +77,66 @@ test("a missing SpO2 is not counted, and a pending recovery keeps the last score
     ],
   });
   assert.equal(report.pending, true);
-  assert.equal(report.asOf, "2026-12-14T08:00:00.000Z");
+  assert.equal(report.asOf, null);
   assert.equal(reading(report, "spo2").value, null);
-  assert.equal(reading(report, "spo2").status, "unavailable");
-  assert.equal(reading(report, "rhr").value, 49);
-  assert.equal(reading(report, "respiratory").value, 15);
+  assert.equal(reading(report, "rhr").value, null);
+  assert.equal(reading(report, "respiratory").value, null);
   assert.ok(report.judged < 5);
   assert.equal(report.judged, report.readings.filter((item) => item.status === "in-range" || item.status === "out-of-range").length);
+});
+
+test("health monitor uses the latest cycle's recovery whether that row is first or last", () => {
+  const current = scored(
+    "2026-12-14T22:00:00.000Z",
+    "night-latest",
+    { resting_heart_rate: 81, hrv_rmssd_milli: 15.7, skin_temp_celsius: 33.1 },
+    100,
+  );
+  const newerStamp = scored(
+    "2026-12-15T08:22:00.000Z",
+    "other",
+    { resting_heart_rate: 99, hrv_rmssd_milli: 42.3, spo2_percentage: 97, skin_temp_celsius: 36.5 },
+    50,
+  );
+  const priors = [1, 2, 3, 4].map((index) =>
+    scored(`2026-12-1${index}T08:00:00.000Z`, `old-${index}`, {
+      resting_heart_rate: 80,
+      hrv_rmssd_milli: 16,
+      spo2_percentage: 96,
+      skin_temp_celsius: 33.2,
+    }, 10 + index),
+  );
+  const sleeps = [
+    { id: "other", nap: false, end: "2026-12-15T10:00:00.000Z", score_state: "SCORED", score: { respiratory_rate: 18 } },
+    { id: "night-latest", nap: false, end: "2026-12-15T01:09:00.000Z", score_state: "SCORED", score: { respiratory_rate: 13.2 } },
+    ...priors.map((row, index) => ({
+      id: `old-${index + 1}`,
+      nap: false,
+      end: `2026-12-1${index + 1}T07:00:00.000Z`,
+      score_state: "SCORED",
+      score: { respiratory_rate: 14 },
+    })),
+  ];
+  for (const history of [
+    [newerStamp, ...priors, current],
+    [current, newerStamp, ...priors],
+  ]) {
+    const report = buildHealthReport({
+      currentCycle: { records: [{ id: 100 }] },
+      currentRecovery: { records: [current] },
+      recoveries: history,
+      sleeps,
+    });
+    assert.equal(reading(report, "rhr").value, 81);
+    assert.equal(reading(report, "hrv").value, 15.7);
+    assert.equal(reading(report, "skinTemp").value, 33.1);
+    assert.equal(reading(report, "respiratory").value, 13.2);
+    assert.equal(reading(report, "spo2").status, "unavailable");
+    assert.equal(report.asOf, "2026-12-14T22:00:00.000Z");
+    assert.match(report.summary, /SpO2 unavailable/);
+    assert.match(report.summary, /in range/);
+    assert.notEqual(reading(report, "rhr").value, 99);
+  }
 });
 
 test("sign-in asks for recovery, sleep, and cycles", () => {
@@ -87,8 +145,8 @@ test("sign-in asks for recovery, sleep, and cycles", () => {
   assert.ok(WHOOP_SCOPES.includes("read:cycles"));
 });
 
-function scored(at: string, sleepId: string, score: Record<string, number>) {
-  return { created_at: at, sleep_id: sleepId, score_state: "SCORED", score };
+function scored(at: string, sleepId: string, score: Record<string, number>, cycleId = 1) {
+  return { created_at: at, sleep_id: sleepId, cycle_id: cycleId, score_state: "SCORED", score };
 }
 
 function reading(report: ReturnType<typeof buildHealthReport>, key: string) {

@@ -28,11 +28,18 @@ export class WhoopClient implements MetricsClient {
   async loadHealth(nowIso: string): Promise<HealthReport> {
     const startMs = Date.parse(nowIso);
     const start = new Date((Number.isFinite(startMs) ? startMs : Date.now()) - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const [recoveries, sleeps] = await Promise.all([
+    const [cycle, currentRecovery, recoveries, sleeps] = await Promise.all([
+      this.getJson("/v2/cycle?limit=1"),
+      this.getJson("/v2/recovery?limit=1"),
       this.collectPages(`/v2/recovery?limit=25&start=${encodeURIComponent(start)}`),
       this.collectPages(`/v2/activity/sleep?limit=25&start=${encodeURIComponent(start)}`),
     ]);
-    return buildHealthReport({ recoveries, sleeps });
+    const sleepId = recoverySleepId(currentRecovery);
+    const known = sleeps.some((record) => isRecord(record) && (asString(record.id) === sleepId || String(record.id ?? "") === sleepId));
+    const withCurrent = sleepId && !known
+      ? [await this.getJson(`/v2/activity/sleep/${encodeURIComponent(sleepId)}`), ...sleeps]
+      : sleeps;
+    return buildHealthReport({ currentCycle: cycle, currentRecovery, recoveries, sleeps: withCurrent });
   }
 
   private async collectPages(pathname: string): Promise<unknown[]> {

@@ -27,19 +27,28 @@ export function formatSleepDuration(ms: number | null): string {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Fixed calendar text so a stale night is obvious without using the PC locale. */
-export function formatSleepEnded(iso: string | null): { label: string; day: string } {
-  if (!iso) return { label: "", day: "" };
+/** Local clock, with the date when the reading is not from today. */
+export function formatLocalWhen(iso: string | null): { text: string; short: string } | null {
+  if (!iso) return null;
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return { label: "", day: "" };
-  const day = date.getUTCDate();
-  const month = MONTHS[date.getUTCMonth()] ?? "";
-  const hours = String(date.getUTCHours()).padStart(2, "0");
-  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
-  return {
-    day: `${day} ${month}`,
-    label: `ended ${day} ${month} ${hours}:${minutes} UTC`,
-  };
+  if (Number.isNaN(date.getTime())) return null;
+  const hours24 = date.getHours();
+  const hours = hours24 % 12 || 12;
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const ampm = hours24 >= 12 ? "PM" : "AM";
+  const clock = `${hours}:${minutes} ${ampm}`;
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+  if (sameDay) return { text: clock, short: clock };
+  const month = MONTHS[date.getMonth()] ?? "";
+  return { text: `${month} ${date.getDate()}, ${clock}`, short: `${month} ${date.getDate()}` };
+}
+
+export function formatSleepEnded(iso: string | null): { label: string; day: string } {
+  const when = formatLocalWhen(iso);
+  if (!when) return { label: "", day: "" };
+  return { label: `ended ${when.text}`, day: when.short };
 }
 
 export function formatPercent(value: number | null): string {

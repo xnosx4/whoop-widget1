@@ -644,8 +644,37 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
         return "ok";
       })()
     `);
-    await delay(100);
+    window.setContentSize(380, 680);
+    await delay(150);
+    const scrollInfo = await window.webContents.executeJavaScript(`
+      (() => {
+        const dashboard = document.getElementById("dashboard");
+        const launch = document.getElementById("healthBtn");
+        const health = document.getElementById("health");
+        if (launch) launch.hidden = false;
+        if (health) health.hidden = true;
+        if (dashboard) dashboard.scrollTop = 0;
+        return dashboard ? dashboard.scrollHeight + " " + dashboard.clientHeight : "missing";
+      })()
+    `);
+    console.error("[whoop-widget] dashboard scroll", scrollInfo);
     fs.writeFileSync(dest, (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const dashboard = document.getElementById("dashboard");
+        if (dashboard) dashboard.scrollTop = dashboard.scrollHeight;
+        return "ok";
+      })()
+    `);
+    await delay(150);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-dashboard-bottom.png"), (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`
+      (() => {
+        const dashboard = document.getElementById("dashboard");
+        if (dashboard) dashboard.scrollTop = 0;
+        return "ok";
+      })()
+    `);
     await window.webContents.executeJavaScript(`
       const slider = document.getElementById("opacitySlider");
       if (slider instanceof HTMLInputElement) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { heartRateZone, parseHeartRateMeasurement } from "../src/shared/heart-rate";
+import { heartRateZone, isLiveBeat, parseHeartRateMeasurement } from "../src/shared/heart-rate";
 
 test("heart rate measurement uses uint8 or uint16 from the flag bit", () => {
   assert.equal(parseHeartRateMeasurement(Uint8Array.of(0x00, 72)), 72);
@@ -12,6 +12,14 @@ test("heart rate measurement uses uint8 or uint16 from the flag bit", () => {
   assert.equal(parseHeartRateMeasurement(Uint8Array.of(0x00)), null);
   assert.equal(parseHeartRateMeasurement(Uint8Array.of(0x01, 10)), null);
   assert.equal(parseHeartRateMeasurement(Uint8Array.of(0x00, 0)), null);
+});
+
+test("live is only a heart-rate notification from the last five seconds", () => {
+  const now = 1_000_000;
+  assert.equal(isLiveBeat(now - 1_000, now), true);
+  assert.equal(isLiveBeat(now - 5_000, now), true);
+  assert.equal(isLiveBeat(now - 5_001, now), false);
+  assert.equal(isLiveBeat(null, now), false);
 });
 
 test("heart rate zones follow percent of max heart rate", () => {

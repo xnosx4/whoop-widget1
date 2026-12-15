@@ -6,7 +6,9 @@ export const STRAP_TIP =
 
 export interface StrapReading {
   bpm: number | null;
-  connected: boolean;
+  /** The GATT link is up. This is not the same as a fresh heart-rate notification. */
+  gattConnected: boolean;
+  beatAt: number | null;
   message: string | null;
 }
 
@@ -58,7 +60,7 @@ export async function reconnectSaved(id: string | null): Promise<void> {
   if (!id || stopped) return;
   const bluetooth = bluetoothApi();
   if (!bluetooth) {
-    report({ bpm: null, connected: false, message: "Bluetooth isn't available on this PC." });
+    report(idle("Bluetooth isn't available on this PC."));
     return;
   }
   try {
@@ -67,14 +69,14 @@ export async function reconnectSaved(id: string | null): Promise<void> {
     if (!device) return;
     await attach(device);
   } catch {
-    report({ bpm: null, connected: false, message: "Couldn't reconnect. Choose Connect strap." });
+    report(idle("Couldn't reconnect. Choose Connect strap."));
   }
 }
 
 async function connect(api: WhoopBridge): Promise<void> {
   const bluetooth = bluetoothApi();
   if (!bluetooth) {
-    report({ bpm: null, connected: false, message: "Bluetooth isn't available on this PC." });
+    report(idle("Bluetooth isn't available on this PC."));
     return;
   }
   stopped = false;
@@ -86,14 +88,14 @@ async function connect(api: WhoopBridge): Promise<void> {
     const name = error instanceof DOMException ? error.name : error instanceof Error ? error.name : "";
     const text = error instanceof Error ? error.message : "";
     if (/cancel/i.test(text)) {
-      report({ bpm: null, connected: false, message: null });
+      report(idle(null));
       return;
     }
     const message =
       name === "NotFoundError"
         ? "No Bluetooth adapter was found, or Heart Rate Broadcast is off."
         : "Couldn't connect to the strap. Turn on Heart Rate Broadcast in the WHOOP app.";
-    report({ bpm: null, connected: false, message });
+    report(idle(message));
   }
 }
 
@@ -107,7 +109,7 @@ function forget(api: WhoopBridge): void {
     /* The strap may already be gone. */
   }
   active = null;
-  report({ bpm: null, connected: false, message: null });
+  report(idle(null));
   void api.saveHeartRateDevice(null, null);
 }
 
@@ -118,7 +120,7 @@ async function attach(device: StrapDevice): Promise<void> {
     watched.add(device);
     device.addEventListener("gattserverdisconnected", () => {
       if (stopped || active !== device) return;
-      report({ bpm: null, connected: false, message: "Strap disconnected. Trying again." });
+      report(idle("Strap disconnected. Trying again."));
       schedule(device);
     });
   }
@@ -130,9 +132,13 @@ async function attach(device: StrapDevice): Promise<void> {
     const view = (event.target as Characteristic | null)?.value;
     if (!view) return;
     const bpm = parseHeartRateMeasurement(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
-    if (bpm != null) report({ bpm, connected: true, message: null });
+    if (bpm != null) report({ bpm, gattConnected: true, beatAt: Date.now(), message: null });
   });
-  report({ bpm: null, connected: true, message: null });
+  report({ bpm: null, gattConnected: true, beatAt: null, message: null });
+}
+
+function idle(message: string | null): StrapReading {
+  return { bpm: null, gattConnected: false, beatAt: null, message };
 }
 
 function schedule(device: StrapDevice): void {

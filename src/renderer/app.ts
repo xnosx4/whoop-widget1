@@ -1,7 +1,7 @@
 import { DEMO_LIVE_BPM } from "../shared/constants";
-import { formatSleepEnded } from "../shared/format";
+import { formatLocalWhen } from "../shared/format";
 import { rangeMarker } from "../shared/health";
-import { heartRateZone } from "../shared/heart-rate";
+import { heartRateZone, isLiveBeat } from "../shared/heart-rate";
 import { present } from "../shared/present";
 import type { AppState, HealthReading, HealthReport } from "../shared/types";
 import { isResizeEdge, windowScale } from "../shared/window-placement";
@@ -89,7 +89,7 @@ const opacityValue = byId<HTMLElement>("opacityValue");
 const settingsMessage = byId<HTMLElement>("settingsMessage");
 
 let latest: AppState | null = null;
-let strap: StrapReading = { bpm: null, connected: false, message: null };
+let strap: StrapReading = { bpm: null, gattConnected: false, beatAt: null, message: null };
 let triedReconnect = false;
 let publishedLive = "";
 let signingIn = false;
@@ -261,13 +261,30 @@ function bindSegment(buttons: HTMLButtonElement[], onPick: (minutes: number) => 
   });
 }
 
+const scrollMemory: Record<"dashboard" | "settings" | "health", number> = { dashboard: 0, settings: 0, health: 0 };
+
+function currentView(): "dashboard" | "settings" | "health" {
+  if (!settings.hidden) return "settings";
+  if (!healthPanel.hidden) return "health";
+  return "dashboard";
+}
+
+function viewElement(view: "dashboard" | "settings" | "health"): HTMLElement {
+  if (view === "settings") return settings;
+  if (view === "health") return healthPanel;
+  return dashboard;
+}
+
 function setView(view: "dashboard" | "settings" | "health"): void {
+  const leaving = currentView();
+  scrollMemory[leaving] = viewElement(leaving).scrollTop;
   dashboard.hidden = view !== "dashboard";
   settings.hidden = view !== "settings";
   healthPanel.hidden = view !== "health";
   healthBtn.hidden = view !== "dashboard";
   settingsBtn.setAttribute("aria-pressed", view === "settings" ? "true" : "false");
   healthBtn.setAttribute("aria-pressed", view === "health" ? "true" : "false");
+  viewElement(view).scrollTop = scrollMemory[view];
   if (view === "settings" && !clientId.value) clientId.focus();
   applyWindowScale();
 }
@@ -292,9 +309,9 @@ const HEALTH_STATUS: Record<HealthReading["status"], string> = {
 };
 
 function renderHealth(report: HealthReport): void {
-  healthSummary.textContent = report.judged > 0 ? `${report.inRange}/${report.judged} in range` : "Not enough history yet";
-  const stamp = formatSleepEnded(report.asOf).label.replace(/^ended /, "");
-  healthAsOf.textContent = stamp ? `as of ${stamp}` : "as of —";
+  healthSummary.textContent = report.summary;
+  const when = formatLocalWhen(report.asOf);
+  healthAsOf.textContent = when ? `as of ${when.text}` : "as of —";
   healthNote.hidden = !report.pending;
   healthList.replaceChildren(...report.readings.map(healthCard));
 }
@@ -552,9 +569,9 @@ function fmtBpm(value: number | null): string {
 }
 
 function paintHeart(state: AppState): void {
-  const realLive = strap.connected && strap.bpm != null;
-  const demoLive = state.demoMode && !strap.connected;
-  const liveBpm = realLive ? strap.bpm : demoLive ? DEMO_LIVE_BPM : null;
+  const beatLive = strap.gattConnected && strap.bpm != null && isLiveBeat(strap.beatAt, Date.now());
+  const demoLive = state.demoMode && !strap.gattConnected;
+  const liveBpm = beatLive ? strap.bpm : demoLive ? DEMO_LIVE_BPM : null;
   const live = liveBpm != null;
   const fallback = state.dashboard.restingHeartRate ?? state.dashboard.averageHeartRate;
   const number = live ? String(liveBpm) : fmtBpm(fallback);
@@ -562,7 +579,7 @@ function paintHeart(state: AppState): void {
     ? demoLive
       ? "Live · demo"
       : "Live"
-    : strap.connected
+    : strap.gattConnected
       ? "No signal"
       : state.dashboard.restingHeartRate != null
         ? "Resting"
@@ -586,8 +603,8 @@ function paintHeart(state: AppState): void {
   healthHeart.classList.toggle("disconnected", !live);
   healthHeart.dataset.hrZone = zone == null ? "" : String(zone);
   for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>(".connect-strap"))) {
-    button.dataset.connected = strap.connected ? "true" : "false";
-    button.textContent = strap.connected ? "Disconnect" : "Connect strap";
+    button.dataset.connected = strap.gattConnected ? "true" : "false";
+    button.textContent = strap.gattConnected ? "Disconnect" : "Connect strap";
   }
   const key = `${liveBpm}:${live}`;
   if (key !== publishedLive && window.whoop) {
@@ -605,6 +622,9 @@ function boot(): void {
     return;
   }
   bind(api);
+  window.setInterval(() => {
+    if (latest) paintHeart(latest);
+  }, 1000);
   void api.getState().then(render);
 }
 

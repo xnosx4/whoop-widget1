@@ -62,6 +62,8 @@ export interface HealthReport {
   readings: HealthReading[];
   inRange: number;
   judged: number;
+  /** For example "1/4 in range, SpO2 unavailable". */
+  summary: string;
 }
 
 export interface AppState {

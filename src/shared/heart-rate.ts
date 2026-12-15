@@ -5,6 +5,13 @@
  * Energy expended and RR intervals, if present, come after that field.
  */
 
+export const LIVE_BEAT_MS = 5_000;
+
+/** True only while a real heart-rate notification is still fresh. */
+export function isLiveBeat(beatAt: number | null, now: number): boolean {
+  return beatAt != null && now >= beatAt && now - beatAt <= LIVE_BEAT_MS;
+}
+
 export function parseHeartRateMeasurement(bytes: Uint8Array): number | null {
   if (bytes.length < 2) return null;
   const flags = bytes[0] ?? 0;

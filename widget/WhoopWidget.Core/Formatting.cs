@@ -35,10 +35,10 @@ public static class Formatting
         if (string.IsNullOrWhiteSpace(iso)) return "";
         if (!DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed))
             return "";
-        var utc = parsed.ToUniversalTime();
-        return "ended " + utc.Day.ToString(CultureInfo.InvariantCulture) + " "
-            + utc.ToString("MMM", CultureInfo.InvariantCulture) + " "
-            + utc.ToString("HH:mm", CultureInfo.InvariantCulture) + " UTC";
+        var local = parsed.ToLocalTime();
+        var clock = local.ToString("h:mm tt", CultureInfo.InvariantCulture);
+        if (local.Date == DateTimeOffset.Now.Date) return "ended " + clock;
+        return "ended " + local.ToString("MMM d", CultureInfo.InvariantCulture) + ", " + clock;
     }
 
     public static string FormatSleep(double? ms)

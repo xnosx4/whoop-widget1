@@ -23,7 +23,7 @@ export const API_BASE = "https://api.prod.whoop.com/developer";
 export const DEFAULT_REFRESH_MINUTES = 15;
 export const STATE_LENGTH = 8;
 export const WINDOW_WIDTH = 380;
-export const WINDOW_HEIGHT = 800;
+export const WINDOW_HEIGHT = 680;
 export const WINDOW_MIN_WIDTH = 320;
 export const WINDOW_MIN_HEIGHT = 520;
 /** Dashboard area under the header and above the footer at the default window size. */

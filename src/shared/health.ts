@@ -34,6 +34,7 @@ interface RecoveryPoint {
   iso: string | null;
   state: string | null;
   sleepId: string | null;
+  cycleId: string | null;
   score: Record<string, unknown> | null;
 }
 
@@ -111,31 +112,65 @@ export function demoHealth(asOf: string): HealthReport {
     score_state: "SCORED",
     score: { respiratory_rate: rate },
   }));
-  return buildHealthReport({ recoveries, sleeps });
+  const current = recoveries[recoveries.length - 1];
+  return buildHealthReport({
+    currentCycle: { records: [{ id: "demo-cycle" }] },
+    currentRecovery: { records: [{ ...current, cycle_id: "demo-cycle" }] },
+    recoveries: recoveries.map((record, index) => ({
+      ...record,
+      cycle_id: index === recoveries.length - 1 ? "demo-cycle" : `demo-old-${index}`,
+    })),
+    sleeps,
+  });
 }
 
-export function buildHealthReport(input: { recoveries: unknown; sleeps: unknown }): HealthReport {
-  const recoveries = asRecords(input.recoveries)
+export function buildHealthReport(input: {
+  /** Latest cycle from /v2/cycle?limit=1. Its id picks the recovery the main card uses. */
+  currentCycle?: unknown;
+  /** Latest recovery page from /v2/recovery?limit=1. The first record is the card's recovery. */
+  currentRecovery?: unknown;
+  recoveries: unknown;
+  sleeps: unknown;
+}): HealthReport {
+  const history = asRecords(input.recoveries)
     .map(readRecovery)
-    .filter((point): point is RecoveryPoint => point != null)
-    .sort((left, right) => right.at - left.at);
+    .filter((point): point is RecoveryPoint => point != null);
+  const currentPage = asRecords(input.currentRecovery)
+    .map(readRecovery)
+    .filter((point): point is RecoveryPoint => point != null);
+  const chosen = selectCurrent(input.currentCycle, currentPage, history);
   const sleeps = asRecords(input.sleeps)
     .map(readSleep)
     .filter((point): point is SleepPoint => point != null);
-  const newest = recoveries[0] ?? null;
-  const pending = newest?.state === "PENDING_SCORE";
-  const chosen = recoveries.find((point) => point.state === "SCORED") ?? null;
   const matched = chosen ? sleeps.find((sleep) => sleep.id != null && sleep.id === chosen.sleepId) ?? null : null;
-  const earliest = chosen ? chosen.at - WINDOW_MS : 0;
-  const readings = METRICS.map((metric) => readingFor(metric, chosen, matched, recoveries, sleeps, earliest));
+  const earliest = chosen && chosen.at > 0 ? chosen.at - WINDOW_MS : 0;
+  const readings = METRICS.map((metric) => readingFor(metric, chosen, matched, history, sleeps, earliest));
   const judged = readings.filter((reading) => reading.status === "in-range" || reading.status === "out-of-range");
+  const inRange = judged.filter((reading) => reading.status === "in-range").length;
   return {
-    asOf: chosen?.iso ?? null,
-    pending,
+    asOf: chosen?.state === "SCORED" ? chosen.iso : null,
+    pending: chosen?.state === "PENDING_SCORE",
     readings,
-    inRange: judged.filter((reading) => reading.status === "in-range").length,
+    inRange,
     judged: judged.length,
+    summary: healthSummary(readings, inRange, judged.length),
   };
+}
+
+/** The main card's recovery, not whichever history row has the newest timestamp. */
+function selectCurrent(cycle: unknown, currentPage: RecoveryPoint[], history: RecoveryPoint[]): RecoveryPoint | null {
+  const cycleId = idText(asRecords(cycle)[0]?.id);
+  if (cycleId) {
+    const match = [...currentPage, ...history].find((point) => point.cycleId === cycleId);
+    if (match) return match;
+  }
+  return currentPage[0] ?? null;
+}
+
+function healthSummary(readings: HealthReading[], inRange: number, judged: number): string {
+  const head = judged > 0 ? `${inRange}/${judged} in range` : "Not enough history yet";
+  const missing = readings.filter((reading) => reading.status === "unavailable").map((reading) => reading.label);
+  return missing.length > 0 ? `${head}, ${missing.join(", ")} unavailable` : head;
 }
 
 function readingFor(
@@ -150,10 +185,10 @@ function readingFor(
   const history =
     metric.source === "sleep"
       ? sleeps
-          .filter((sleep) => sleep !== matched && !sleep.nap && sleep.state === "SCORED" && sleep.at >= earliest && sleep.at <= (chosen?.at ?? sleep.at))
+          .filter((sleep) => (matched == null || sleep.id !== matched.id) && !sleep.nap && sleep.state === "SCORED" && sleep.at >= earliest && (chosen == null || chosen.at === 0 || sleep.at <= chosen.at))
           .map((sleep) => scoreNumber(sleep.score, metric.field))
       : recoveries
-          .filter((point) => point !== chosen && point.state === "SCORED" && point.at >= earliest && point.at <= (chosen?.at ?? point.at))
+          .filter((point) => !sameRecovery(point, chosen) && point.state === "SCORED" && point.at >= earliest && (chosen == null || chosen.at === 0 || point.at <= chosen.at))
           .map((point) => scoreNumber(point.score, metric.field));
   const range = rangeFromSamples(history.filter((item): item is number => item != null));
   return {
@@ -184,6 +219,7 @@ function readRecovery(record: Record<string, unknown>): RecoveryPoint | null {
     iso,
     state,
     sleepId: idText(record.sleep_id),
+    cycleId: idText(record.cycle_id),
     score: isRecord(record.score) ? record.score : null,
   };
 }
@@ -200,6 +236,13 @@ function readSleep(record: Record<string, unknown>): SleepPoint | null {
     state,
     score: isRecord(record.score) ? record.score : null,
   };
+}
+
+function sameRecovery(point: RecoveryPoint, chosen: RecoveryPoint | null): boolean {
+  if (!chosen) return false;
+  if (point === chosen) return true;
+  if (chosen.cycleId && point.cycleId === chosen.cycleId) return true;
+  return chosen.sleepId != null && point.sleepId === chosen.sleepId;
 }
 
 function scoreNumber(score: Record<string, unknown> | null, field: string): number | null {

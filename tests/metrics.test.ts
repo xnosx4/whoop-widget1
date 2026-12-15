@@ -44,10 +44,14 @@ test("strain, sleep, and calories format for the widget", () => {
   assert.equal(formatSleepDuration(-1), "—");
   assert.equal(formatSleepDuration((7 * 60 + 42) * 60 * 1000), "7h 42m");
   assert.deepEqual(formatSleepEnded(null), { label: "", day: "" });
-  assert.deepEqual(formatSleepEnded("2026-12-15T06:19:00.000Z"), {
-    day: "15 Dec",
-    label: "ended 15 Dec 06:19 UTC",
-  });
+  const ended = formatSleepEnded("2026-12-15T06:19:00.000Z");
+  const local = new Date("2026-12-15T06:19:00.000Z");
+  const hours = local.getHours() % 12 || 12;
+  const minutes = String(local.getMinutes()).padStart(2, "0");
+  const ampm = local.getHours() >= 12 ? "PM" : "AM";
+  assert.equal(ended.label.includes("UTC"), false);
+  assert.equal(ended.label.startsWith("ended "), true);
+  assert.ok(ended.label.includes(`${hours}:${minutes} ${ampm}`));
   assert.equal(formatPercent(91.2), "91%");
   assert.equal(formatWhole(31.8), "32");
   assert.equal(formatRespiratory(14.84), "14.8");

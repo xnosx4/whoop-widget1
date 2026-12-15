@@ -225,6 +225,11 @@ main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   min-height: 0;
   gap: 12px;
   padding: 2px 16px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 
 .banner {
@@ -771,9 +776,22 @@ footer {
   gap: 10px;
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0 16px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   -webkit-app-region: no-drag;
+}
+#dashboard::-webkit-scrollbar,
+#health::-webkit-scrollbar,
+#settings::-webkit-scrollbar { width: 8px; }
+#dashboard::-webkit-scrollbar-thumb,
+#health::-webkit-scrollbar-thumb,
+#settings::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 99px;
 }
 .health-head {
   display: flex;
