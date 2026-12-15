@@ -19,6 +19,7 @@ if (process.platform !== "win32") {
 }
 
 const overlay = {
+  extends: "electron-builder.yml",
   appx: {
     identityName: identity.identityName,
     publisher: identity.publisher,
