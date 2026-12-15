@@ -7,10 +7,8 @@ const api = (window as unknown as { overlay?: OverlayBridge }).overlay;
 const card = document.getElementById("card");
 const bpm = document.getElementById("bpm");
 const label = document.getElementById("label");
-const sub = document.getElementById("sub");
 const heart = document.getElementById("heart");
 const lockBtn = document.getElementById("lockBtn");
-const opacity = document.getElementById("opacity") as HTMLInputElement | null;
 const bpmMetric = document.getElementById("bpmMetric");
 const recoveryMetric = document.getElementById("recoveryMetric");
 const sleepMetric = document.getElementById("sleepMetric");
@@ -38,7 +36,7 @@ function paintArc(circle: HTMLElement | null, value: number | null): void {
 }
 
 function paint(state: OverlayModel): void {
-  if (!card || !bpm || !label || !sub || !heart) return;
+  if (!card || !bpm || !label || !heart) return;
   card.classList.toggle("disconnected", !state.live);
   heart.classList.toggle("pulse", state.live);
   if (state.live && state.bpm != null) {
@@ -54,10 +52,6 @@ function paint(state: OverlayModel): void {
     bpm.textContent = "--";
     label.textContent = state.connected ? "No signal" : "Disconnected";
   }
-  const parts: string[] = [];
-  if (state.average != null) parts.push(`today avg ${whole(state.average)}`);
-  if (state.max != null) parts.push(`max ${whole(state.max)}`);
-  sub.textContent = parts.join(" · ");
   if (bpmMetric) bpmMetric.hidden = !state.showBpm;
   if (recoveryMetric) {
     recoveryMetric.hidden = !state.showRecovery;
@@ -90,7 +84,7 @@ function chipHovered(event: MouseEvent): boolean {
   return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
 }
 
-if (api && card && lockBtn && opacity) {
+if (api && card && lockBtn) {
   api.onState(paint);
   lockBtn.addEventListener("click", () => api.setClickThrough(true));
   unlockChip?.addEventListener("click", () => api.setClickThrough(false));
@@ -119,5 +113,4 @@ if (api && card && lockBtn && opacity) {
     card.addEventListener("pointerup", up);
     card.addEventListener("pointercancel", up);
   });
-  opacity.addEventListener("input", () => api.setOpacity(Number(opacity.value)));
 }

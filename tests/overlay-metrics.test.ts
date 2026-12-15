@@ -38,7 +38,7 @@ test("overlay part toggles default on and the tray names the mini widget", () =>
   const css = fs.readFileSync(path.join(root, "src/renderer/overlay.css"), "utf8");
   assert.match(tray, /Show mini widget \(BPM, Recovery, Sleep\)/);
   assert.doesNotMatch(css, /\.card\s*\{[^}]*transform:\s*scale/s);
-  assert.match(css, /\.bpm,\s*\.stat\s*\{[^}]*font-size:\s*28px/s);
+  assert.match(css, /\.bpm,\s*\.stat\s*\{[^}]*font-size:\s*20px/s);
   assert.doesNotMatch(css, /-webkit-app-region:\s*drag(?!-)/);
   assert.match(tray, /Unlock mini widget/);
   assert.match(tray, /Lock mini widget/);
@@ -70,11 +70,14 @@ test("overlay part toggles default on and the tray names the mini widget", () =>
   assert.equal(held?.width, OVERLAY_WIDTH);
   assert.equal(held?.height, OVERLAY_HEIGHT);
   assert.equal(overlayDragBounds({ x: 10, y: 10 }, { x: Number.NaN, y: 0 }, { x: 1, y: 1 }, { width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT }, work), null);
-  assert.match(css, /\.card\s*\{[^}]*width:\s*440px/s);
-  assert.match(css, /\.card\s*\{[^}]*height:\s*120px/s);
+  assert.match(css, /\.card\s*\{[^}]*width:\s*340px/s);
+  assert.match(css, /\.card\s*\{[^}]*height:\s*84px/s);
   assert.doesNotMatch(css, /\.card\s*\{[^}]*height:\s*100%/s);
   const overlayHtml = fs.readFileSync(path.join(root, "src/renderer/overlay.html"), "utf8");
   assert.equal(overlayHtml.includes("resize-handle"), false);
+  assert.equal(overlayHtml.includes("type=\"range\""), false);
+  const settingsPage = fs.readFileSync(path.join(root, "src/renderer/index.html"), "utf8");
+  assert.match(settingsPage, /Mini widget opacity/);
   assert.equal(snapDip(480, 1), 480);
   assert.equal(snapDip(480, 1.1), 480);
   assert.equal(Number.isInteger(snapDip(104, 1.1)), true);

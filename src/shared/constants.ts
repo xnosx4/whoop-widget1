@@ -29,8 +29,8 @@ export const WINDOW_MIN_HEIGHT = 520;
 /** Dashboard area under the header and above the footer at the default window size. */
 export const DESIGN_DASHBOARD_HEIGHT = 550;
 /** Fixed DIP size of the mini widget. It is not resizable. */
-export const OVERLAY_WIDTH = 440;
-export const OVERLAY_HEIGHT = 120;
+export const OVERLAY_WIDTH = 340;
+export const OVERLAY_HEIGHT = 84;
 export const OVERLAY_MIN_WIDTH = OVERLAY_WIDTH;
 export const OVERLAY_MIN_HEIGHT = OVERLAY_HEIGHT;
 export const DEFAULT_OVERLAY_SHORTCUT = "CommandOrControl+Shift+H";
