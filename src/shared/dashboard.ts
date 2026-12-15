@@ -13,6 +13,7 @@ export const DEMO_METRICS: Metrics = {
   calories: 2140,
   calibrating: false,
   pending: false,
+  steps: 8432,
 };
 
 export function emptyMetrics(): Metrics {
@@ -28,6 +29,7 @@ export function emptyMetrics(): Metrics {
     calories: null,
     calibrating: false,
     pending: false,
+    steps: null,
   };
 }
 

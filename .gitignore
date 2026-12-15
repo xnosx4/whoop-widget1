@@ -2,6 +2,9 @@ node_modules/
 dist/
 dist-test/
 release/
+widget/**/bin/
+widget/**/obj/
+widget/AppPackages/
 *.log
 .DS_Store
 Thumbs.db

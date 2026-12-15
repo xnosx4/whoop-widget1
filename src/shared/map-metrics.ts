@@ -43,6 +43,12 @@ function isPending(record: Record<string, unknown> | null): boolean {
   return record?.score_state === "PENDING_SCORE";
 }
 
+function wholeCount(value: unknown): number | null {
+  const count = asNumber(value);
+  if (count == null || count < 0 || count > 1_000_000) return null;
+  return Math.round(count);
+}
+
 function cleanName(value: unknown): string | null {
   const name = asString(value);
   if (!name) return null;
@@ -75,5 +81,6 @@ export function mapWhoopPayload(input: {
     calories: kilojoulesToCalories(asNumber(cycleScore?.kilojoule)),
     calibrating: recoveryScore?.user_calibrating === true,
     pending: isPending(cycle) || isPending(recovery) || isPending(sleep),
+    steps: wholeCount(cycle?.step_count),
   };
 }

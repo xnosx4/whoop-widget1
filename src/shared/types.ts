@@ -17,6 +17,8 @@ export interface Metrics {
   calories: number | null;
   calibrating: boolean;
   pending: boolean;
+  /** Steps in the current physiological cycle. Null when WHOOP has no step data. */
+  steps: number | null;
 }
 
 export interface DashboardModel extends Metrics {

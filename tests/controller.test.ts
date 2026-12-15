@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { REDIRECT_URI, WHOOP_SCOPES } from "../src/shared/constants";
 import { DEMO_METRICS } from "../src/shared/dashboard";
+import type { PersistedSettings } from "../src/shared/settings";
 import { CallbackError, OfflineError } from "../src/shared/errors";
 import type { Metrics } from "../src/shared/types";
 import type { CallbackWait } from "../src/main/contracts";
@@ -12,10 +13,11 @@ import { WidgetController, type ControllerDeps } from "../src/main/controller";
 import { MemorySecretStore } from "../src/main/memory-stores";
 import { SettingsStore } from "../src/main/settings-store";
 
-function harness() {
+function harness(preset?: Partial<PersistedSettings>) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "whoop-controller-"));
   const file = path.join(dir, "settings.json");
   const store = new SettingsStore(file);
+  if (preset) store.save({ ...store.load(), ...preset });
   const secrets = new MemorySecretStore();
   const calls = { opened: "", cancelled: 0, loads: 0, code: "", fail: false };
   let connected = false;
@@ -192,6 +194,27 @@ test("preferences persist and failed sign-in stays in demo mode", async () => {
     };
     const busy = await controller.connect();
     assert.match(busy.connectionError ?? "", /8765/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a newer lock screen cache replaces the saved day", async () => {
+  const older = "2026-04-02T10:00:00.000Z";
+  const newer = "2026-04-02T11:00:00.000Z";
+  const { dir, controller, setConnected } = harness({
+    demoMode: false,
+    cache: { updatedAt: older, metrics: { ...DEMO_METRICS, recovery: 40 } },
+  });
+  try {
+    setConnected(true);
+    const initial = await controller.init();
+    assert.equal(initial.dashboard.recovery, 40);
+    controller.adoptExternalCache({ updatedAt: newer, metrics: { ...DEMO_METRICS, recovery: 90 } });
+    assert.equal(controller.getState().dashboard.recovery, 90);
+    assert.equal(controller.getState().dashboard.source, "cache");
+    controller.adoptExternalCache({ updatedAt: older, metrics: { ...DEMO_METRICS, recovery: 10 } });
+    assert.equal(controller.getState().dashboard.recovery, 90);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

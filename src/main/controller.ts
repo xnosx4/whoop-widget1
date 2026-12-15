@@ -4,7 +4,7 @@ import { AuthError, CallbackError, OfflineError, WhoopRequestError } from "../sh
 import { buildAuthorizeUrl, createOAuthState } from "../shared/oauth";
 import { isRecord } from "../shared/parse";
 import type { PersistedSettings } from "../shared/settings";
-import type { AppState, DashboardModel } from "../shared/types";
+import type { AppState, CachedMetrics, DashboardModel } from "../shared/types";
 import type { ListenForCallback, MetricsClient, SecretStore } from "./contracts";
 import type { AuthSession } from "./contracts";
 import type { SettingsStore } from "./settings-store";
@@ -85,6 +85,26 @@ export class WidgetController {
 
   getSettings(): PersistedSettings {
     return { ...this.settings, cache: this.settings.cache };
+  }
+
+  /** The lock screen provider may have saved a newer day while this window was closed or busy. */
+  adoptExternalCache(cache: CachedMetrics | null): void {
+    if (!cache || Number.isNaN(Date.parse(cache.updatedAt))) return;
+    const incoming = Date.parse(cache.updatedAt);
+    const stored = this.settings.cache ? Date.parse(this.settings.cache.updatedAt) : Number.NEGATIVE_INFINITY;
+    if (incoming > stored) {
+      this.settings = this.deps.store.save({ ...this.settings, cache });
+    }
+    if (this.settings.demoMode) return;
+    const shown = this.dashboard.updatedAt ? Date.parse(this.dashboard.updatedAt) : Number.NEGATIVE_INFINITY;
+    if (!(incoming > shown)) return;
+    this.dashboard = toDashboard(cache.metrics, {
+      source: "cache",
+      status: "ready",
+      errorMessage: null,
+      updatedAt: cache.updatedAt,
+    });
+    this.emit();
   }
 
   setWindowPosition(x: number, y: number): void {

@@ -83,6 +83,7 @@ test("API records map onto today's metrics and skip naps", () => {
         {
           id: 1,
           score_state: "SCORED",
+          step_count: 8234,
           score: { strain: 10.5, kilojoule: 8288.297, average_heart_rate: 68, max_heart_rate: 141 },
         },
       ],
@@ -133,6 +134,7 @@ test("API records map onto today's metrics and skip naps", () => {
   assert.equal(metrics.profileName, "Jo hn");
   assert.equal(metrics.calibrating, false);
   assert.equal(metrics.pending, false);
+  assert.equal(metrics.steps, 8234);
   assert.equal("email" in metrics, false);
 });
 
@@ -147,4 +149,5 @@ test("pending and unscorable activities do not invent scores", () => {
   assert.equal(pending.strain, null);
   assert.equal(pending.pending, true);
   assert.equal(pending.profileName, null);
+  assert.equal(pending.steps, null);
 });

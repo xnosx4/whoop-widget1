@@ -48,3 +48,23 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(pkg.scripts.test, /node --test/);
   assert.match(pkg.scripts.typecheck, /tsc/);
 });
+
+test("the lock screen package declares a small widget and the install script", () => {
+  const manifest = fs.readFileSync(path.join(root, "widget/WhoopWidget.Provider/Package.appxmanifest"), "utf8");
+  const program = fs.readFileSync(path.join(root, "widget/WhoopWidget.Provider/ComFactory.cs"), "utf8");
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  const script = fs.readFileSync(path.join(root, "scripts/install-lockscreen-widget.ps1"), "utf8");
+  assert.match(manifest, /<Size Name="small" \/>/);
+  assert.match(manifest, /7B6E2A14-9C31-4F08-B5D2-1E8A6C4F90D3/);
+  assert.match(program, /7B6E2A14-9C31-4F08-B5D2-1E8A6C4F90D3/);
+  assert.match(readme, /install-lockscreen-widget\.ps1/);
+  assert.match(readme, /Add widget/);
+  assert.match(readme, /Personalization/);
+  assert.match(script, /Add-AppxPackage/);
+  assert.match(script, /WhoopWidget\.Provider\.csproj/);
+  assert.match(script, /nuget\.org/);
+  assert.match(script, /WhoopWidget\*\.msix/);
+  assert.match(script, /Skipping CurrentUser\\Root/);
+  assert.match(manifest, /1\.0\.6\.0/);
+  assert.match(script, /ForceUpdateFromAnyVersion/);
+});
