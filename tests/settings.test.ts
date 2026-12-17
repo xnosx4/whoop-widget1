@@ -77,6 +77,27 @@ test("settings drop secrets and repair bad values", () => {
   assert.deepEqual(normalizeSettings("{"), defaultSettings());
 });
 
+test("saved trend history keeps the newest days", () => {
+  const trends = Array.from({ length: 50 }, (_, index) => ({
+    at: new Date(Date.parse("2026-01-01T00:00:00.000Z") + index * 24 * 60 * 60 * 1000).toISOString(),
+    recovery: index,
+    hrvMs: null,
+    restingHeartRate: null,
+    sleepPerformance: null,
+    sleepHoursMs: null,
+  }));
+  const history = normalizeSettings({
+    history: {
+      updatedAt: "2026-12-17T00:00:00.000Z",
+      trends,
+      workouts: { status: "ready", message: null, updatedAt: "2026-12-17T00:00:00.000Z", items: [] },
+    },
+  }).history;
+  assert.equal(history?.trends.length, 45);
+  assert.equal(history?.trends[0]?.recovery, 5);
+  assert.equal(history?.trends.at(-1)?.recovery, 49);
+});
+
 test("settings file round-trips and survives a corrupt file", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "whoop-settings-"));
   const file = path.join(dir, "settings.json");

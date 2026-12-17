@@ -6,7 +6,7 @@ import { emptySleepDetail, mapSleepDetail } from "../shared/sleep-detail";
 import { asString, isRecord } from "../shared/parse";
 import { buildTrendPoints, type TrendPoint } from "../shared/trends";
 import { nextPagePath, pageOlderThan } from "../shared/whoop-pages";
-import { emptyWorkouts, parseWorkouts, scopeAllowsWorkouts, WORKOUT_RECONNECT } from "../shared/workouts";
+import { parseWorkouts, scopeAllowsWorkouts, WORKOUT_RECONNECT } from "../shared/workouts";
 import type { HealthReport, Metrics, SleepDetail, WorkoutReport } from "../shared/types";
 import type { AccessSession, MetricsClient } from "./contracts";
 
@@ -78,9 +78,6 @@ export class WhoopClient implements MetricsClient {
     } catch (error) {
       if (error instanceof WhoopRequestError && error.status === 403) {
         return { status: "missing-scope", message: WORKOUT_RECONNECT, updatedAt: nowIso, items: [] };
-      }
-      if (error instanceof WhoopRequestError && error.status === 429) {
-        return { ...emptyWorkouts(), status: "error", message: error.message, updatedAt: nowIso };
       }
       throw error;
     }

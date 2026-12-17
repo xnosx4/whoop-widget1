@@ -285,7 +285,11 @@ export function normalizeSettings(input: unknown): PersistedSettings {
 function parseHistory(value: unknown): HistoryCache | null {
   if (!isRecord(value) || typeof value.updatedAt !== "string" || Number.isNaN(Date.parse(value.updatedAt))) return null;
   if (!Array.isArray(value.trends) || !isRecord(value.workouts)) return null;
-  const trends = value.trends.slice(0, 45).map(parseTrendPoint).filter((point): point is TrendPoint => point != null);
+  const trends = value.trends
+    .map(parseTrendPoint)
+    .filter((point): point is TrendPoint => point != null)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .slice(-45);
   const workouts = parseWorkoutReport(value.workouts);
   return { updatedAt: value.updatedAt, trends, workouts };
 }
