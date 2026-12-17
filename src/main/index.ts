@@ -830,8 +830,16 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
       })()
     `);
     await window.webContents.executeJavaScript(`document.getElementById("trendsBtn")?.click()`);
-    window.setContentSize(400, 860);
+    window.setContentSize(380, 680);
     await delay(200);
+    const trendFit = await window.webContents.executeJavaScript(`
+      (() => {
+        const view = document.getElementById("trendsView");
+        if (!view) return "missing";
+        return view.scrollHeight + " " + view.clientHeight;
+      })()
+    `);
+    console.error("[whoop-widget] trends fit", trendFit);
     fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-trends.png"), (await window.webContents.capturePage()).toPNG());
     await window.webContents.executeJavaScript(`
       (() => {

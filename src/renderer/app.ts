@@ -1,9 +1,10 @@
 import { DEMO_LIVE_BPM } from "../shared/constants";
-import { formatLocalWhen, formatPercent, formatRespiratory, formatSleepDuration, formatStrain, formatWhole } from "../shared/format";
+import { formatLocalWhen, formatMonthDay, formatPercent, formatRespiratory, formatSleepDuration, formatStrain, formatWhole } from "../shared/format";
 import { rangeMarker } from "../shared/health";
 import { heartRateZone, isLiveBeat } from "../shared/heart-rate";
 import { present } from "../shared/present";
-import { chartModel, withinDays } from "../shared/trends";
+import { recoveryZone } from "../shared/recovery";
+import { TREND_VIEW, trendDraw, withinDays, type TrendSample } from "../shared/trends";
 import type { AppState, HealthDay, HealthReading, HealthReport, SleepDetail, TrendPoint, WorkoutItem, WorkoutReport } from "../shared/types";
 import { isResizeEdge, windowScale } from "../shared/window-placement";
 import { bindStrap, reconnectSaved, type StrapReading } from "./strap";
@@ -516,76 +517,170 @@ function healthDay(day: HealthDay): HTMLElement {
   return row;
 }
 
+const RECOVERY_COLORS: Record<string, string> = {
+  green: "#2fe09a",
+  yellow: "#f0c14d",
+  red: "#ff5c6c",
+  unknown: "#8b949e",
+};
+
+let trendPaint = 0;
+
 function renderTrends(points: TrendPoint[], note: string | null): void {
   trendsNote.hidden = !note;
   trendsNote.textContent = note ?? "";
   trend7.setAttribute("aria-pressed", trendDays === 7 ? "true" : "false");
   trend30.setAttribute("aria-pressed", trendDays === 30 ? "true" : "false");
   const windowed = withinDays(points, Date.now(), trendDays);
-  const charts: { label: string; values: Array<number | null>; text: (value: number) => string; color: string }[] = [
-    { label: "Recovery", values: windowed.map((point) => point.recovery), text: (value) => `${Math.round(value)}%`, color: "#2fe09a" },
-    { label: "HRV", values: windowed.map((point) => point.hrvMs), text: (value) => `${value.toFixed(1)} ms`, color: "#3ad4ff" },
-    { label: "Resting HR", values: windowed.map((point) => point.restingHeartRate), text: (value) => `${Math.round(value)} bpm`, color: "#ff5c6c" },
-    { label: "Sleep performance", values: windowed.map((point) => point.sleepPerformance), text: (value) => `${Math.round(value)}%`, color: "#8aa4c8" },
-    { label: "Sleep hours", values: windowed.map((point) => point.sleepHoursMs), text: (value) => formatSleepDuration(value), color: "#f0c14d" },
+  const charts = [
+    trendSpec("Recovery", windowed.map((point) => ({ at: point.at, value: point.recovery })), (value) => `${Math.round(value)}%`, recoveryColor),
+    trendSpec("HRV", windowed.map((point) => ({ at: point.at, value: point.hrvMs })), (value) => `${value.toFixed(1)} ms`, () => "#3ad4ff"),
+    trendSpec("Resting HR", windowed.map((point) => ({ at: point.at, value: point.restingHeartRate })), (value) => `${Math.round(value)} bpm`, () => "#ff5c6c"),
   ];
-  trendCharts.replaceChildren(...charts.map((chart) => trendCard(chart.label, chart.values, chart.text, chart.color)));
+  trendCharts.replaceChildren(...charts.map((chart) => trendCard(chart, trendDays === 7)));
 }
 
-function trendCard(label: string, values: Array<number | null>, text: (value: number) => string, color: string): HTMLElement {
+function recoveryColor(value: number): string {
+  return RECOVERY_COLORS[recoveryZone(value)] ?? RECOVERY_COLORS.unknown;
+}
+
+function trendSpec(
+  label: string,
+  samples: TrendSample[],
+  text: (value: number) => string,
+  colorFor: (value: number) => string,
+): { label: string; samples: TrendSample[]; text: (value: number) => string; color: string } {
+  const draw = trendDraw(samples);
+  const color = draw.latest == null ? "#8b949e" : colorFor(draw.latest);
+  return { label, samples, text, color };
+}
+
+function trendCard(
+  spec: { label: string; samples: TrendSample[]; text: (value: number) => string; color: string },
+  showEveryDot: boolean,
+): HTMLElement {
+  const draw = trendDraw(spec.samples);
   const card = document.createElement("article");
   card.className = "trend-chart";
-  const name = document.createElement("div");
+  card.style.setProperty("--trend", spec.color);
+  const head = document.createElement("div");
+  head.className = "trend-head";
+  const name = document.createElement("span");
   name.className = "label";
-  name.textContent = label;
-  const model = chartModel(values);
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 100 36");
-  svg.setAttribute("aria-hidden", "true");
-  if (model.min == null) {
+  name.textContent = spec.label;
+  const now = document.createElement("strong");
+  now.className = "trend-now";
+  now.textContent = draw.latest == null ? "—" : spec.text(draw.latest);
+  const avg = document.createElement("span");
+  avg.className = "trend-avg";
+  avg.textContent = draw.average == null ? "" : `avg ${spec.text(draw.average)}`;
+  head.append(name, now, avg);
+  if (!draw.enough) {
     const empty = document.createElement("p");
-    empty.className = "hint";
-    empty.textContent = "—";
-    card.append(name, empty);
+    empty.className = "trend-empty";
+    empty.textContent = draw.latest == null ? "No scored days" : "Not enough data";
+    card.append(head, empty);
     return card;
   }
-  let path = "";
-  let open = false;
-  for (const spot of model.spots) {
-    if (!spot) {
-      open = false;
-      continue;
-    }
-    path += `${open ? "L" : "M"}${spot.x.toFixed(2)} ${spot.y.toFixed(2)}`;
-    open = true;
+  const plot = document.createElement("div");
+  plot.className = "trend-plot";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${TREND_VIEW.width} ${TREND_VIEW.height}`);
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  svg.setAttribute("role", "img");
+  const low = draw.min == null ? "—" : spec.text(draw.min);
+  const high = draw.max == null ? "—" : spec.text(draw.max);
+  svg.setAttribute("aria-label", `${spec.label}, low ${low}, high ${high}`);
+  const paint = trendPaint;
+  trendPaint += 1;
+  const gradientId = `trend-fill-${paint}`;
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+  const gradient = document.createElementNS("http://www.w3.org/2000/svg", "linearGradient");
+  gradient.id = gradientId;
+  gradient.setAttribute("x1", "0");
+  gradient.setAttribute("y1", "0");
+  gradient.setAttribute("x2", "0");
+  gradient.setAttribute("y2", "1");
+  const top = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+  top.setAttribute("offset", "0");
+  top.setAttribute("stop-color", spec.color);
+  top.setAttribute("stop-opacity", "0.38");
+  const bottom = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+  bottom.setAttribute("offset", "1");
+  bottom.setAttribute("stop-color", spec.color);
+  bottom.setAttribute("stop-opacity", "0");
+  gradient.append(top, bottom);
+  defs.append(gradient);
+  svg.append(defs);
+  for (const fill of draw.fills) {
+    const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    shape.setAttribute("d", fill);
+    shape.setAttribute("fill", `url(#${gradientId})`);
+    shape.setAttribute("stroke", "none");
+    svg.append(shape);
   }
-  if (path) {
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    line.setAttribute("d", path);
-    line.setAttribute("fill", "none");
-    line.setAttribute("stroke", color);
-    line.setAttribute("stroke-width", "1.6");
-    line.setAttribute("stroke-linecap", "round");
-    line.setAttribute("stroke-linejoin", "round");
-    svg.append(line);
+  if (draw.averageY != null) {
+    const guide = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    guide.setAttribute("x1", "0");
+    guide.setAttribute("x2", String(TREND_VIEW.width));
+    guide.setAttribute("y1", draw.averageY.toFixed(2));
+    guide.setAttribute("y2", draw.averageY.toFixed(2));
+    guide.setAttribute("stroke", spec.color);
+    guide.setAttribute("stroke-opacity", "0.45");
+    guide.setAttribute("stroke-width", "0.35");
+    guide.setAttribute("stroke-dasharray", "1.2 1.1");
+    svg.append(guide);
   }
-  for (const spot of model.spots) {
-    if (!spot) continue;
-    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    dot.setAttribute("cx", spot.x.toFixed(2));
-    dot.setAttribute("cy", spot.y.toFixed(2));
-    dot.setAttribute("r", "1.1");
-    dot.setAttribute("fill", color);
-    svg.append(dot);
+  for (const line of draw.lines) {
+    const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    shape.setAttribute("d", line);
+    shape.setAttribute("fill", "none");
+    shape.setAttribute("stroke", spec.color);
+    shape.setAttribute("stroke-width", "0.7");
+    shape.setAttribute("stroke-linecap", "round");
+    shape.setAttribute("stroke-linejoin", "round");
+    svg.append(shape);
   }
-  const ends = document.createElement("div");
-  ends.className = "trend-ends";
-  const low = document.createElement("span");
-  const high = document.createElement("span");
-  low.textContent = model.min == null ? "—" : text(model.min);
-  high.textContent = model.max == null ? "—" : text(model.max);
-  ends.append(low, high);
-  card.append(name, svg, ends);
+  const tip = document.createElement("div");
+  tip.className = "trend-tip";
+  tip.hidden = true;
+  for (const dot of draw.dots) {
+    const visible = showEveryDot || dot.latest;
+    const hit = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    hit.setAttribute("cx", dot.x.toFixed(2));
+    hit.setAttribute("cy", dot.y.toFixed(2));
+    hit.setAttribute("r", visible ? "1.15" : "2.4");
+    hit.setAttribute("fill", visible ? spec.color : "transparent");
+    hit.setAttribute("pointer-events", "all");
+    if (dot.latest && visible) hit.setAttribute("stroke", "#f4f7f8");
+    if (dot.latest && visible) hit.setAttribute("stroke-width", "0.35");
+    hit.style.cursor = "pointer";
+    const label = `${formatMonthDay(dot.at)} · ${spec.text(dot.value)}`;
+    const show = () => {
+      tip.textContent = label;
+      tip.hidden = false;
+      const spot = hit.getBoundingClientRect();
+      const host = card.getBoundingClientRect();
+      tip.style.left = `${spot.left - host.left + spot.width / 2}px`;
+      tip.style.top = `${spot.top - host.top}px`;
+    };
+    hit.addEventListener("pointerenter", show);
+    hit.addEventListener("pointerdown", show);
+    hit.addEventListener("pointerleave", () => {
+      tip.hidden = true;
+    });
+    svg.append(hit);
+  }
+  plot.append(svg);
+  const dates = document.createElement("div");
+  dates.className = "trend-dates";
+  const start = document.createElement("span");
+  const end = document.createElement("span");
+  start.textContent = formatMonthDay(draw.start);
+  end.textContent = formatMonthDay(draw.end);
+  dates.append(start, end);
+  card.append(head, plot, dates, tip);
+  card.title = `Low ${low} · High ${high}`;
   return card;
 }
 

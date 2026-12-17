@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildTrendPoints, chartModel, historyIsFresh, withinDays } from "../src/shared/trends";
+import { buildTrendPoints, chartModel, historyIsFresh, monotoneSamples, trendDraw, withinDays } from "../src/shared/trends";
 import { nextPagePath, pageOlderThan } from "../src/shared/whoop-pages";
 
 test("a missing recovery or sleep score stays null and is not drawn as zero", () => {
@@ -80,6 +80,26 @@ test("the 7-day window drops older days and a fresh cache is reused", () => {
   assert.equal(historyIsFresh("2026-12-17T08:00:00.000Z", now), true);
   assert.equal(historyIsFresh("2026-12-16T08:00:00.000Z", now), false);
   assert.equal(historyIsFresh(null, now), false);
+});
+
+test("a trend curve breaks on a missing day and does not overshoot", () => {
+  const broken = trendDraw([
+    { at: "2026-12-10T12:00:00.000Z", value: 40 },
+    { at: "2026-12-11T12:00:00.000Z", value: null },
+    { at: "2026-12-12T12:00:00.000Z", value: 70 },
+    { at: "2026-12-13T12:00:00.000Z", value: 80 },
+  ]);
+  assert.equal(broken.lines.length, 1);
+  assert.equal(broken.dots.length, 3);
+  assert.equal(broken.dots[1]?.value, 70);
+  assert.equal(broken.latest, 80);
+  assert.equal(broken.average, (40 + 70 + 80) / 3);
+  assert.equal(trendDraw([{ at: "2026-12-16T12:00:00.000Z", value: 25 }]).enough, false);
+  assert.equal(trendDraw([{ at: "2026-12-16T12:00:00.000Z", value: null }]).latest, null);
+  const wave = monotoneSamples([0, 10, 10, 0]);
+  for (const sample of wave) assert.ok(sample >= -1e-9 && sample <= 10 + 1e-9, String(sample));
+  const climb = monotoneSamples([1, 2, 3, 8]);
+  for (const sample of climb) assert.ok(sample >= 1 - 1e-9 && sample <= 8 + 1e-9, String(sample));
 });
 
 test("history pages follow one next token and stop once the page is old", () => {

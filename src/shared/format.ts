@@ -45,6 +45,14 @@ export function formatLocalWhen(iso: string | null): { text: string; short: stri
   return { text: `${month} ${date.getDate()}, ${clock}`, short: `${month} ${date.getDate()}` };
 }
 
+export function formatMonthDay(iso: string | null): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  const month = MONTHS[date.getMonth()] ?? "";
+  return `${month} ${date.getDate()}`;
+}
+
 export function formatPercent(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—";
   return `${Math.max(0, Math.min(100, Math.round(value)))}%`;

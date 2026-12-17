@@ -121,6 +121,187 @@ export function chartModel(values: Array<number | null>, width = 100, height = 3
   return { min, max, spots };
 }
 
+export const TREND_VIEW = { width: 100, height: 32 };
+
+export interface TrendSample {
+  at: string;
+  value: number | null;
+}
+
+export interface TrendDot {
+  x: number;
+  y: number;
+  at: string;
+  value: number;
+  latest: boolean;
+}
+
+export interface TrendDraw {
+  /** Two or more scored days are required before a line is drawn. */
+  enough: boolean;
+  latest: number | null;
+  average: number | null;
+  min: number | null;
+  max: number | null;
+  start: string | null;
+  end: string | null;
+  lines: string[];
+  fills: string[];
+  dots: TrendDot[];
+  averageY: number | null;
+}
+
+/** Latest scored value, the mean of scored days, and the first and last dates in the window. */
+export function summarizeTrend(samples: TrendSample[]): Pick<TrendDraw, "enough" | "latest" | "average" | "min" | "max" | "start" | "end"> {
+  const known = samples.filter((sample) => sample.value != null && Number.isFinite(sample.value));
+  const latest = [...known].reverse()[0]?.value ?? null;
+  const average = known.length === 0 ? null : known.reduce((sum, sample) => sum + (sample.value ?? 0), 0) / known.length;
+  const values = known.map((sample) => sample.value ?? 0);
+  const dated = samples.filter((sample) => Number.isFinite(Date.parse(sample.at)));
+  return {
+    enough: known.length >= 2,
+    latest,
+    average,
+    min: values.length ? Math.min(...values) : null,
+    max: values.length ? Math.max(...values) : null,
+    start: dated[0]?.at ?? null,
+    end: dated.at(-1)?.at ?? null,
+  };
+}
+
+/**
+ * Monotone cubic segments in viewBox space. A missing day is a null and splits the line.
+ * The curve does not leave the range of its neighbours.
+ */
+export function trendDraw(samples: TrendSample[]): TrendDraw {
+  const summary = summarizeTrend(samples);
+  const width = TREND_VIEW.width;
+  const height = TREND_VIEW.height;
+  if (!summary.enough || summary.min == null || summary.max == null || summary.average == null) {
+    return { ...summary, lines: [], fills: [], dots: [], averageY: null };
+  }
+  const span = summary.max - summary.min || 1;
+  const pad = span * 0.16;
+  const low = summary.min - pad;
+  const high = summary.max + pad;
+  const yOf = (value: number) => 1.5 + (1 - (value - low) / (high - low)) * (height - 3);
+  const step = samples.length <= 1 ? 0 : width / (samples.length - 1);
+  const dots: TrendDot[] = [];
+  let latestIndex = -1;
+  samples.forEach((sample, index) => {
+    if (sample.value != null && Number.isFinite(sample.value)) latestIndex = index;
+  });
+  const runs: Array<Array<{ x: number; y: number }>> = [];
+  let run: Array<{ x: number; y: number }> = [];
+  const close = () => {
+    if (run.length > 0) runs.push(run);
+    run = [];
+  };
+  samples.forEach((sample, index) => {
+    if (sample.value == null || !Number.isFinite(sample.value)) {
+      close();
+      return;
+    }
+    const point = { x: index * step, y: yOf(sample.value) };
+    run.push(point);
+    dots.push({ ...point, at: sample.at, value: sample.value, latest: index === latestIndex });
+  });
+  close();
+  const lines: string[] = [];
+  const fills: string[] = [];
+  for (const points of runs) {
+    if (points.length < 2) continue;
+    const line = monotonePath(points);
+    lines.push(line);
+    const first = points[0];
+    const last = points[points.length - 1];
+    if (first && last) fills.push(`${line} L${last.x.toFixed(2)} ${height} L${first.x.toFixed(2)} ${height} Z`);
+  }
+  return { ...summary, lines, fills, dots, averageY: yOf(summary.average) };
+}
+
+/** Y samples of a monotone cubic through the values. Used to check the curve does not overshoot. */
+export function monotoneSamples(values: number[], steps = 8): number[] {
+  if (values.length < 2) return values.slice();
+  const points = values.map((value, index) => ({ x: index, y: value }));
+  const tangents = monotoneTangents(points);
+  const samples: number[] = [];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const left = points[index];
+    const right = points[index + 1];
+    if (!left || !right) continue;
+    const span = right.x - left.x;
+    for (let step = 0; step <= steps; step += 1) {
+      if (index > 0 && step === 0) continue;
+      samples.push(hermite(left.y, right.y, tangents[index] ?? 0, tangents[index + 1] ?? 0, span, step / steps));
+    }
+  }
+  return samples;
+}
+
+function monotonePath(points: Array<{ x: number; y: number }>): string {
+  const tangents = monotoneTangents(points);
+  const first = points[0];
+  if (!first) return "";
+  let path = `M${first.x.toFixed(2)} ${first.y.toFixed(2)}`;
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const left = points[index];
+    const right = points[index + 1];
+    if (!left || !right) continue;
+    const span = right.x - left.x;
+    const c1x = left.x + span / 3;
+    const c1y = left.y + (tangents[index] ?? 0) * span / 3;
+    const c2x = right.x - span / 3;
+    const c2y = right.y - (tangents[index + 1] ?? 0) * span / 3;
+    path += ` C${c1x.toFixed(2)} ${c1y.toFixed(2)} ${c2x.toFixed(2)} ${c2y.toFixed(2)} ${right.x.toFixed(2)} ${right.y.toFixed(2)}`;
+  }
+  return path;
+}
+
+function monotoneTangents(points: Array<{ x: number; y: number }>): number[] {
+  const count = points.length;
+  const slope: number[] = [];
+  for (let index = 0; index < count - 1; index += 1) {
+    const left = points[index];
+    const right = points[index + 1];
+    const dx = left && right ? right.x - left.x : 0;
+    slope.push(!left || !right || dx === 0 ? 0 : (right.y - left.y) / dx);
+  }
+  const tangent = new Array<number>(count).fill(0);
+  if (count > 1) {
+    tangent[0] = slope[0] ?? 0;
+    tangent[count - 1] = slope[count - 2] ?? 0;
+  }
+  for (let index = 1; index < count - 1; index += 1) {
+    const before = slope[index - 1] ?? 0;
+    const after = slope[index] ?? 0;
+    tangent[index] = before * after <= 0 ? 0 : (before + after) / 2;
+  }
+  for (let index = 0; index < count - 1; index += 1) {
+    const delta = slope[index] ?? 0;
+    if (delta === 0) {
+      tangent[index] = 0;
+      tangent[index + 1] = 0;
+      continue;
+    }
+    const alpha = (tangent[index] ?? 0) / delta;
+    const beta = (tangent[index + 1] ?? 0) / delta;
+    const size = alpha * alpha + beta * beta;
+    if (size > 9) {
+      const scale = 3 / Math.sqrt(size);
+      tangent[index] = scale * alpha * delta;
+      tangent[index + 1] = scale * beta * delta;
+    }
+  }
+  return tangent;
+}
+
+function hermite(y0: number, y1: number, m0: number, m1: number, span: number, t: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * span * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * span * m1;
+}
+
 export function demoTrendPoints(nowIso: string): TrendPoint[] {
   const end = Date.parse(nowIso);
   const anchor = Number.isFinite(end) ? end : Date.parse("2026-12-17T08:00:00.000Z");

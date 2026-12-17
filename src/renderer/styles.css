@@ -848,26 +848,95 @@ footer {
   font-weight: 600;
 }
 .range-toggle button[aria-pressed="true"] {
-  border-color: rgba(47, 224, 154, 0.5);
+  background: rgba(47, 224, 154, 0.18);
+  border-color: rgba(47, 224, 154, 0.75);
   color: var(--green);
 }
-.trend-chart {
+#trendsView {
+  overflow: hidden;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+#trendsView .trend-note { margin: 0; font-size: 10px; }
+#trendsView .range-toggle button { padding: 6px 8px; }
+.trend-charts {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
+  gap: 6px;
+}
+.trend-chart {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px 5px;
   border-radius: 14px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
 }
-.trend-chart .label { color: var(--muted); font-size: 12px; }
-.trend-chart svg { width: 100%; height: 72px; }
-.trend-chart .trend-ends {
+.trend-head {
   display: flex;
-  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.trend-head .label {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.trend-now {
+  color: var(--trend, var(--text));
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.trend-avg {
   color: var(--faint);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+.trend-plot {
+  flex: 1;
+  min-height: 0;
+}
+.trend-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.trend-dates {
+  display: flex;
+  justify-content: space-between;
+  color: var(--faint);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+.trend-empty {
+  margin: 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+.trend-tip {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -120%);
+  padding: 3px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #161a20;
+  color: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .health-days, .workout-list { display: flex; flex-direction: column; gap: 8px; }
 .health-day, .workout-card {
