@@ -787,25 +787,43 @@ footer {
   }
 }
 
+.detail-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0 0;
+  min-width: 0;
+  container-type: inline-size;
+  container-name: detail-nav;
+}
 .health-launch {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 16px 8px;
-  padding: 10px 12px;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 4px;
   border-radius: 14px;
   border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
   color: var(--text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
+  white-space: nowrap;
   -webkit-app-region: no-drag;
 }
 .health-launch:hover { border-color: rgba(255, 255, 255, 0.18); }
-.health-launch .icon { color: var(--zone); }
+.health-launch .icon { width: 14px; height: 14px; color: var(--zone); flex: 0 0 auto; }
+@container detail-nav (max-width: 270px) {
+  .detail-nav { gap: 4px; }
+  .health-launch { font-size: 11px; padding: 8px 2px; gap: 0; }
+  .health-launch .icon { display: none; }
+}
 
-#health {
+#health, #trendsView, #workoutsView {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -819,6 +837,147 @@ footer {
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   -webkit-app-region: no-drag;
 }
+.detail-sub {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.range-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.range-toggle button, #workoutReconnect {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.range-toggle button[aria-pressed="true"] {
+  background: rgba(47, 224, 154, 0.18);
+  border-color: rgba(47, 224, 154, 0.75);
+  color: var(--green);
+}
+#trendsView {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+#trendsView .trend-note { margin: 0; font-size: 11px; color: var(--muted); }
+#trendsView .range-toggle button { padding: 6px 8px; }
+.trend-charts {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.trend-chart {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 204px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 10px 5px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+}
+.trend-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.trend-head .label {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.trend-now {
+  color: var(--trend, var(--text));
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.trend-avg {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.trend-plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 36px;
+  max-height: 148px;
+}
+.trend-plot svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.trend-dates {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.trend-empty {
+  margin: 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+.trend-tip {
+  position: absolute;
+  z-index: 8;
+  left: 0;
+  top: 0;
+  max-width: calc(100% - 12px);
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #161a20;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.health-days, .workout-list { display: flex; flex-direction: column; gap: 8px; }
+.health-day, .workout-card {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.health-day, .workout-top, .zone-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.workout-metrics, .zone-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.zone-row span, .workout-metrics span { color: var(--muted); }
 #sleepView {
   display: flex;
   flex-direction: column;

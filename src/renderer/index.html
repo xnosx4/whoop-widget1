@@ -42,11 +42,21 @@
     </header>
 
     <main>
-      <button type="button" id="healthBtn" class="health-launch">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h2.2l1.6-4 2.6 8 2-4H20" /></svg>
-        <span>Health Monitor</span>
-      </button>
       <section id="dashboard">
+        <nav class="detail-nav" id="detailNav" aria-label="Details">
+          <button type="button" id="trendsBtn" class="health-launch">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5 9 11l3 3 7-8" /><path d="M15 6h4v4" /></svg>
+            <span>Trends</span>
+          </button>
+          <button type="button" id="healthBtn" class="health-launch">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h2.2l1.6-4 2.6 8 2-4H20" /></svg>
+            <span>Health</span>
+          </button>
+          <button type="button" id="workoutsBtn" class="health-launch">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5h2.2v5H5a1.5 1.5 0 0 1 0-5zM16.8 9.5H19a1.5 1.5 0 0 1 0 5h-2.2z" /><path d="M7.2 10.5h9.6v3H7.2z" /></svg>
+            <span>Workouts</span>
+          </button>
+        </nav>
         <div id="banner" class="banner" role="status" hidden></div>
         <div class="recovery" id="recovery" aria-live="polite">
           <svg class="ring ring-recovery" viewBox="0 0 120 120" aria-hidden="true">
@@ -418,7 +428,38 @@
         <p id="healthAsOf" class="health-asof">as of —</p>
         <p id="healthNote" class="health-note" hidden>Today's recovery is still scoring. Showing the last scored day.</p>
         <div id="healthList" class="health-list"></div>
-        <p class="fine-print">Your normal range is the mean ± 1 SD of the previous 30 days. SpO2 and skin temperature stay blank when a strap doesn't record them.</p>
+        <h3 class="detail-sub">Recent recoveries</h3>
+        <div id="healthDays" class="health-days"></div>
+        <p class="fine-print">SpO2 and skin temperature come from each recovery score. Respiratory rate comes from the sleep behind that recovery. A blank field was not in the response.</p>
+      </section>
+      <section id="trendsView" hidden>
+        <div class="health-head">
+          <button type="button" id="trendsBack" class="text-btn back-btn" aria-label="Back">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5" /></svg>
+            Back
+          </button>
+          <h2>Trends</h2>
+        </div>
+        <div class="range-toggle" role="group" aria-label="Trend window">
+          <button type="button" id="trend7" aria-pressed="true">7 days</button>
+          <button type="button" id="trend30" aria-pressed="false">30 days</button>
+        </div>
+        <p id="trendsNote" class="health-note" hidden></p>
+        <div id="trendCharts" class="trend-charts"></div>
+        <p class="fine-print trend-note">A gap is a day WHOOP did not score.</p>
+      </section>
+      <section id="workoutsView" hidden>
+        <div class="health-head">
+          <button type="button" id="workoutsBack" class="text-btn back-btn" aria-label="Back">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5" /></svg>
+            Back
+          </button>
+          <h2>Workouts</h2>
+        </div>
+        <p id="workoutNote" class="health-note" hidden></p>
+        <button type="button" id="workoutReconnect" class="primary" hidden>Reconnect</button>
+        <div id="workoutList" class="workout-list"></div>
+        <p class="fine-print">Calories are kilojoules divided by 4.184. Zone times are zone_durations from the workout score. A dash means WHOOP did not send that value.</p>
       </section>
       <section id="sleepView" hidden>
         <div class="health-head">

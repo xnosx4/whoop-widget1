@@ -1,9 +1,11 @@
 import { DEMO_LIVE_BPM } from "../shared/constants";
-import { formatLocalWhen, formatPercent, formatSleepDuration } from "../shared/format";
+import { formatLocalWhen, formatMonthDay, formatPercent, formatRespiratory, formatSleepDuration, formatStrain, formatWhole } from "../shared/format";
 import { rangeMarker } from "../shared/health";
 import { heartRateZone, isLiveBeat } from "../shared/heart-rate";
 import { present } from "../shared/present";
-import type { AppState, HealthReading, HealthReport, SleepDetail } from "../shared/types";
+import { recoveryZone } from "../shared/recovery";
+import { TREND_INSET, TREND_VIEW, placeTrendTip, trendDraw, withinDays, type TrendSample } from "../shared/trends";
+import type { AppState, HealthDay, HealthReading, HealthReport, SleepDetail, TrendPoint, WorkoutItem, WorkoutReport } from "../shared/types";
 import { isResizeEdge, windowScale } from "../shared/window-placement";
 import { bindStrap, reconnectSaved, type StrapReading } from "./strap";
 
@@ -19,7 +21,10 @@ const minimizeBtn = byId<HTMLButtonElement>("minimizeBtn");
 const closeBtn = byId<HTMLButtonElement>("closeBtn");
 const dashboard = byId<HTMLElement>("dashboard");
 const settings = byId<HTMLElement>("settings");
+const detailNav = byId<HTMLElement>("detailNav");
+const trendsBtn = byId<HTMLButtonElement>("trendsBtn");
 const healthBtn = byId<HTMLButtonElement>("healthBtn");
+const workoutsBtn = byId<HTMLButtonElement>("workoutsBtn");
 const healthBack = byId<HTMLButtonElement>("healthBack");
 const settingsBack = byId<HTMLButtonElement>("settingsBack");
 const healthPanel = byId<HTMLElement>("health");
@@ -27,6 +32,18 @@ const healthSummary = byId<HTMLElement>("healthSummary");
 const healthAsOf = byId<HTMLElement>("healthAsOf");
 const healthNote = byId<HTMLElement>("healthNote");
 const healthList = byId<HTMLElement>("healthList");
+const healthDays = byId<HTMLElement>("healthDays");
+const trendsView = byId<HTMLElement>("trendsView");
+const trendsBack = byId<HTMLButtonElement>("trendsBack");
+const trend7 = byId<HTMLButtonElement>("trend7");
+const trend30 = byId<HTMLButtonElement>("trend30");
+const trendsNote = byId<HTMLElement>("trendsNote");
+const trendCharts = byId<HTMLElement>("trendCharts");
+const workoutsView = byId<HTMLElement>("workoutsView");
+const workoutsBack = byId<HTMLButtonElement>("workoutsBack");
+const workoutNote = byId<HTMLElement>("workoutNote");
+const workoutReconnect = byId<HTMLButtonElement>("workoutReconnect");
+const workoutList = byId<HTMLElement>("workoutList");
 const bpmCard = byId<HTMLElement>("bpmCard");
 const bpmHeart = byId<HTMLElement>("bpmHeart");
 const bpmLabel = byId<HTMLElement>("bpmLabel");
@@ -120,6 +137,7 @@ let publishedLive = "";
 let signingIn = false;
 let offeredSetup = false;
 let applying = false;
+let trendDays: 7 | 30 = 7;
 let copyTimer = 0;
 
 if (intervalButtons.length !== 4) throw new Error("Missing refresh intervals");
@@ -227,6 +245,8 @@ function render(state: AppState): void {
   settingsBtn.setAttribute("aria-pressed", settings.hidden ? "false" : "true");
   renderHealth(state.health);
   renderSleep(state.sleep);
+  renderTrends(state.trends, state.trendsNote);
+  renderWorkouts(state.workouts);
   paintHeart(state);
   if (!triedReconnect && !state.demoMode && (state.heartRateDeviceId || state.heartRateDeviceName)) {
     triedReconnect = true;
@@ -313,13 +333,15 @@ function bindSegment(buttons: HTMLButtonElement[], onPick: (minutes: number) => 
   });
 }
 
-type AppView = "dashboard" | "settings" | "health" | "sleep";
-const scrollMemory: Record<AppView, number> = { dashboard: 0, settings: 0, health: 0, sleep: 0 };
+type AppView = "dashboard" | "settings" | "health" | "sleep" | "trends" | "workouts";
+const scrollMemory: Record<AppView, number> = { dashboard: 0, settings: 0, health: 0, sleep: 0, trends: 0, workouts: 0 };
 
 function currentView(): AppView {
   if (!settings.hidden) return "settings";
   if (!healthPanel.hidden) return "health";
   if (!sleepView.hidden) return "sleep";
+  if (!trendsView.hidden) return "trends";
+  if (!workoutsView.hidden) return "workouts";
   return "dashboard";
 }
 
@@ -327,6 +349,8 @@ function viewElement(view: AppView): HTMLElement {
   if (view === "settings") return settings;
   if (view === "health") return healthPanel;
   if (view === "sleep") return sleepView;
+  if (view === "trends") return trendsView;
+  if (view === "workouts") return workoutsView;
   return dashboard;
 }
 
@@ -337,7 +361,9 @@ function setView(view: AppView): void {
   settings.hidden = view !== "settings";
   healthPanel.hidden = view !== "health";
   sleepView.hidden = view !== "sleep";
-  healthBtn.hidden = view !== "dashboard";
+  trendsView.hidden = view !== "trends";
+  workoutsView.hidden = view !== "workouts";
+  detailNav.hidden = view !== "dashboard";
   settingsBtn.setAttribute("aria-pressed", view === "settings" ? "true" : "false");
   healthBtn.setAttribute("aria-pressed", view === "health" ? "true" : "false");
   viewElement(view).scrollTop = scrollMemory[view];
@@ -474,6 +500,276 @@ function renderHealth(report: HealthReport): void {
   healthAsOf.textContent = when ? `as of ${when.text}` : "as of —";
   healthNote.hidden = !report.pending;
   healthList.replaceChildren(...report.readings.map(healthCard));
+  healthDays.replaceChildren(...report.days.map(healthDay));
+}
+
+function healthDay(day: HealthDay): HTMLElement {
+  const row = document.createElement("article");
+  row.className = "health-day";
+  const when = document.createElement("strong");
+  when.textContent = formatLocalWhen(day.at)?.short ?? "—";
+  const values = document.createElement("span");
+  const resp = day.respiratoryRate == null ? "—" : `${formatRespiratory(day.respiratoryRate)} rpm`;
+  const spo2 = day.spo2 == null ? "—" : `${day.spo2.toFixed(1)}%`;
+  const temp = day.skinTempC == null ? "—" : `${day.skinTempC.toFixed(1)}°C`;
+  values.textContent = `${resp} · ${spo2} · ${temp}`;
+  row.append(when, values);
+  return row;
+}
+
+const RECOVERY_COLORS: Record<string, string> = {
+  green: "#2fe09a",
+  yellow: "#f0c14d",
+  red: "#ff5c6c",
+  unknown: "#8b949e",
+};
+
+let trendPaint = 0;
+
+function renderTrends(points: TrendPoint[], note: string | null): void {
+  trendsView.querySelectorAll(".trend-tip").forEach((node) => node.remove());
+  trendsNote.hidden = !note;
+  trendsNote.textContent = note ?? "";
+  trend7.setAttribute("aria-pressed", trendDays === 7 ? "true" : "false");
+  trend30.setAttribute("aria-pressed", trendDays === 30 ? "true" : "false");
+  const windowed = withinDays(points, Date.now(), trendDays);
+  const charts = [
+    trendSpec("Recovery", windowed.map((point) => ({ at: point.at, value: point.recovery })), (value) => `${Math.round(value)}%`, recoveryColor),
+    trendSpec("HRV", windowed.map((point) => ({ at: point.at, value: point.hrvMs })), (value) => `${value.toFixed(1)} ms`, () => "#3ad4ff"),
+    trendSpec("Resting HR", windowed.map((point) => ({ at: point.at, value: point.restingHeartRate })), (value) => `${Math.round(value)} bpm`, () => "#ff5c6c"),
+  ];
+  trendCharts.replaceChildren(...charts.map((chart) => trendCard(chart, trendDays === 7)));
+}
+
+function recoveryColor(value: number): string {
+  return RECOVERY_COLORS[recoveryZone(value)] ?? RECOVERY_COLORS.unknown;
+}
+
+function trendSpec(
+  label: string,
+  samples: TrendSample[],
+  text: (value: number) => string,
+  colorFor: (value: number) => string,
+): { label: string; samples: TrendSample[]; text: (value: number) => string; color: string } {
+  const draw = trendDraw(samples);
+  const color = draw.latest == null ? "#8b949e" : colorFor(draw.latest);
+  return { label, samples, text, color };
+}
+
+function trendCard(
+  spec: { label: string; samples: TrendSample[]; text: (value: number) => string; color: string },
+  showEveryDot: boolean,
+): HTMLElement {
+  const draw = trendDraw(spec.samples);
+  const card = document.createElement("article");
+  card.className = "trend-chart";
+  card.style.setProperty("--trend", spec.color);
+  const head = document.createElement("div");
+  head.className = "trend-head";
+  const name = document.createElement("span");
+  name.className = "label";
+  name.textContent = spec.label;
+  const now = document.createElement("strong");
+  now.className = "trend-now";
+  now.textContent = draw.latest == null ? "—" : spec.text(draw.latest);
+  const avg = document.createElement("span");
+  avg.className = "trend-avg";
+  avg.textContent = draw.average == null ? "" : `avg ${spec.text(draw.average)}`;
+  head.append(name, now, avg);
+  if (!draw.enough) {
+    const empty = document.createElement("p");
+    empty.className = "trend-empty";
+    empty.textContent = draw.latest == null ? "No scored days" : "Not enough data";
+    card.append(head, empty);
+    return card;
+  }
+  const plot = document.createElement("div");
+  plot.className = "trend-plot";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${TREND_VIEW.width} ${TREND_VIEW.height}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img");
+  const low = draw.min == null ? "—" : spec.text(draw.min);
+  const high = draw.max == null ? "—" : spec.text(draw.max);
+  svg.setAttribute("aria-label", `${spec.label}, low ${low}, high ${high}`);
+  const paint = trendPaint;
+  trendPaint += 1;
+  const gradientId = `trend-fill-${paint}`;
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+  const gradient = document.createElementNS("http://www.w3.org/2000/svg", "linearGradient");
+  gradient.id = gradientId;
+  gradient.setAttribute("x1", "0");
+  gradient.setAttribute("y1", "0");
+  gradient.setAttribute("x2", "0");
+  gradient.setAttribute("y2", "1");
+  const top = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+  top.setAttribute("offset", "0");
+  top.setAttribute("stop-color", spec.color);
+  top.setAttribute("stop-opacity", "0.38");
+  const bottom = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+  bottom.setAttribute("offset", "1");
+  bottom.setAttribute("stop-color", spec.color);
+  bottom.setAttribute("stop-opacity", "0");
+  gradient.append(top, bottom);
+  defs.append(gradient);
+  svg.append(defs);
+  for (const fill of draw.fills) {
+    const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    shape.setAttribute("d", fill);
+    shape.setAttribute("fill", `url(#${gradientId})`);
+    shape.setAttribute("stroke", "none");
+    svg.append(shape);
+  }
+  if (draw.averageY != null) {
+    const guide = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    guide.setAttribute("x1", String(TREND_INSET));
+    guide.setAttribute("x2", String(TREND_VIEW.width - TREND_INSET));
+    guide.setAttribute("y1", draw.averageY.toFixed(2));
+    guide.setAttribute("y2", draw.averageY.toFixed(2));
+    guide.setAttribute("stroke", spec.color);
+    guide.setAttribute("stroke-opacity", "0.45");
+    guide.setAttribute("stroke-width", "0.35");
+    guide.setAttribute("stroke-dasharray", "1.2 1.1");
+    svg.append(guide);
+  }
+  for (const line of draw.lines) {
+    const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    shape.setAttribute("d", line);
+    shape.setAttribute("fill", "none");
+    shape.setAttribute("stroke", spec.color);
+    shape.setAttribute("stroke-width", "0.7");
+    shape.setAttribute("stroke-linecap", "round");
+    shape.setAttribute("stroke-linejoin", "round");
+    svg.append(shape);
+  }
+  const tip = document.createElement("div");
+  tip.className = "trend-tip";
+  tip.hidden = true;
+  trendsView.append(tip);
+  const dates = document.createElement("div");
+  dates.className = "trend-dates";
+  const datePad = `${(TREND_INSET / TREND_VIEW.width) * 100}%`;
+  dates.style.paddingLeft = datePad;
+  dates.style.paddingRight = datePad;
+  const start = document.createElement("span");
+  const end = document.createElement("span");
+  start.textContent = formatMonthDay(draw.start);
+  end.textContent = formatMonthDay(draw.end);
+  dates.append(start, end);
+  for (const dot of draw.dots) {
+    const visible = showEveryDot || dot.latest;
+    const edge = dot.x <= TREND_INSET + 0.2 || dot.x >= TREND_VIEW.width - TREND_INSET - 0.2;
+    const radius = edge ? 5.6 : 3.2;
+    const hit = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    const minX = radius + 0.3;
+    const maxX = TREND_VIEW.width - radius - 0.3;
+    hit.setAttribute("cx", Math.min(maxX, Math.max(minX, dot.x)).toFixed(2));
+    hit.setAttribute("cy", dot.y.toFixed(2));
+    hit.setAttribute("r", radius.toFixed(1));
+    hit.setAttribute("fill", "transparent");
+    hit.setAttribute("pointer-events", "all");
+    hit.style.cursor = "pointer";
+    const show = () => {
+      tip.replaceChildren();
+      const valueLine = document.createElement("div");
+      valueLine.textContent = `${formatMonthDay(dot.at)} · ${spec.text(dot.value)}`;
+      const rangeLine = document.createElement("div");
+      rangeLine.textContent = `low ${low} · high ${high}`;
+      tip.append(valueLine, rangeLine);
+      tip.hidden = false;
+      const spot = hit.getBoundingClientRect();
+      const view = trendsView.getBoundingClientRect();
+      const placed = placeTrendTip({
+        spotCenter: spot.left + spot.width / 2,
+        spotLeft: spot.left,
+        spotRight: spot.right,
+        spotTop: spot.top,
+        spotBottom: spot.bottom,
+        tipWidth: tip.offsetWidth,
+        tipHeight: tip.offsetHeight,
+        viewLeft: view.left,
+        viewRight: view.right,
+        cardLeft: card.getBoundingClientRect().left,
+        cardRight: card.getBoundingClientRect().right,
+        headerBottom: head.getBoundingClientRect().bottom,
+        datesTop: dates.getBoundingClientRect().top,
+      });
+      tip.style.left = `${placed.left - view.left}px`;
+      tip.style.top = `${placed.top - view.top}px`;
+    };
+    hit.addEventListener("pointerenter", show);
+    hit.addEventListener("pointerdown", show);
+    hit.addEventListener("pointerleave", () => {
+      tip.hidden = true;
+    });
+    if (visible) {
+      const mark = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      mark.setAttribute("cx", dot.x.toFixed(2));
+      mark.setAttribute("cy", dot.y.toFixed(2));
+      mark.setAttribute("r", "1.15");
+      mark.setAttribute("fill", spec.color);
+      mark.setAttribute("pointer-events", "none");
+      if (dot.latest) {
+        mark.setAttribute("stroke", "#f4f7f8");
+        mark.setAttribute("stroke-width", "0.35");
+      }
+      svg.append(mark);
+    }
+    svg.append(hit);
+  }
+  plot.append(svg);
+  card.append(head, plot, dates);
+  return card;
+}
+
+function renderWorkouts(report: WorkoutReport): void {
+  const reconnect = report.status === "missing-scope";
+  workoutNote.hidden = !report.message && report.status !== "empty";
+  workoutNote.textContent = report.message ?? (report.status === "empty" ? "No workouts in the last 30 days." : "");
+  workoutReconnect.hidden = !reconnect;
+  workoutList.replaceChildren(...report.items.map(workoutCard));
+}
+
+function workoutCard(item: WorkoutItem): HTMLElement {
+  const card = document.createElement("article");
+  card.className = "workout-card";
+  const top = document.createElement("div");
+  top.className = "workout-top";
+  const sport = document.createElement("strong");
+  sport.textContent = item.pending ? `${item.sport ?? "—"} · Scoring` : (item.sport ?? "—");
+  const when = document.createElement("span");
+  when.textContent = formatLocalWhen(item.start)?.text ?? "—";
+  top.append(sport, when);
+  const metrics = document.createElement("div");
+  metrics.className = "workout-metrics";
+  const rows: [string, string][] = [
+    ["Duration", formatSleepDuration(item.durationMs)],
+    ["Strain", item.strain == null ? "—" : formatStrain(item.strain)],
+    ["Avg HR", item.averageHeartRate == null ? "—" : `${Math.round(item.averageHeartRate)} bpm`],
+    ["Max HR", item.maxHeartRate == null ? "—" : `${Math.round(item.maxHeartRate)} bpm`],
+    ["Calories", item.calories == null ? "—" : formatWhole(item.calories)],
+  ];
+  for (const [label, value] of rows) metrics.append(metricLine(label, value));
+  const zones = document.createElement("div");
+  zones.className = "zone-list";
+  if (item.zones.some((zone) => zone.durationMs != null)) {
+    for (const zone of item.zones) zones.append(metricLine(zone.label, formatSleepDuration(zone.durationMs)));
+  } else {
+    zones.append(metricLine("Zones", "—"));
+  }
+  card.append(top, metrics, zones);
+  return card;
+}
+
+function metricLine(label: string, value: string): HTMLElement {
+  const row = document.createElement("div");
+  row.className = "zone-row";
+  const name = document.createElement("span");
+  name.textContent = label;
+  const strong = document.createElement("strong");
+  strong.textContent = value;
+  row.append(name, strong);
+  return row;
 }
 
 function healthCard(reading: HealthReading): HTMLElement {
@@ -526,7 +822,7 @@ function healthCard(reading: HealthReading): HTMLElement {
 function applyWindowScale(): void {
   const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
   const footer = document.querySelector("footer")?.getBoundingClientRect().height ?? 0;
-  const launch = healthBtn.hidden ? 0 : healthBtn.getBoundingClientRect().height + 8;
+  const launch = detailNav.hidden ? 0 : detailNav.getBoundingClientRect().height + 8;
   const dashboardHeight = window.innerHeight - header - footer - launch;
   document.documentElement.style.setProperty("--ui", windowScale(window.innerWidth, dashboardHeight).toFixed(3));
   const wide = window.innerWidth >= window.screen.availWidth - 16;
@@ -567,7 +863,24 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     void api.refresh();
   });
   settingsBtn.addEventListener("click", () => setSettingsOpen(settings.hidden));
+  trendsBtn.addEventListener("click", () => setView("trends"));
   healthBtn.addEventListener("click", () => setView("health"));
+  workoutsBtn.addEventListener("click", () => setView("workouts"));
+  trendsBack.addEventListener("click", () => setView("dashboard"));
+  workoutsBack.addEventListener("click", () => setView("dashboard"));
+  trend7.addEventListener("click", () => {
+    trendDays = 7;
+    if (latest) renderTrends(latest.trends, latest.trendsNote);
+  });
+  trend30.addEventListener("click", () => {
+    trendDays = 30;
+    if (latest) renderTrends(latest.trends, latest.trendsNote);
+  });
+  workoutReconnect.addEventListener("click", () => {
+    if (!latest || signingIn) return;
+    if (latest.authMode === "own") void signInOwn(api);
+    else void signInHosted(api);
+  });
   bindStrap(api, (reading) => {
     strap = reading;
     if (latest) paintHeart(latest);
@@ -735,7 +1048,7 @@ function bind(api: NonNullable<Window["whoop"]>): void {
   settingsBack.addEventListener("click", () => setView("dashboard"));
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (settings.hidden && healthPanel.hidden && sleepView.hidden) return;
+    if (settings.hidden && healthPanel.hidden && sleepView.hidden && trendsView.hidden && workoutsView.hidden) return;
     setView("dashboard");
   });
   document.addEventListener("contextmenu", (event) => {

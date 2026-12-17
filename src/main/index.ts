@@ -661,7 +661,7 @@ function popoutIdOf(value: unknown): "bpm" | "strain" | "steps" {
 
 function wireIpc(controller: WidgetController): void {
   ipcMain.handle(CHANNELS.getState, () => controller.getState());
-  ipcMain.handle(CHANNELS.refresh, () => controller.refresh());
+  ipcMain.handle(CHANNELS.refresh, () => controller.refresh(true));
   ipcMain.handle(CHANNELS.alwaysOnTop, (_event, value: unknown) => controller.setAlwaysOnTop(value === true));
   ipcMain.handle(CHANNELS.opacity, (_event, value: unknown) =>
     controller.setOpacity(typeof value === "number" ? value : Number(value)),
@@ -829,6 +829,40 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
         return "ok";
       })()
     `);
+    await window.webContents.executeJavaScript(`document.getElementById("trendsBtn")?.click()`);
+    window.setContentSize(380, 680);
+    await delay(200);
+    const trendFit = await window.webContents.executeJavaScript(`
+      (() => {
+        const view = document.getElementById("trendsView");
+        if (!view) return "missing";
+        return view.scrollHeight + " " + view.clientHeight;
+      })()
+    `);
+    console.error("[whoop-widget] trends fit", trendFit);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-trends.png"), (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`
+      (() => {
+        document.getElementById("trendsBack")?.click();
+        document.getElementById("workoutsBtn")?.click();
+        return "ok";
+      })()
+    `);
+    window.setContentSize(400, 860);
+    await delay(200);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-workouts.png"), (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`
+      (() => {
+        document.getElementById("workoutsBack")?.click();
+        document.getElementById("healthBtn")?.click();
+        return "ok";
+      })()
+    `);
+    window.setContentSize(400, 980);
+    await delay(200);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-health.png"), (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`document.getElementById("healthBack")?.click()`);
+    window.setContentSize(380, 680);
     await window.webContents.executeJavaScript(`
       (() => {
         const dashboard = document.getElementById("dashboard");

@@ -1,7 +1,9 @@
 import { DEFAULT_OVERLAY_SHORTCUT, DEFAULT_REFRESH_MINUTES, MAX_OPACITY, MIN_OPACITY, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "./constants";
 import type { AuthMode } from "./hosted";
 import { asNumber, asString, isRecord } from "./parse";
-import type { CachedMetrics, Metrics } from "./types";
+import type { CachedMetrics, Metrics, TrendPoint, WorkoutReport, WorkoutZone } from "./types";
+
+export { historyIsFresh } from "./trends";
 
 export interface PersistedSettings {
   version: 1;
@@ -57,6 +59,14 @@ export interface PersistedSettings {
   sawStepsPopoutHint: boolean;
   sawTrayHint: boolean;
   cache: CachedMetrics | null;
+  /** Parsed 30-day history. Refreshed at most every few hours, not on every dashboard poll. */
+  history: HistoryCache | null;
+}
+
+export interface HistoryCache {
+  updatedAt: string;
+  trends: TrendPoint[];
+  workouts: WorkoutReport;
 }
 
 export function defaultSettings(): PersistedSettings {
@@ -111,6 +121,7 @@ export function defaultSettings(): PersistedSettings {
     sawStepsPopoutHint: false,
     sawTrayHint: false,
     cache: null,
+    history: null,
   };
 }
 
@@ -267,5 +278,71 @@ export function normalizeSettings(input: unknown): PersistedSettings {
     sawStepsPopoutHint: input.sawStepsPopoutHint === true,
     sawTrayHint: input.sawTrayHint === true,
     cache: parseCachedMetrics(input.cache),
+    history: parseHistory(input.history),
+  };
+}
+
+function parseHistory(value: unknown): HistoryCache | null {
+  if (!isRecord(value) || typeof value.updatedAt !== "string" || Number.isNaN(Date.parse(value.updatedAt))) return null;
+  if (!Array.isArray(value.trends) || !isRecord(value.workouts)) return null;
+  const trends = value.trends
+    .map(parseTrendPoint)
+    .filter((point): point is TrendPoint => point != null)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .slice(-45);
+  const workouts = parseWorkoutReport(value.workouts);
+  return { updatedAt: value.updatedAt, trends, workouts };
+}
+
+function parseTrendPoint(value: unknown): TrendPoint | null {
+  if (!isRecord(value) || typeof value.at !== "string" || Number.isNaN(Date.parse(value.at))) return null;
+  return {
+    at: value.at,
+    recovery: nullableNumber(value.recovery),
+    hrvMs: nullableNumber(value.hrvMs),
+    restingHeartRate: nullableNumber(value.restingHeartRate),
+    sleepPerformance: nullableNumber(value.sleepPerformance),
+    sleepHoursMs: nullableNumber(value.sleepHoursMs),
+  };
+}
+
+function parseWorkoutReport(value: Record<string, unknown>): WorkoutReport {
+  const status = value.status === "ready" || value.status === "empty" || value.status === "missing-scope" || value.status === "error" ? value.status : "empty";
+  const items = Array.isArray(value.items) ? value.items.slice(0, 25).flatMap((item) => {
+    const parsed = parseWorkoutItem(item);
+    return parsed ? [parsed] : [];
+  }) : [];
+  return {
+    status,
+    message: asString(value.message),
+    updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : null,
+    items,
+  };
+}
+
+function parseZone(value: unknown): WorkoutZone | null {
+  if (!isRecord(value) || typeof value.label !== "string") return null;
+  const key = value.key;
+  if (key !== "z0" && key !== "z1" && key !== "z2" && key !== "z3" && key !== "z4" && key !== "z5") return null;
+  return { key, label: value.label.slice(0, 20), durationMs: nullableNumber(value.durationMs) };
+}
+
+function parseWorkoutItem(value: unknown): WorkoutReport["items"][number] | null {
+  if (!isRecord(value) || typeof value.id !== "string" || !value.id) return null;
+  const zones = Array.isArray(value.zones) ? value.zones.slice(0, 6).flatMap((zone) => {
+    const parsed = parseZone(zone);
+    return parsed ? [parsed] : [];
+  }) : [];
+  return {
+    id: value.id.slice(0, 80),
+    sport: asString(value.sport),
+    start: asString(value.start),
+    durationMs: nullableNumber(value.durationMs),
+    strain: nullableNumber(value.strain),
+    averageHeartRate: nullableNumber(value.averageHeartRate),
+    maxHeartRate: nullableNumber(value.maxHeartRate),
+    calories: nullableNumber(value.calories),
+    zones,
+    pending: value.pending === true,
   };
 }

@@ -11,6 +11,7 @@ import { present } from "../src/shared/present";
 import { demoDashboard } from "../src/shared/dashboard";
 import { emptyHealth } from "../src/shared/health";
 import { emptySleepDetail } from "../src/shared/sleep-detail";
+import { emptyWorkouts } from "../src/shared/workouts";
 import type { AppState } from "../src/shared/types";
 
 test("existing mini widget settings stay put when pop-outs are added", () => {
@@ -74,6 +75,27 @@ test("settings drop secrets and repair bad values", () => {
   assert.equal(normalizeSettings({ opacity: 240 }).opacity, 100);
   assert.equal(normalizeSettings({ opacity: 55.4 }).opacity, 55);
   assert.deepEqual(normalizeSettings("{"), defaultSettings());
+});
+
+test("saved trend history keeps the newest days", () => {
+  const trends = Array.from({ length: 50 }, (_, index) => ({
+    at: new Date(Date.parse("2026-01-01T00:00:00.000Z") + index * 24 * 60 * 60 * 1000).toISOString(),
+    recovery: index,
+    hrvMs: null,
+    restingHeartRate: null,
+    sleepPerformance: null,
+    sleepHoursMs: null,
+  }));
+  const history = normalizeSettings({
+    history: {
+      updatedAt: "2026-12-17T00:00:00.000Z",
+      trends,
+      workouts: { status: "ready", message: null, updatedAt: "2026-12-17T00:00:00.000Z", items: [] },
+    },
+  }).history;
+  assert.equal(history?.trends.length, 45);
+  assert.equal(history?.trends[0]?.recovery, 5);
+  assert.equal(history?.trends.at(-1)?.recovery, 49);
 });
 
 test("settings file round-trips and survives a corrupt file", () => {
@@ -199,6 +221,9 @@ test("presentation falls back to calories and surfaces connection errors", () =>
     dashboard,
     health: emptyHealth(),
     sleep: emptySleepDetail(),
+    trends: [],
+    trendsNote: null,
+    workouts: emptyWorkouts(),
     heartRateDeviceId: null,
     heartRateDeviceName: null,
     overlayEnabled: false,

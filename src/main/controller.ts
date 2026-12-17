@@ -4,11 +4,13 @@ import { readHostedConfig, type AuthMode, type HostedEndpoint } from "../shared/
 import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
 import { demoHealth, emptyHealth } from "../shared/health";
 import { demoSleepDetail, emptySleepDetail } from "../shared/sleep-detail";
+import { demoTrendPoints, historyIsFresh } from "../shared/trends";
+import { demoWorkouts, emptyWorkouts } from "../shared/workouts";
 import { AuthError, CallbackError, OfflineError, WhoopRequestError } from "../shared/errors";
 import { buildAuthorizeUrl, createOAuthState } from "../shared/oauth";
 import { isRecord } from "../shared/parse";
 import { normalizeShortcut, type PersistedSettings } from "../shared/settings";
-import type { AppState, CachedMetrics, DashboardModel, HealthReport, SleepDetail } from "../shared/types";
+import type { AppState, CachedMetrics, DashboardModel, HealthReport, SleepDetail, TrendPoint, WorkoutReport } from "../shared/types";
 import { appLog } from "./app-log";
 import type { ListenForCallback, MetricsClient, SecretStore } from "./contracts";
 import type { AuthSession } from "./contracts";
@@ -55,6 +57,9 @@ export class WidgetController {
   private dashboard: DashboardModel;
   private health: HealthReport = emptyHealth();
   private sleep: SleepDetail = emptySleepDetail();
+  private trends: TrendPoint[] = [];
+  private trendsNote: string | null = null;
+  private workouts: WorkoutReport = emptyWorkouts();
   private connected = false;
   private hasSecret = false;
   private busy = false;
@@ -74,8 +79,7 @@ export class WidgetController {
     if (this.settings.demoMode || !this.connected) {
       const nowIso = new Date(this.now()).toISOString();
       this.dashboard = demoDashboard(nowIso);
-      this.health = this.settings.demoMode ? demoHealth(nowIso) : emptyHealth();
-      this.sleep = this.settings.demoMode ? demoSleepDetail() : emptySleepDetail();
+      this.applyDemoDetails(nowIso, this.settings.demoMode);
     } else if (this.settings.cache) {
       this.dashboard = toDashboard(this.settings.cache.metrics, {
         source: "cache",
@@ -83,6 +87,7 @@ export class WidgetController {
         errorMessage: null,
         updatedAt: this.settings.cache.updatedAt,
       });
+      this.applyStoredHistory();
     } else {
       this.dashboard = toDashboard(emptyMetrics(), {
         source: "live",
@@ -143,8 +148,8 @@ export class WidgetController {
     this.settings = this.deps.store.save(next);
   }
 
-  refresh(): Promise<AppState> {
-    return this.enqueue(() => this.refreshUnlocked());
+  refresh(forceHistory = false): Promise<AppState> {
+    return this.enqueue(() => this.refreshUnlocked({ forceHistory }));
   }
 
   setHeartRateDevice(id: string | null, name: string | null): AppState {
@@ -434,7 +439,7 @@ export class WidgetController {
       }
       this.connected = true;
       this.settings = this.deps.store.save({ ...this.settings, demoMode: false });
-      await this.refreshUnlocked({ keepBusy: true });
+      await this.refreshUnlocked({ keepBusy: true, forceHistory: true });
       this.connectionError = null;
     } catch (error) {
       if (!exchanged) this.settings = this.deps.store.save({ ...this.settings, authMode: previous });
@@ -448,15 +453,14 @@ export class WidgetController {
   private async disconnectUnlocked(): Promise<void> {
     await this.deps.session.disconnect();
     this.connected = false;
-    this.settings = this.deps.store.save({ ...this.settings, demoMode: true, cache: null });
+    this.settings = this.deps.store.save({ ...this.settings, demoMode: true, cache: null, history: null });
     this.connectionError = null;
     const nowIso = new Date(this.now()).toISOString();
     this.dashboard = demoDashboard(nowIso);
-    this.health = demoHealth(nowIso);
-    this.sleep = demoSleepDetail();
+    this.applyDemoDetails(nowIso, true);
   }
 
-  private async refreshUnlocked(options?: { keepBusy?: boolean }): Promise<void> {
+  private async refreshUnlocked(options?: { keepBusy?: boolean; forceHistory?: boolean }): Promise<void> {
     if (!options?.keepBusy) {
       this.busy = true;
       this.emit();
@@ -465,8 +469,7 @@ export class WidgetController {
       if (this.settings.demoMode) {
         const nowIso = new Date(this.now()).toISOString();
         this.dashboard = demoDashboard(nowIso);
-        this.health = demoHealth(nowIso);
-        this.sleep = demoSleepDetail();
+        this.applyDemoDetails(nowIso, true);
         return;
       }
       if (!this.connected) {
@@ -478,6 +481,9 @@ export class WidgetController {
         });
         this.health = emptyHealth();
         this.sleep = emptySleepDetail();
+        this.trends = [];
+        this.trendsNote = null;
+        this.workouts = { ...emptyWorkouts(), message: "Connect your account in Settings, or turn Demo Mode on." };
         return;
       }
       const metrics = await this.deps.client.loadMetrics();
@@ -504,6 +510,7 @@ export class WidgetController {
           appLog(`health refresh failed ${message}`);
         }
       }
+      await this.refreshHistory(updatedAt, options?.forceHistory === true);
     } catch (error) {
       this.connected = await this.deps.session.hasTokens();
       const offline = error instanceof OfflineError;
@@ -529,11 +536,64 @@ export class WidgetController {
     }
   }
 
+  private applyDemoDetails(nowIso: string, demo: boolean): void {
+    this.health = demo ? demoHealth(nowIso) : emptyHealth();
+    this.sleep = demo ? demoSleepDetail() : emptySleepDetail();
+    this.trends = demo ? demoTrendPoints(nowIso) : [];
+    this.trendsNote = null;
+    this.workouts = demo ? demoWorkouts(nowIso) : emptyWorkouts();
+  }
+
+  private applyStoredHistory(): void {
+    const history = this.settings.history;
+    this.trends = history?.trends ?? [];
+    this.trendsNote = null;
+    this.workouts = history?.workouts ?? emptyWorkouts();
+  }
+
+  private async refreshHistory(updatedAt: string, force: boolean): Promise<void> {
+    const history = this.settings.history;
+    if (!force && history && historyIsFresh(history.updatedAt, this.now())) {
+      this.applyStoredHistory();
+      return;
+    }
+    const loadTrends = this.deps.client.loadTrends;
+    const loadWorkouts = this.deps.client.loadWorkouts;
+    if (!loadTrends && !loadWorkouts) return;
+    try {
+      const [trends, workouts] = await Promise.all([
+        loadTrends ? loadTrends.call(this.deps.client, updatedAt) : Promise.resolve(this.trends),
+        loadWorkouts ? loadWorkouts.call(this.deps.client, updatedAt) : Promise.resolve(this.workouts),
+      ]);
+      this.trends = trends;
+      this.workouts = workouts;
+      this.trendsNote = null;
+      this.settings = this.deps.store.save({
+        ...this.settings,
+        history: { updatedAt, trends, workouts },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "unknown";
+      appLog(`history refresh failed ${message}`);
+      if (history) this.applyStoredHistory();
+      this.trendsNote = message.includes("rate limit")
+        ? history
+          ? "WHOOP rate limit reached. Showing saved history."
+          : "WHOOP rate limit reached. Try again in a few minutes."
+        : history
+          ? "Couldn't refresh history. Showing the saved days."
+          : "Couldn't load history from WHOOP.";
+    }
+  }
+
   private snapshot(): AppState {
     return {
       dashboard: this.dashboard,
       health: this.health,
       sleep: this.sleep,
+      trends: this.trends,
+      trendsNote: this.trendsNote,
+      workouts: this.workouts,
       alwaysOnTop: this.settings.alwaysOnTop,
       aboveFullscreen: this.settings.aboveFullscreen,
       showOnScreensaver: this.settings.showOnScreensaver,
