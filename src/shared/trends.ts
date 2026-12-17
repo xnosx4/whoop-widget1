@@ -139,13 +139,16 @@ export function placeTrendTip(input: {
   tipHeight: number;
   viewLeft: number;
   viewRight: number;
+  cardLeft: number;
+  cardRight: number;
   headerBottom: number;
   datesTop: number;
   margin?: number;
 }): { left: number; top: number; beside: boolean } {
   const margin = input.margin ?? 6;
-  const minLeft = input.viewLeft + margin;
-  const maxLeft = Math.max(minLeft, input.viewRight - margin - input.tipWidth);
+  const minLeft = Math.max(input.viewLeft, input.cardLeft) + margin;
+  const maxRight = Math.min(input.viewRight, input.cardRight) - margin;
+  const maxLeft = Math.max(minLeft, maxRight - input.tipWidth);
   const clampLeft = (value: number) => Math.min(Math.max(value, minLeft), maxLeft);
   const aboveTop = input.spotTop - margin - input.tipHeight;
   const clearsHeader = aboveTop >= input.headerBottom + margin;
@@ -154,7 +157,7 @@ export function placeTrendTip(input: {
     return { left: clampLeft(input.spotCenter - input.tipWidth / 2), top: aboveTop, beside: false };
   }
   const roomLeft = input.spotLeft - margin - input.tipWidth - minLeft;
-  const roomRight = (input.viewRight - margin) - (input.spotRight + margin + input.tipWidth);
+  const roomRight = maxRight - (input.spotRight + margin + input.tipWidth);
   const left = roomLeft >= roomRight
     ? clampLeft(input.spotLeft - margin - input.tipWidth)
     : clampLeft(input.spotRight + margin);

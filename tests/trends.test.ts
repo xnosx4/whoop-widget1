@@ -104,24 +104,27 @@ test("a trend curve breaks on a missing day and does not overshoot", () => {
   for (const sample of climb) assert.ok(sample >= 1 - 1e-9 && sample <= 8 + 1e-9, String(sample));
 });
 
-test("a trend tooltip stays inside the view and does not cover the date labels", () => {
+test("a trend tooltip stays inside its card and does not cover the date labels", () => {
   const shared = {
     tipWidth: 120,
     tipHeight: 32,
     viewLeft: 0,
-    viewRight: 320,
+    viewRight: 480,
+    cardLeft: 19,
+    cardRight: 200,
     headerBottom: 24,
     datesTop: 180,
   };
-  const end = placeTrendTip({ ...shared, spotCenter: 300, spotLeft: 292, spotRight: 308, spotTop: 80, spotBottom: 92 });
-  assert.equal(end.left + 120, 320 - 6);
-  assert.equal(end.beside, false);
-  assert.ok(end.top + 32 <= 180 - 6);
-  const start = placeTrendTip({ ...shared, spotCenter: 12, spotLeft: 4, spotRight: 20, spotTop: 80, spotBottom: 92 });
-  assert.equal(start.left, 6);
-  const beside = placeTrendTip({ ...shared, spotCenter: 160, spotLeft: 152, spotRight: 168, spotTop: 30, spotBottom: 42 });
+  const start = placeTrendTip({ ...shared, spotCenter: 30, spotLeft: 22, spotRight: 38, spotTop: 80, spotBottom: 92 });
+  assert.equal(start.left, 19 + 6);
+  assert.equal(start.beside, false);
+  assert.ok(start.top + 32 <= 180 - 6);
+  const end = placeTrendTip({ ...shared, spotCenter: 190, spotLeft: 182, spotRight: 198, spotTop: 80, spotBottom: 92 });
+  assert.equal(end.left + 120, 200 - 6);
+  const beside = placeTrendTip({ ...shared, spotCenter: 110, spotLeft: 102, spotRight: 118, spotTop: 30, spotBottom: 42 });
   assert.equal(beside.beside, true);
   assert.ok(beside.top + 32 <= 180 - 6);
+  assert.ok(beside.left >= 19 + 6);
 });
 
 test("history pages follow one next token and stop once the page is old", () => {

@@ -658,10 +658,14 @@ function trendCard(
   dates.append(start, end);
   for (const dot of draw.dots) {
     const visible = showEveryDot || dot.latest;
+    const edge = dot.x <= TREND_INSET + 0.2 || dot.x >= TREND_VIEW.width - TREND_INSET - 0.2;
+    const radius = edge ? 5.6 : 3.2;
     const hit = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    hit.setAttribute("cx", dot.x.toFixed(2));
+    const minX = radius + 0.3;
+    const maxX = TREND_VIEW.width - radius - 0.3;
+    hit.setAttribute("cx", Math.min(maxX, Math.max(minX, dot.x)).toFixed(2));
     hit.setAttribute("cy", dot.y.toFixed(2));
-    hit.setAttribute("r", "3.2");
+    hit.setAttribute("r", radius.toFixed(1));
     hit.setAttribute("fill", "transparent");
     hit.setAttribute("pointer-events", "all");
     hit.style.cursor = "pointer";
@@ -685,6 +689,8 @@ function trendCard(
         tipHeight: tip.offsetHeight,
         viewLeft: view.left,
         viewRight: view.right,
+        cardLeft: card.getBoundingClientRect().left,
+        cardRight: card.getBoundingClientRect().right,
         headerBottom: head.getBoundingClientRect().bottom,
         datesTop: dates.getBoundingClientRect().top,
       });
