@@ -454,14 +454,6 @@ button.gauge-button:focus-visible { outline: 2px solid var(--zone); outline-offs
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.tile-hint {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  line-height: 1.2;
-}
 
 body[data-layout="compact"] #dashboard {
   justify-content: center;
@@ -480,7 +472,6 @@ body[data-layout="compact"] .tile-icon { display: none; }
 body[data-layout="compact"] .tile .label { letter-spacing: 0.06em; font-size: 8px; }
 body[data-layout="compact"] .tile-value { margin-top: 5px; font-size: 15px; }
 body[data-layout="compact"] .tile-value small { margin-left: 2px; font-size: 8px; }
-body[data-layout="compact"] .tile-hint { margin-top: 3px; font-size: 8px; }
 
 #settings {
   display: flex;

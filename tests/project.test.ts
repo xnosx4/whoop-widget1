@@ -38,6 +38,16 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(html, /Steps pop-out/);
   assert.match(html, /id="stepsTile"/);
   assert.match(html, /since waking/);
+  const stepsPop = fs.readFileSync(path.join(root, "src/renderer/steps-popout.html"), "utf8");
+  const strainPop = fs.readFileSync(path.join(root, "src/renderer/strain-popout.html"), "utf8");
+  assert.match(stepsPop, /class="strain-layout"/);
+  assert.match(stepsPop, /class="disc"/);
+  assert.match(stepsPop, /class="label"/);
+  assert.match(stepsPop, /title="since waking"/);
+  assert.doesNotMatch(stepsPop, /steps-hint/);
+  assert.match(strainPop, /class="card"/);
+  assert.match(fs.readFileSync(path.join(root, "src/renderer/popout.css"), "utf8"), /\.card\s*\{[^}]*width:\s*112px/s);
+  assert.match(fs.readFileSync(path.join(root, "src/renderer/popout.css"), "utf8"), /\.card\s*\{[^}]*height:\s*112px/s);
   assert.match(html, /CommandOrControl\+Shift\+H/);
   assert.match(html, /data-edge="se"/);
   const mainIndex = fs.readFileSync(path.join(root, "src/main/index.ts"), "utf8");
