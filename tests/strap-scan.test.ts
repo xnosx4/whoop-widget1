@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decideScan, pickSavedStrap, reconnectDelayMs, shouldRescan } from "../src/shared/strap-scan";
+import { QUIET_STRAP_SCAN, runQuietStrapScan } from "../src/main/gesture-scan";
 import { createBluetoothChooser } from "../src/main/bluetooth-chooser";
 
 test("a saved strap is chosen by id, then by name", () => {
@@ -89,6 +90,18 @@ test("the chooser keeps listening until the saved strap appears, then answers on
   assert.equal(logs.some((line) => line.includes("stable")), false);
 });
 
+test("a quiet scan is started with a user gesture before the chooser runs", async () => {
+  const logs: string[] = [];
+  let code = "";
+  let gesture: boolean | undefined;
+  await runQuietStrapScan(async (next, userGesture) => {
+    code = next;
+    gesture = userGesture;
+  }, (message) => logs.push(message));
+  assert.equal(code, QUIET_STRAP_SCAN);
+  assert.equal(gesture, true);
+  assert.deepEqual(logs, ["ble gesture scan start"]);
+});
 test("a quiet scan with no strap cancels once so the page can retry", () => {
   let cancelled = 0;
   const updates: string[] = [];

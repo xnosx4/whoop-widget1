@@ -36,6 +36,7 @@ export const CHANNELS = {
   bluetoothChoose: "bluetooth:choose",
   bluetoothCancel: "bluetooth:cancel",
   bluetoothMode: "bluetooth:mode",
+  bluetoothGesture: "bluetooth:gesture",
   bleLog: "ble:log",
   copyText: "clipboard:write",
   stateEvent: "state:updated",

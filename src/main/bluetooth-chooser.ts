@@ -94,6 +94,7 @@ export function createBluetoothChooser(options: {
     onDevices(devices, nextCallback) {
       callback = nextCallback;
       latest = normalizeStraps(devices);
+      options.log(`ble chooser ${latest.length}`);
       for (const device of latest) {
         if (announced.has(device.name)) continue;
         announced.add(device.name);

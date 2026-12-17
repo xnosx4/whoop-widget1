@@ -43,6 +43,7 @@ const api: WhoopBridge = {
   chooseBluetoothDevice: (id) => ipcRenderer.send(CHANNELS.bluetoothChoose, id),
   cancelBluetooth: () => ipcRenderer.send(CHANNELS.bluetoothCancel),
   setBluetoothQuiet: (quiet) => ipcRenderer.sendSync(CHANNELS.bluetoothMode, quiet),
+  requestGestureScan: () => ipcRenderer.invoke(CHANNELS.bluetoothGesture) as Promise<void>,
   logBle: (message) => ipcRenderer.send(CHANNELS.bleLog, message),
   onBluetoothDevices: (listener) => subscribe<BluetoothScanUpdate>(CHANNELS.bluetoothDevices, listener),
   copyText: (value) => ipcRenderer.invoke(CHANNELS.copyText, value) as Promise<void>,

@@ -96,6 +96,8 @@ export interface WhoopBridge {
   cancelBluetooth(): void;
   /** Quiet scans retry a saved strap without leaving the picker open. */
   setBluetoothQuiet(quiet: boolean): void;
+  /** Main process runs the quiet scan with a user gesture so startup is allowed to call requestDevice. */
+  requestGestureScan(): Promise<void>;
   logBle(message: string): void;
   onBluetoothDevices(listener: (update: BluetoothScanUpdate) => void): () => void;
   copyText(value: string): Promise<void>;

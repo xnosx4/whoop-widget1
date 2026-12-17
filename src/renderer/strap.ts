@@ -34,7 +34,7 @@ interface StrapDevice {
 
 interface BluetoothApi {
   requestDevice(options: { filters: { services: string[] }[] }): Promise<StrapDevice>;
-  getDevices(): Promise<StrapDevice[]>;
+  getDevices?: () => Promise<StrapDevice[]>;
 }
 
 const watched = new WeakSet<object>();
@@ -52,6 +52,7 @@ let bridge: WhoopBridge | null = null;
 export function bindStrap(api: WhoopBridge, onReading: (reading: StrapReading) => void): void {
   report = onReading;
   bridge = api;
+  installGestureHook();
   document.getElementById("strapCancel")?.addEventListener("click", () => {
     userCancelled = true;
   });
@@ -78,6 +79,24 @@ export async function reconnectSaved(id: string | null, name: string | null = nu
     return;
   }
   log(`reconnect ${savedName || "saved strap"}`);
+  const granted = await grantedDevice(bluetooth);
+  if (granted) {
+    try {
+      await attach(granted);
+      attempt = 0;
+      return;
+    } catch {
+      log("gatt failed");
+    }
+  }
+  await scanForStrap(true);
+}
+
+async function grantedDevice(bluetooth: BluetoothApi): Promise<StrapDevice | null> {
+  if (typeof bluetooth.getDevices !== "function") {
+    log("granted devices unavailable");
+    return null;
+  }
   try {
     const devices = await bluetooth.getDevices();
     const match = pickSavedStrap(
@@ -85,17 +104,13 @@ export async function reconnectSaved(id: string | null, name: string | null = nu
       savedId,
       savedName,
     );
-    const device = match ? devices.find((item) => item.id === match.id) : undefined;
-    if (device) {
-      await attach(device);
-      attempt = 0;
-      return;
-    }
-    log("no granted device, scanning");
+    const device = match ? devices.find((item) => item.id === match.id) ?? null : null;
+    if (!device) log("no granted device, scanning");
+    return device;
   } catch {
-    log("granted device failed, scanning");
+    log("granted devices unavailable");
+    return null;
   }
-  await scanForStrap(true);
 }
 
 async function connect(api: WhoopBridge): Promise<void> {
@@ -106,50 +121,93 @@ async function connect(api: WhoopBridge): Promise<void> {
 
 async function scanForStrap(quiet: boolean, api: WhoopBridge | null = bridge): Promise<void> {
   const bluetooth = bluetoothApi();
-  if (!bluetooth || !api) {
+  if (!api || (!quiet && !bluetooth)) {
     report(idle("Bluetooth isn't available on this PC."));
     return;
   }
   stopped = false;
-  attempt = 0;
   userCancelled = false;
-  if (!quiet) showSearching();
-  if (quiet) report(idle("Looking for your strap…"));
+  if (!quiet) {
+    if (!bluetooth) return;
+    showSearching();
+    try {
+      api.setBluetoothQuiet(false);
+    } catch {
+      log("couldn't mark the scan");
+    }
+    try {
+      const device = await bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }] });
+      await remember(device, api);
+    } catch (error) {
+      handleScanError(error, false);
+    }
+    return;
+  }
+  report(idle("Looking for your strap…"));
   try {
-    api.setBluetoothQuiet(quiet);
+    await api.requestGestureScan();
   } catch {
-    log("couldn't mark the scan");
+    log("gesture scan failed");
+    scheduleScan(reconnectDelayMs(attempt));
+    attempt += 1;
   }
-  try {
-    const device = await bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }] });
-    await attach(device);
-    savedId = device.id;
-    savedName = device.name || savedName || "Strap";
-    await api.saveHeartRateDevice(device.id, savedName);
-    attempt = 0;
-  } catch (error) {
-    if (stopped || userCancelled) {
-      userCancelled = false;
-      if (!quiet) report(idle(null));
-      return;
+}
+
+function installGestureHook(): void {
+  const page = window as Window & { __strapRequestDevice?: () => Promise<unknown> };
+  page.__strapRequestDevice = () => {
+    const bluetooth = bluetoothApi();
+    if (!bluetooth) {
+      log("requestDevice unavailable");
+      return Promise.resolve();
     }
-    log(`scan failed ${error instanceof DOMException ? error.name : "error"}`);
-    if (quiet && (savedId || savedName)) {
-      const wait = reconnectDelayMs(attempt);
-      attempt += 1;
-      report(idle("Strap not seen yet. Trying again."));
-      scheduleScan(wait);
-      return;
+    try {
+      return bluetooth
+        .requestDevice({ filters: [{ services: ["heart_rate"] }] })
+        .then(async (device) => {
+          if (!bridge) return;
+          await remember(device, bridge);
+        })
+        .catch((error: unknown) => {
+          handleScanError(error, true);
+        });
+    } catch (error) {
+      handleScanError(error, true);
+      return Promise.resolve();
     }
-    const name = error instanceof DOMException ? error.name : "";
-    report(
-      idle(
-        name === "NotFoundError"
-          ? "No Bluetooth adapter was found, or Heart Rate Broadcast is off."
-          : "Couldn't connect to the strap. Turn on Heart Rate Broadcast in the WHOOP app.",
-      ),
-    );
+  };
+}
+
+async function remember(device: StrapDevice, api: WhoopBridge): Promise<void> {
+  await attach(device);
+  savedId = device.id;
+  savedName = device.name || savedName || "Strap";
+  await api.saveHeartRateDevice(device.id, savedName);
+  attempt = 0;
+}
+
+function handleScanError(error: unknown, quiet: boolean): void {
+  if (stopped || userCancelled) {
+    userCancelled = false;
+    if (!quiet) report(idle(null));
+    return;
   }
+  const name = error instanceof DOMException ? error.name : "error";
+  log(`scan failed ${name}`);
+  if (quiet && (savedId || savedName)) {
+    const wait = reconnectDelayMs(attempt);
+    attempt += 1;
+    report(idle("Strap not seen yet. Trying again."));
+    scheduleScan(wait);
+    return;
+  }
+  report(
+    idle(
+      name === "NotFoundError"
+        ? "No Bluetooth adapter was found, or Heart Rate Broadcast is off."
+        : "Couldn't connect to the strap. Turn on Heart Rate Broadcast in the WHOOP app.",
+    ),
+  );
 }
 
 function forget(api: WhoopBridge): void {
@@ -183,7 +241,7 @@ async function attach(device: StrapDevice): Promise<void> {
       schedule(device, 0);
     });
   }
-  log(`gatt connect ${device.name || savedName || "strap"}`);
+  log(`gatt connected ${device.name || savedName || "strap"}`);
   const server = await device.gatt.connect();
   const service = await server.getPrimaryService("heart_rate");
   const characteristic = await service.getCharacteristic("heart_rate_measurement");
