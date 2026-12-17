@@ -228,9 +228,9 @@ function render(state: AppState): void {
   renderHealth(state.health);
   renderSleep(state.sleep);
   paintHeart(state);
-  if (!triedReconnect && !state.demoMode && state.heartRateDeviceId) {
+  if (!triedReconnect && !state.demoMode && (state.heartRateDeviceId || state.heartRateDeviceName)) {
     triedReconnect = true;
-    void reconnectSaved(state.heartRateDeviceId);
+    void reconnectSaved(state.heartRateDeviceId, state.heartRateDeviceName);
   }
 
   if (document.activeElement !== clientId) clientId.value = state.clientId;
@@ -572,17 +572,24 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     strap = reading;
     if (latest) paintHeart(latest);
   });
-  api.onBluetoothDevices((devices) => {
+  api.onBluetoothDevices((update) => {
+    if (update.status === "selected" || (update.quiet && (update.status === "searching" || update.status === "none"))) {
+      strapPicker.hidden = true;
+      return;
+    }
     strapPicker.hidden = false;
     strapList.replaceChildren();
-    if (devices.length === 0) {
+    if (update.devices.length === 0) {
       const empty = document.createElement("p");
       empty.className = "hint";
-      empty.textContent = "Looking for a strap…";
+      empty.textContent =
+        update.status === "none"
+          ? "No strap found yet. Turn on Heart Rate Broadcast and keep it nearby."
+          : "Looking for a strap…";
       strapList.append(empty);
       return;
     }
-    for (const device of devices) {
+    for (const device of update.devices) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "strap-choice";

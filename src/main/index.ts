@@ -17,6 +17,7 @@ import type { AppState } from "../shared/types";
 import { isResizeEdge, resizeBounds, restoreWindowRect, type Rect, type ResizeEdge } from "../shared/window-placement";
 import type { ResizeGesture } from "../shared/bridge";
 import { startAppLog, appLog } from "./app-log";
+import { createBluetoothChooser, type BluetoothChooser } from "./bluetooth-chooser";
 import { bpmOverlayWindow, createBpmOverlay, registerOverlayShortcut, syncBpmOverlay, unregisterOverlayShortcut } from "./bpm-overlay";
 import { createPopouts, popoutWindow, syncPopouts } from "./popouts";
 import { listenForCallback } from "./callback-server";
@@ -227,9 +228,30 @@ async function start(): Promise<void> {
     }
   };
   controller.onChange = (state) => publish(state, controller);
-  electronSession.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+  electronSession.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
+    if (String(permission).toLowerCase().includes("bluetooth")) appLog("ble permission check");
+    return true;
+  });
+  electronSession.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    if (String(permission).toLowerCase().includes("bluetooth")) appLog("ble permission request");
     callback(true);
   });
+  electronSession.defaultSession.setDevicePermissionHandler((details) => {
+    const kind = String(details.deviceType);
+    if (kind === "bluetooth") {
+      appLog("ble device permission");
+      return true;
+    }
+    return false;
+  });
+  try {
+    electronSession.defaultSession.setBluetoothPairingHandler((details, callback) => {
+      appLog(`ble pairing ${details.pairingKind}`);
+      callback({ confirmed: details.pairingKind === "confirm" });
+    });
+  } catch {
+    appLog("ble pairing handler unavailable");
+  }
   createWindow(controller);
   widgetController = controller;
   const floatingHost = {
@@ -240,7 +262,7 @@ async function start(): Promise<void> {
   };
   createBpmOverlay(floatingHost);
   createPopouts(floatingHost);
-  attachBluetoothPicker();
+  attachBluetoothPicker(controller);
   createTray(controller);
   publish(controller.getState(), controller);
   wireIpc(controller);
@@ -580,31 +602,34 @@ function quitApp(): void {
   app.quit();
 }
 
-let bluetoothCallback: ((deviceId: string) => void) | null = null;
+let bluetoothChooser: BluetoothChooser | null = null;
 
-function attachBluetoothPicker(): void {
+function attachBluetoothPicker(controller: WidgetController): void {
   if (!win) return;
+  bluetoothChooser = createBluetoothChooser({
+    log: appLog,
+    saved: () => {
+      const settings = controller.getSettings();
+      return { id: settings.heartRateDeviceId, name: settings.heartRateDeviceName };
+    },
+    publish: (update) => {
+      if (!win || win.isDestroyed()) return;
+      win.webContents.send(CHANNELS.bluetoothDevices, update);
+    },
+    schedule: (run, ms) => {
+      const timerId = setTimeout(run, ms);
+      return { cancel: () => clearTimeout(timerId) };
+    },
+  });
   win.webContents.on("select-bluetooth-device", (event, devices, callback) => {
     event.preventDefault();
-    bluetoothCallback = callback;
-    const list = devices.map((device) => ({
-      id: device.deviceId,
-      name: device.deviceName || "Unknown strap",
-    }));
-    win?.webContents.send(CHANNELS.bluetoothDevices, list);
+    bluetoothChooser?.onDevices(devices, callback);
   });
 }
 
-function chooseBluetooth(id: string): void {
-  const callback = bluetoothCallback;
-  bluetoothCallback = null;
-  callback?.(id);
-}
-
-function cancelBluetooth(): void {
-  const callback = bluetoothCallback;
-  bluetoothCallback = null;
-  callback?.("");
+function popoutIdOf(value: unknown): "bpm" | "strain" | "steps" {
+  if (value === "strain" || value === "steps") return value;
+  return "bpm";
 }
 
 function wireIpc(controller: WidgetController): void {
@@ -663,17 +688,17 @@ function wireIpc(controller: WidgetController): void {
   ipcMain.handle(CHANNELS.popoutEnabled, (_event, value: unknown) => {
     if (quitting) return controller.getState();
     const record = isRecord(value) ? value : {};
-    const id = record.id === "strain" ? "strain" : "bpm";
+    const id = popoutIdOf(record.id);
     return controller.setPopoutEnabled(id, record.value === true);
   });
   ipcMain.handle(CHANNELS.popoutOpacity, (_event, value: unknown) => {
     const record = isRecord(value) ? value : {};
-    const id = record.id === "strain" ? "strain" : "bpm";
+    const id = popoutIdOf(record.id);
     return controller.setPopoutOpacity(id, typeof record.percent === "number" ? record.percent : Number(record.percent));
   });
   ipcMain.handle(CHANNELS.popoutPinned, (_event, value: unknown) => {
     const record = isRecord(value) ? value : {};
-    const id = record.id === "strain" ? "strain" : "bpm";
+    const id = popoutIdOf(record.id);
     return controller.setPopoutPinned(id, record.value === true);
   });
   ipcMain.handle(CHANNELS.overlayShortcut, (_event, value: unknown) => {
@@ -684,9 +709,17 @@ function wireIpc(controller: WidgetController): void {
     return { ok: true, message: null, state: controller.setOverlayShortcut(shortcut) };
   });
   ipcMain.on(CHANNELS.bluetoothChoose, (_event, id: unknown) => {
-    if (typeof id === "string") chooseBluetooth(id);
+    if (typeof id === "string") bluetoothChooser?.choose(id);
   });
-  ipcMain.on(CHANNELS.bluetoothCancel, () => cancelBluetooth());
+  ipcMain.on(CHANNELS.bluetoothCancel, () => bluetoothChooser?.cancel());
+  ipcMain.on(CHANNELS.bluetoothMode, (_event, quiet: unknown) => {
+    bluetoothChooser?.setQuiet(quiet === true);
+  });
+  ipcMain.on(CHANNELS.bleLog, (_event, message: unknown) => {
+    if (typeof message !== "string") return;
+    const text = message.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
+    if (text) appLog(`ble ${text}`);
+  });
   ipcMain.handle(CHANNELS.copyText, (_event, value: unknown) => {
     if (typeof value === "string") clipboard.writeText(value.slice(0, 500));
   });

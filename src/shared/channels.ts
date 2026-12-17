@@ -35,6 +35,8 @@ export const CHANNELS = {
   bluetoothDevices: "bluetooth:devices",
   bluetoothChoose: "bluetooth:choose",
   bluetoothCancel: "bluetooth:cancel",
+  bluetoothMode: "bluetooth:mode",
+  bleLog: "ble:log",
   copyText: "clipboard:write",
   stateEvent: "state:updated",
   openSettingsEvent: "ui:open-settings",

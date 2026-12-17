@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { CHANNELS } from "../shared/channels";
-import type { BluetoothChoice, WhoopBridge } from "../shared/bridge";
+import type { BluetoothScanUpdate, WhoopBridge } from "../shared/bridge";
 import type { AppState } from "../shared/types";
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
@@ -42,7 +42,9 @@ const api: WhoopBridge = {
   setPopoutPinned: (id, value) => ipcRenderer.invoke(CHANNELS.popoutPinned, { id, value }) as Promise<AppState>,
   chooseBluetoothDevice: (id) => ipcRenderer.send(CHANNELS.bluetoothChoose, id),
   cancelBluetooth: () => ipcRenderer.send(CHANNELS.bluetoothCancel),
-  onBluetoothDevices: (listener) => subscribe<BluetoothChoice[]>(CHANNELS.bluetoothDevices, listener),
+  setBluetoothQuiet: (quiet) => ipcRenderer.sendSync(CHANNELS.bluetoothMode, quiet),
+  logBle: (message) => ipcRenderer.send(CHANNELS.bleLog, message),
+  onBluetoothDevices: (listener) => subscribe<BluetoothScanUpdate>(CHANNELS.bluetoothDevices, listener),
   copyText: (value) => ipcRenderer.invoke(CHANNELS.copyText, value) as Promise<void>,
   onState: (listener) => subscribe<AppState>(CHANNELS.stateEvent, listener),
   onOpenSettings: (listener) => subscribe<unknown>(CHANNELS.openSettingsEvent, () => listener()),

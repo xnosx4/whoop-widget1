@@ -51,6 +51,13 @@ export interface BluetoothChoice {
   name: string;
 }
 
+export interface BluetoothScanUpdate {
+  devices: BluetoothChoice[];
+  /** searching: still listening. list: show the devices. none: nothing advertised yet. selected: the scan was answered. */
+  status: "searching" | "list" | "none" | "selected";
+  quiet: boolean;
+}
+
 export interface OverlayBridge {
   onState(listener: (state: OverlayModel) => void): () => void;
   setOpacity(percent: number): void;
@@ -87,7 +94,10 @@ export interface WhoopBridge {
   setPopoutPinned(id: PopoutId, value: boolean): Promise<AppState>;
   chooseBluetoothDevice(id: string): void;
   cancelBluetooth(): void;
-  onBluetoothDevices(listener: (devices: BluetoothChoice[]) => void): () => void;
+  /** Quiet scans retry a saved strap without leaving the picker open. */
+  setBluetoothQuiet(quiet: boolean): void;
+  logBle(message: string): void;
+  onBluetoothDevices(listener: (update: BluetoothScanUpdate) => void): () => void;
   copyText(value: string): Promise<void>;
   onState(listener: (state: AppState) => void): () => void;
   onOpenSettings(listener: () => void): () => void;
