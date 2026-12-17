@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TREND_INSET, TREND_VIEW, buildTrendPoints, chartModel, historyIsFresh, monotoneSamples, trendDraw, withinDays } from "../src/shared/trends";
+import { TREND_INSET, TREND_VIEW, buildTrendPoints, chartModel, historyIsFresh, monotoneSamples, placeTrendTip, trendDraw, withinDays } from "../src/shared/trends";
 import { nextPagePath, pageOlderThan } from "../src/shared/whoop-pages";
 
 test("a missing recovery or sleep score stays null and is not drawn as zero", () => {
@@ -102,6 +102,47 @@ test("a trend curve breaks on a missing day and does not overshoot", () => {
   for (const sample of wave) assert.ok(sample >= -1e-9 && sample <= 10 + 1e-9, String(sample));
   const climb = monotoneSamples([1, 2, 3, 8]);
   for (const sample of climb) assert.ok(sample >= 1 - 1e-9 && sample <= 8 + 1e-9, String(sample));
+});
+
+test("a trend tooltip stays inside the card at either end and drops below when the top is tight", () => {
+  const end = placeTrendTip({
+    spotCenter: 300,
+    spotTop: 80,
+    spotBottom: 92,
+    tipWidth: 120,
+    tipHeight: 32,
+    boxLeft: 0,
+    boxRight: 320,
+    boxTop: 0,
+    boxBottom: 200,
+  });
+  assert.equal(end.left + 120, 320 - 6);
+  assert.equal(end.below, false);
+  const start = placeTrendTip({
+    spotCenter: 12,
+    spotTop: 40,
+    spotBottom: 52,
+    tipWidth: 120,
+    tipHeight: 32,
+    boxLeft: 0,
+    boxRight: 320,
+    boxTop: 0,
+    boxBottom: 200,
+  });
+  assert.equal(start.left, 6);
+  const flipped = placeTrendTip({
+    spotCenter: 160,
+    spotTop: 8,
+    spotBottom: 20,
+    tipWidth: 80,
+    tipHeight: 32,
+    boxLeft: 0,
+    boxRight: 320,
+    boxTop: 0,
+    boxBottom: 200,
+  });
+  assert.equal(flipped.below, true);
+  assert.equal(flipped.top, 20 + 6);
 });
 
 test("history pages follow one next token and stop once the page is old", () => {

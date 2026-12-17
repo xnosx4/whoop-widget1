@@ -4,7 +4,7 @@ import { rangeMarker } from "../shared/health";
 import { heartRateZone, isLiveBeat } from "../shared/heart-rate";
 import { present } from "../shared/present";
 import { recoveryZone } from "../shared/recovery";
-import { TREND_INSET, TREND_VIEW, trendDraw, withinDays, type TrendSample } from "../shared/trends";
+import { TREND_INSET, TREND_VIEW, placeTrendTip, trendDraw, withinDays, type TrendSample } from "../shared/trends";
 import type { AppState, HealthDay, HealthReading, HealthReport, SleepDetail, TrendPoint, WorkoutItem, WorkoutReport } from "../shared/types";
 import { isResizeEdge, windowScale } from "../shared/window-placement";
 import { bindStrap, reconnectSaved, type StrapReading } from "./strap";
@@ -586,7 +586,7 @@ function trendCard(
   plot.className = "trend-plot";
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", `0 0 ${TREND_VIEW.width} ${TREND_VIEW.height}`);
-  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  svg.setAttribute("preserveAspectRatio", "xMidYMax meet");
   svg.setAttribute("role", "img");
   const low = draw.min == null ? "—" : spec.text(draw.min);
   const high = draw.max == null ? "—" : spec.text(draw.max);
@@ -653,14 +653,30 @@ function trendCard(
     hit.setAttribute("fill", "transparent");
     hit.setAttribute("pointer-events", "all");
     hit.style.cursor = "pointer";
-    const label = `${formatMonthDay(dot.at)} · ${spec.text(dot.value)} · low ${low} · high ${high}`;
     const show = () => {
-      tip.textContent = label;
+      tip.replaceChildren();
+      const valueLine = document.createElement("div");
+      valueLine.textContent = `${formatMonthDay(dot.at)} · ${spec.text(dot.value)}`;
+      const rangeLine = document.createElement("div");
+      rangeLine.textContent = `low ${low} · high ${high}`;
+      tip.append(valueLine, rangeLine);
       tip.hidden = false;
       const spot = hit.getBoundingClientRect();
       const host = card.getBoundingClientRect();
-      tip.style.left = `${spot.left - host.left + spot.width / 2}px`;
-      tip.style.top = `${spot.top - host.top}px`;
+      const view = trendsView.getBoundingClientRect();
+      const placed = placeTrendTip({
+        spotCenter: spot.left + spot.width / 2,
+        spotTop: spot.top,
+        spotBottom: spot.bottom,
+        tipWidth: tip.offsetWidth,
+        tipHeight: tip.offsetHeight,
+        boxLeft: Math.max(host.left, view.left),
+        boxRight: Math.min(host.right, view.right),
+        boxTop: Math.max(host.top, view.top),
+        boxBottom: Math.min(host.bottom, view.bottom),
+      });
+      tip.style.left = `${placed.left - host.left}px`;
+      tip.style.top = `${placed.top - host.top}px`;
     };
     hit.addEventListener("pointerenter", show);
     hit.addEventListener("pointerdown", show);

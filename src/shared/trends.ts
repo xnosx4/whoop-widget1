@@ -125,6 +125,35 @@ export const TREND_VIEW = { width: 100, height: 32 };
 /** Keeps the first and last dots, including their stroke, inside the plot. */
 export const TREND_INSET = 3.6;
 
+/** Keeps a tooltip inside the plot's box. Coordinates share one space (the card or the view). */
+export function placeTrendTip(input: {
+  spotCenter: number;
+  spotTop: number;
+  spotBottom: number;
+  tipWidth: number;
+  tipHeight: number;
+  boxLeft: number;
+  boxRight: number;
+  boxTop: number;
+  boxBottom: number;
+  margin?: number;
+}): { left: number; top: number; below: boolean } {
+  const margin = input.margin ?? 6;
+  const minLeft = input.boxLeft + margin;
+  const maxLeft = input.boxRight - margin - input.tipWidth;
+  const centered = input.spotCenter - input.tipWidth / 2;
+  const left = maxLeft < minLeft ? minLeft : Math.min(Math.max(centered, minLeft), maxLeft);
+  let top = input.spotTop - input.tipHeight - margin;
+  let below = false;
+  if (top < input.boxTop + margin) {
+    top = input.spotBottom + margin;
+    below = true;
+    const floor = input.boxBottom - margin - input.tipHeight;
+    if (top > floor) top = Math.max(input.boxTop + margin, floor);
+  }
+  return { left, top, below };
+}
+
 export interface TrendSample {
   at: string;
   value: number | null;
