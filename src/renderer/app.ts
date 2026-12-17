@@ -527,6 +527,7 @@ const RECOVERY_COLORS: Record<string, string> = {
 let trendPaint = 0;
 
 function renderTrends(points: TrendPoint[], note: string | null): void {
+  trendsView.querySelectorAll(".trend-tip").forEach((node) => node.remove());
   trendsNote.hidden = !note;
   trendsNote.textContent = note ?? "";
   trend7.setAttribute("aria-pressed", trendDays === 7 ? "true" : "false");
@@ -586,7 +587,7 @@ function trendCard(
   plot.className = "trend-plot";
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", `0 0 ${TREND_VIEW.width} ${TREND_VIEW.height}`);
-  svg.setAttribute("preserveAspectRatio", "xMidYMax meet");
+  svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("role", "img");
   const low = draw.min == null ? "—" : spec.text(draw.min);
   const high = draw.max == null ? "—" : spec.text(draw.max);
@@ -644,6 +645,17 @@ function trendCard(
   const tip = document.createElement("div");
   tip.className = "trend-tip";
   tip.hidden = true;
+  trendsView.append(tip);
+  const dates = document.createElement("div");
+  dates.className = "trend-dates";
+  const datePad = `${(TREND_INSET / TREND_VIEW.width) * 100}%`;
+  dates.style.paddingLeft = datePad;
+  dates.style.paddingRight = datePad;
+  const start = document.createElement("span");
+  const end = document.createElement("span");
+  start.textContent = formatMonthDay(draw.start);
+  end.textContent = formatMonthDay(draw.end);
+  dates.append(start, end);
   for (const dot of draw.dots) {
     const visible = showEveryDot || dot.latest;
     const hit = document.createElementNS("http://www.w3.org/2000/svg", "circle");
@@ -662,21 +674,22 @@ function trendCard(
       tip.append(valueLine, rangeLine);
       tip.hidden = false;
       const spot = hit.getBoundingClientRect();
-      const host = card.getBoundingClientRect();
       const view = trendsView.getBoundingClientRect();
       const placed = placeTrendTip({
         spotCenter: spot.left + spot.width / 2,
+        spotLeft: spot.left,
+        spotRight: spot.right,
         spotTop: spot.top,
         spotBottom: spot.bottom,
         tipWidth: tip.offsetWidth,
         tipHeight: tip.offsetHeight,
-        boxLeft: Math.max(host.left, view.left),
-        boxRight: Math.min(host.right, view.right),
-        boxTop: Math.max(host.top, view.top),
-        boxBottom: Math.min(host.bottom, view.bottom),
+        viewLeft: view.left,
+        viewRight: view.right,
+        headerBottom: head.getBoundingClientRect().bottom,
+        datesTop: dates.getBoundingClientRect().top,
       });
-      tip.style.left = `${placed.left - host.left}px`;
-      tip.style.top = `${placed.top - host.top}px`;
+      tip.style.left = `${placed.left - view.left}px`;
+      tip.style.top = `${placed.top - view.top}px`;
     };
     hit.addEventListener("pointerenter", show);
     hit.addEventListener("pointerdown", show);
@@ -699,14 +712,7 @@ function trendCard(
     svg.append(hit);
   }
   plot.append(svg);
-  const dates = document.createElement("div");
-  dates.className = "trend-dates";
-  const start = document.createElement("span");
-  const end = document.createElement("span");
-  start.textContent = formatMonthDay(draw.start);
-  end.textContent = formatMonthDay(draw.end);
-  dates.append(start, end);
-  card.append(head, plot, dates, tip);
+  card.append(head, plot, dates);
   return card;
 }
 

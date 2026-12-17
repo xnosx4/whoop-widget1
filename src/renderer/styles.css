@@ -793,6 +793,8 @@ footer {
   gap: 6px;
   margin: 6px 0 0;
   min-width: 0;
+  container-type: inline-size;
+  container-name: detail-nav;
 }
 .health-launch {
   display: flex;
@@ -815,7 +817,7 @@ footer {
 }
 .health-launch:hover { border-color: rgba(255, 255, 255, 0.18); }
 .health-launch .icon { width: 14px; height: 14px; color: var(--zone); flex: 0 0 auto; }
-@media (max-width: 360px) {
+@container detail-nav (max-width: 270px) {
   .detail-nav { gap: 4px; }
   .health-launch { font-size: 11px; padding: 8px 2px; gap: 0; }
   .health-launch .icon { display: none; }
@@ -861,6 +863,7 @@ footer {
   color: var(--green);
 }
 #trendsView {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -945,11 +948,11 @@ footer {
 }
 .trend-tip {
   position: absolute;
-  z-index: 2;
+  z-index: 8;
   left: 0;
   top: 0;
   max-width: calc(100% - 12px);
-  padding: 3px 7px;
+  padding: 4px 8px;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: #161a20;
@@ -957,7 +960,7 @@ footer {
   font-size: 11px;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
 .health-days, .workout-list { display: flex; flex-direction: column; gap: 8px; }

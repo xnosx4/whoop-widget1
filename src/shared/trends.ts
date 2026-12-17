@@ -125,33 +125,44 @@ export const TREND_VIEW = { width: 100, height: 32 };
 /** Keeps the first and last dots, including their stroke, inside the plot. */
 export const TREND_INSET = 3.6;
 
-/** Keeps a tooltip inside the plot's box. Coordinates share one space (the card or the view). */
+/**
+ * Places a tooltip in the trends view. Above the point when that stays clear of the
+ * header and the date labels; otherwise beside the point, still above the dates.
+ */
 export function placeTrendTip(input: {
   spotCenter: number;
+  spotLeft: number;
+  spotRight: number;
   spotTop: number;
   spotBottom: number;
   tipWidth: number;
   tipHeight: number;
-  boxLeft: number;
-  boxRight: number;
-  boxTop: number;
-  boxBottom: number;
+  viewLeft: number;
+  viewRight: number;
+  headerBottom: number;
+  datesTop: number;
   margin?: number;
-}): { left: number; top: number; below: boolean } {
+}): { left: number; top: number; beside: boolean } {
   const margin = input.margin ?? 6;
-  const minLeft = input.boxLeft + margin;
-  const maxLeft = input.boxRight - margin - input.tipWidth;
-  const centered = input.spotCenter - input.tipWidth / 2;
-  const left = maxLeft < minLeft ? minLeft : Math.min(Math.max(centered, minLeft), maxLeft);
-  let top = input.spotTop - input.tipHeight - margin;
-  let below = false;
-  if (top < input.boxTop + margin) {
-    top = input.spotBottom + margin;
-    below = true;
-    const floor = input.boxBottom - margin - input.tipHeight;
-    if (top > floor) top = Math.max(input.boxTop + margin, floor);
+  const minLeft = input.viewLeft + margin;
+  const maxLeft = Math.max(minLeft, input.viewRight - margin - input.tipWidth);
+  const clampLeft = (value: number) => Math.min(Math.max(value, minLeft), maxLeft);
+  const aboveTop = input.spotTop - margin - input.tipHeight;
+  const clearsHeader = aboveTop >= input.headerBottom + margin;
+  const clearsDates = aboveTop + input.tipHeight <= input.datesTop - margin;
+  if (clearsHeader && clearsDates) {
+    return { left: clampLeft(input.spotCenter - input.tipWidth / 2), top: aboveTop, beside: false };
   }
-  return { left, top, below };
+  const roomLeft = input.spotLeft - margin - input.tipWidth - minLeft;
+  const roomRight = (input.viewRight - margin) - (input.spotRight + margin + input.tipWidth);
+  const left = roomLeft >= roomRight
+    ? clampLeft(input.spotLeft - margin - input.tipWidth)
+    : clampLeft(input.spotRight + margin);
+  const minTop = input.headerBottom + margin;
+  const datesLimit = input.datesTop - margin - input.tipHeight;
+  const centered = (input.spotTop + input.spotBottom) / 2 - input.tipHeight / 2;
+  const top = datesLimit < minTop ? datesLimit : Math.min(Math.max(centered, minTop), datesLimit);
+  return { left, top, beside: true };
 }
 
 export interface TrendSample {
