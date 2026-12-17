@@ -15,7 +15,7 @@ Daily recovery, strain, and sleep from your own WHOOP account, plus a live heart
 
 ## Full description
 
-Strap Stats is an unofficial desktop app for a WHOOP account you connect yourself. You create an app in the WHOOP developer dashboard and paste that app's client ID and secret into Strap Stats on this PC. The secret stays encrypted on the computer. The app talks to WHOOP from this PC. There is no extra server in between.
+Strap Stats is an unofficial desktop app for a WHOOP account you connect yourself. Choose Connect WHOOP and approve the browser page. A small sign-in helper exchanges the code and refreshes the session. Tokens pass through that helper only during sign-in and refresh, and it does not store them. The client secret is not in the package. Scores are requested from this PC directly to WHOOP. Advanced can still use your own WHOOP developer app. That secret stays encrypted on the computer.
 
 The main window and the Mini widget show today's recovery, strain, and sleep from the official WHOOP API. Those numbers are not a per-minute stream. They update when the app refreshes (about every 15 minutes, or when you ask).
 
@@ -32,7 +32,7 @@ This app is not affiliated with, endorsed by, or supported by WHOOP. WHOOP is a 
 - BPM pop-out for a live Bluetooth heart rate, or a clear not-connected state
 - Strain pop-out for today's strain
 - Each pop-out has its own opacity, pin, and saved position
-- Client secret and tokens stay encrypted on this PC
+- Tokens stay encrypted on this PC. A client secret is stored only if you use your own WHOOP developer app
 - Optional Windows 11 lock screen tile
 - Optional startup task, left off until you turn it on under Settings, Apps, Startup
 
@@ -56,7 +56,7 @@ Answer the IARC questionnaire from these facts. The Store computes the rating.
 - People do not share content with other people through the app.
 - No ads and no in-app purchases.
 - No location collection.
-- The app shows health and fitness numbers from the person's own WHOOP account and sends API requests only for that account.
+- The app shows health and fitness numbers from the person's own WHOOP account. Score requests go to WHOOP. Sign-in and token refresh also pass through the publisher's sign-in helper, which does not store tokens.
 - Sign-in uses a browser. The Store build receives the result through `strapstats://oauth/callback`.
 - Bluetooth is used only for the strap's Heart Rate Broadcast.
 - Startup is a declared Startup Task and stays off until the person enables Strap Stats under Settings, Apps, Startup.

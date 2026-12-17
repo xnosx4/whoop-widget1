@@ -20,7 +20,9 @@ Daily recovery, strain, sleep, and steps from your own WHOOP account, on the des
 
 Strap Stats shows today's recovery, day strain, sleep, and step count from a WHOOP account you connect yourself.
 
-You create a free app in the WHOOP developer dashboard and paste that app's client ID and secret into Strap Stats. The secret stays encrypted on your PC. The app talks to WHOOP from this computer. There is no extra server in between.
+Choose Connect WHOOP and approve the browser page. Sign-in uses the publisher's WHOOP client id. A small sign-in helper exchanges the code and refreshes the session. Tokens pass through that helper only during sign-in and refresh, and it does not store them. The client secret is not in the app. Scores are requested from this PC directly to WHOOP.
+
+Advanced still lets you paste your own WHOOP developer app's client ID and secret. That secret stays encrypted on your PC, and that path does not use the helper.
 
 A tile on the Windows 11 lock screen uses the same sign-in. The tile can show a flat dark center with a colored ring, or one of the other looks: glossy rings, a large recovery dial, bars, a step count, or text.
 
@@ -30,7 +32,8 @@ This app is not affiliated with, endorsed by, or supported by WHOOP.
 
 - Today's recovery, strain, sleep, and steps
 - Desktop window and a Windows 11 lock screen tile
-- Your own WHOOP developer app, so no shared client secret
+- Connect WHOOP in one click. The client secret stays off your PC
+- Optional: your own WHOOP developer app, with the secret encrypted on this PC
 - Client secret and tokens encrypted with Windows DPAPI
 - Several tile looks, including a step count
 - Starts only if you turn it on under Settings, Apps, Startup
@@ -51,7 +54,7 @@ Answer the IARC questionnaire from these facts. The Store computes the rating. D
 - People do not share content with other people through the app.
 - The app does not show ads and has no in-app purchases.
 - The app does not collect location.
-- The app displays health and fitness numbers from the person's own WHOOP account and sends API requests only to WHOOP for that account.
+- The app displays health and fitness numbers from the person's own WHOOP account. Score requests go to WHOOP. Sign-in and token refresh also pass through the publisher's sign-in helper, which does not store tokens.
 - Sign-in uses a browser. The Store build receives the result through the `strapstats://oauth/callback` protocol. The setup-program build uses a local page at `http://localhost:8765/callback`.
 - The app can be turned on at Windows startup. The Store package leaves that switch off until the person enables Strap Stats under Settings, Apps, Startup.
 

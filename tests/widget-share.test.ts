@@ -52,6 +52,8 @@ test("the share header and JSON match the lock screen provider", () => {
     tokenGeneration: 3,
     clientId: "client-id",
     clientSecret: "super-secret-value",
+    authMode: "own",
+    workerUrl: "",
     demoMode: false,
     refreshIntervalMinutes: 15,
     tokens: tokens(),
@@ -61,7 +63,21 @@ test("the share header and JSON match the lock screen provider", () => {
   assert.equal(parsed?.tokens?.refreshToken, "refresh-1");
   assert.equal(parsed?.cache?.metrics.recovery, 44);
   assert.equal(parsed?.clientSecret, "super-secret-value");
+  assert.equal(parsed?.authMode, "own");
   assert.equal(SHARE_LOCK_STALE_MS, 120_000);
+  const legacy = parseShareJson(
+    '{"version":1,"writtenAt":"2026-04-02T12:00:00.000Z","tokenGeneration":2,"clientId":"client-id","clientSecret":"super-secret-value","demoMode":false,"refreshIntervalMinutes":15,"tokens":null,"cache":null}',
+  );
+  assert.equal(legacy?.authMode, "own");
+  assert.equal(legacy?.clientSecret, "super-secret-value");
+  assert.equal(legacy?.workerUrl, "");
+  const hosted = parseShareJson(
+    '{"version":1,"writtenAt":"2026-04-02T12:00:00.000Z","tokenGeneration":2,"clientId":"public-client","clientSecret":"super-secret-value","authMode":"hosted","workerUrl":"https://oauth.example.test/","demoMode":false,"refreshIntervalMinutes":15,"tokens":null,"cache":null}',
+  );
+  assert.equal(hosted?.authMode, "hosted");
+  assert.equal(hosted?.clientSecret, "");
+  assert.equal(hosted?.workerUrl, "https://oauth.example.test");
+  assert.equal(serializeShare({ ...doc, authMode: "hosted", clientSecret: "super-secret-value", workerUrl: "https://oauth.example.test" }).includes("super-secret-value"), false);
   assert.equal(parseShareJson('{"version":2}'), null);
 });
 

@@ -501,6 +501,32 @@ body[data-layout="compact"] .tile-value small { margin-left: 2px; font-size: 8px
   line-height: 1.45;
 }
 .fine-print { margin: 0; font-size: 11px; }
+.connect-whoop {
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 14px 16px;
+  font-size: 15px;
+}
+.advanced-auth {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.advanced-auth summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  list-style: none;
+}
+.advanced-auth summary::-webkit-details-marker { display: none; }
+.advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 0 12px 12px;
+}
 .setup-steps {
   margin: 0;
   padding-left: 18px;

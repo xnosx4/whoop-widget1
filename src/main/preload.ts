@@ -24,7 +24,7 @@ const api: WhoopBridge = {
   setRefreshInterval: (minutes) => ipcRenderer.invoke(CHANNELS.interval, minutes) as Promise<AppState>,
   saveCredentials: (clientId, clientSecret) =>
     ipcRenderer.invoke(CHANNELS.saveCredentials, { clientId, clientSecret }) as Promise<AppState>,
-  connect: () => ipcRenderer.invoke(CHANNELS.connect) as Promise<AppState>,
+  connect: (mode) => ipcRenderer.invoke(CHANNELS.connect, mode) as Promise<AppState>,
   disconnect: () => ipcRenderer.invoke(CHANNELS.disconnect) as Promise<AppState>,
   hideWindow: () => ipcRenderer.invoke(CHANNELS.hide) as Promise<void>,
   resizeWindow: (gesture) => ipcRenderer.send(CHANNELS.resize, gesture),

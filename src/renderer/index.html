@@ -149,42 +149,52 @@
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2.2h-.4a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.5a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4.2a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></svg>
             Settings
           </h2>
-          <p class="hint">Each person uses their own WHOOP developer app. The secret is encrypted on this PC with Windows DPAPI and is not sent anywhere except WHOOP.</p>
+          <p class="hint">Connect WHOOP, then approve the page in your browser. Tokens pass through the sign-in helper only while you sign in or the session refreshes. They are not stored there.</p>
         </div>
-        <ol class="setup-steps" id="setupGuide">
-          <li>Open <span class="setup-url">https://developer.whoop.com</span> and sign in. WHOOP sends you to id.whoop.com.</li>
-          <li>Create a team if asked, then create an app. Enable recovery, cycles, sleep, workout, profile, body measurement, and offline access.</li>
-          <li>Set the redirect URI to the value below. The installed setup program uses <span class="setup-url">http://localhost:8765/callback</span>. The Microsoft Store package uses <span class="setup-url">strapstats://oauth/callback</span> because a Store app cannot listen on localhost.</li>
-          <li>Copy the client ID and client secret into the fields here, then choose Connect account and approve the browser page.</li>
-        </ol>
-        <label class="field">
-          <span class="field-label">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="6" width="15" height="12" rx="2" /><path d="M8 10.5h8M8 14h4.5" /></svg>
-            <span>Client ID</span>
-          </span>
-          <input id="clientId" autocomplete="off" spellcheck="false" placeholder="Paste client ID" />
-        </label>
-        <label class="field">
-          <span class="field-label">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10.5" width="12" height="8" rx="1.6" /><path d="M8.5 10.5V8.1a3.5 3.5 0 0 1 7 0v2.4" /></svg>
-            <span>Client secret</span>
-          </span>
-          <input id="clientSecret" type="password" autocomplete="off" spellcheck="false" placeholder="Paste client secret" />
-        </label>
-        <div class="field">
-          <div class="field-label">
-            <span class="field-label-name">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.6a3.2 3.2 0 0 0 4.7.4l2-2a3.2 3.2 0 0 0-4.5-4.5L11 8.7" /><path d="M14 10.4a3.2 3.2 0 0 0-4.7-.4l-2 2a3.2 3.2 0 0 0 4.5 4.5l1.2-1.2" /></svg>
-              <span>Redirect URI</span>
-            </span>
-            <button type="button" id="copyRedirect" class="copy-btn" title="Copy redirect URI">COPY</button>
-          </div>
-          <input id="redirectUri" readonly spellcheck="false" />
-        </div>
+        <button type="button" id="connectWhoopBtn" class="primary connect-whoop">Connect WHOOP</button>
+        <p id="hostedNote" class="fine-print"></p>
         <div class="button-row">
-          <button type="button" id="connectBtn" class="primary">Connect account</button>
           <button type="button" id="disconnectBtn" class="ghost">Disconnect</button>
         </div>
+        <details id="advancedAuth" class="advanced-auth">
+          <summary>Advanced: use my own WHOOP developer app</summary>
+          <div class="advanced-body">
+            <ol class="setup-steps" id="setupGuide">
+              <li>Open <span class="setup-url">https://developer.whoop.com</span> and sign in. WHOOP sends you to id.whoop.com.</li>
+              <li>Create a team if asked, then create an app. Enable recovery, cycles, sleep, workout, profile, body measurement, and offline access.</li>
+              <li>Set the redirect URI to the value below. The installed setup program uses <span class="setup-url">http://localhost:8765/callback</span>. The Microsoft Store package uses <span class="setup-url">strapstats://oauth/callback</span> because a Store app cannot listen on localhost.</li>
+              <li>Copy the client ID and client secret into the fields here, then choose Connect account and approve the browser page.</li>
+            </ol>
+            <p class="fine-print">The secret is encrypted on this PC with Windows DPAPI. This path talks to WHOOP directly and does not use the sign-in helper.</p>
+            <label class="field">
+              <span class="field-label">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="6" width="15" height="12" rx="2" /><path d="M8 10.5h8M8 14h4.5" /></svg>
+                <span>Client ID</span>
+              </span>
+              <input id="clientId" autocomplete="off" spellcheck="false" placeholder="Paste client ID" />
+            </label>
+            <label class="field">
+              <span class="field-label">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10.5" width="12" height="8" rx="1.6" /><path d="M8.5 10.5V8.1a3.5 3.5 0 0 1 7 0v2.4" /></svg>
+                <span>Client secret</span>
+              </span>
+              <input id="clientSecret" type="password" autocomplete="off" spellcheck="false" placeholder="Paste client secret" />
+            </label>
+            <div class="field">
+              <div class="field-label">
+                <span class="field-label-name">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.6a3.2 3.2 0 0 0 4.7.4l2-2a3.2 3.2 0 0 0-4.5-4.5L11 8.7" /><path d="M14 10.4a3.2 3.2 0 0 0-4.7-.4l-2 2a3.2 3.2 0 0 0 4.5 4.5l1.2-1.2" /></svg>
+                  <span>Redirect URI</span>
+                </span>
+                <button type="button" id="copyRedirect" class="copy-btn" title="Copy redirect URI">COPY</button>
+              </div>
+              <input id="redirectUri" readonly spellcheck="false" />
+            </div>
+            <div class="button-row">
+              <button type="button" id="connectBtn" class="primary">Connect account</button>
+            </div>
+          </div>
+        </details>
         <div class="field">
           <div class="field-label">
             <span class="field-label-name">

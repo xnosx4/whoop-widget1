@@ -1,4 +1,5 @@
 import { DEFAULT_OVERLAY_SHORTCUT, DEFAULT_REFRESH_MINUTES, MAX_OPACITY, MIN_OPACITY, OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "./constants";
+import type { AuthMode } from "./hosted";
 import { asNumber, asString, isRecord } from "./parse";
 import type { CachedMetrics, Metrics } from "./types";
 
@@ -16,6 +17,8 @@ export interface PersistedSettings {
   everyDesktop: boolean;
   refreshIntervalMinutes: number;
   demoMode: boolean;
+  /** hosted uses the client id shipped with the app. own uses a client id saved on this PC. */
+  authMode: AuthMode;
   clientId: string;
   /** 20–100. How solid the window background is. Text and rings stay fully opaque. */
   opacity: number;
@@ -65,6 +68,7 @@ export function defaultSettings(): PersistedSettings {
     everyDesktop: false,
     refreshIntervalMinutes: DEFAULT_REFRESH_MINUTES,
     demoMode: true,
+    authMode: "hosted",
     clientId: "",
     opacity: 100,
     heartRateDeviceId: null,
@@ -143,6 +147,12 @@ function clampOpacity(value: unknown): number {
   return Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(parsed)));
 }
 
+function resolveAuthMode(input: Record<string, unknown>): AuthMode {
+  if (input.authMode === "hosted" || input.authMode === "own") return input.authMode;
+  if (cleanClientId(input.clientId).length > 0) return "own";
+  return "hosted";
+}
+
 function cleanClientId(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.trim().replace(/[\u0000-\u001F\u007F]/g, "").slice(0, 200);
@@ -208,6 +218,7 @@ export function normalizeSettings(input: unknown): PersistedSettings {
     everyDesktop: input.everyDesktop === true,
     refreshIntervalMinutes: interval != null && isAllowedInterval(interval) ? interval : defaults.refreshIntervalMinutes,
     demoMode: typeof input.demoMode === "boolean" ? input.demoMode : defaults.demoMode,
+    authMode: resolveAuthMode(input),
     clientId: cleanClientId(input.clientId),
     opacity: clampOpacity(input.opacity),
     heartRateDeviceId: deviceId(input.heartRateDeviceId),

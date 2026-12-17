@@ -22,7 +22,7 @@ npm run typecheck
 npm run package
 ```
 
-`npm run package` writes `Strap-Stats-Setup-1.0.0.exe` and a portable exe into `release/`. On Windows, stage the lock screen package first so the setup program can register it:
+`npm run package` writes `Strap-Stats-Setup-1.1.0.exe` and a portable exe into `release/`. On Windows, stage the lock screen package first so the setup program can register it:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\install-lockscreen-widget.ps1 -StageOnly
@@ -43,7 +43,7 @@ Push a GitHub Release to run `.github/workflows/release.yml`. The workflow build
 
 ## Secrets
 
-Do not commit a WHOOP client id, client secret, access token, or refresh token. People enter those in the widget on their own PC.
+Do not commit a WHOOP client secret, access token, or refresh token. The public client id and the Worker origin are in `src/shared/hosted.ts`. The client secret is only the Worker secret `WHOOP_CLIENT_SECRET`. People who use Advanced still type their own id and secret on their PC. `npm run build:worker` rewrites `worker/dist-paste/worker.js` after a Worker change. That paste file is what you commit.
 
 ## Pull requests
 
