@@ -17,6 +17,9 @@ import type { AppState } from "../shared/types";
 import { isResizeEdge, resizeBounds, restoreWindowRect, type Rect, type ResizeEdge } from "../shared/window-placement";
 import type { ResizeGesture } from "../shared/bridge";
 import { startAppLog, appLog } from "./app-log";
+import { createBluetoothChooser, type BluetoothChooser } from "./bluetooth-chooser";
+import { rendererReloadDecision } from "./renderer-guard";
+import { runQuietStrapScan } from "./gesture-scan";
 import { bpmOverlayWindow, createBpmOverlay, registerOverlayShortcut, syncBpmOverlay, unregisterOverlayShortcut } from "./bpm-overlay";
 import { createPopouts, popoutWindow, syncPopouts } from "./popouts";
 import { listenForCallback } from "./callback-server";
@@ -227,9 +230,30 @@ async function start(): Promise<void> {
     }
   };
   controller.onChange = (state) => publish(state, controller);
-  electronSession.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+  electronSession.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
+    if (String(permission).toLowerCase().includes("bluetooth")) appLog("ble permission check");
+    return true;
+  });
+  electronSession.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    if (String(permission).toLowerCase().includes("bluetooth")) appLog("ble permission request");
     callback(true);
   });
+  electronSession.defaultSession.setDevicePermissionHandler((details) => {
+    const kind = String(details.deviceType);
+    if (kind === "bluetooth") {
+      appLog("ble device permission");
+      return true;
+    }
+    return false;
+  });
+  try {
+    electronSession.defaultSession.setBluetoothPairingHandler((details, callback) => {
+      appLog(`ble pairing ${details.pairingKind}`);
+      callback({ confirmed: details.pairingKind === "confirm" });
+    });
+  } catch {
+    appLog("ble pairing handler unavailable");
+  }
   createWindow(controller);
   widgetController = controller;
   const floatingHost = {
@@ -240,7 +264,7 @@ async function start(): Promise<void> {
   };
   createBpmOverlay(floatingHost);
   createPopouts(floatingHost);
-  attachBluetoothPicker();
+  attachBluetoothPicker(controller);
   createTray(controller);
   publish(controller.getState(), controller);
   wireIpc(controller);
@@ -309,7 +333,11 @@ function createWindow(controller: WidgetController): void {
     });
   }
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  win.webContents.on("will-navigate", (event, url) => {
+    if (url.startsWith("file:") && url.includes("index.html")) return;
+    event.preventDefault();
+  });
+  watchRenderer(win);
 
   const saveFrame = () => {
     if (moveTimer) clearTimeout(moveTimer);
@@ -344,6 +372,27 @@ function createWindow(controller: WidgetController): void {
   }
 
   void win.loadFile(path.join(__dirname, "../renderer/index.html"));
+}
+
+function watchRenderer(window: BrowserWindow): void {
+  let reloads = 0;
+  window.webContents.on("render-process-gone", (_event, details) => {
+    appLog(`renderer gone ${details.reason} exit ${details.exitCode}`);
+    bluetoothChooser?.abandon();
+    if (rendererReloadDecision(details.reason, reloads) !== "reload") {
+      appLog("renderer left down");
+      return;
+    }
+    if (window.isDestroyed() || window.webContents.isDestroyed()) return;
+    reloads += 1;
+    appLog("renderer reload");
+    try {
+      window.webContents.reload();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      appLog(`renderer reload failed ${message}`);
+    }
+  });
 }
 
 function initialFrame(settings: ReturnType<WidgetController["getSettings"]>): { rect: Rect; maximized: boolean } {
@@ -530,6 +579,8 @@ function publish(state: AppState, controller: WidgetController): void {
       bpmPopoutPinned: state.bpmPopoutPinned,
       strainPopoutEnabled: state.strainPopoutEnabled,
       strainPopoutPinned: state.strainPopoutPinned,
+      stepsPopoutEnabled: state.stepsPopoutEnabled,
+      stepsPopoutPinned: state.stepsPopoutPinned,
       onBpmPopout: (value) => {
         controller.setPopoutEnabled("bpm", value);
       },
@@ -541,6 +592,12 @@ function publish(state: AppState, controller: WidgetController): void {
       },
       onStrainPopoutPinned: (value) => {
         controller.setPopoutPinned("strain", value);
+      },
+      onStepsPopout: (value) => {
+        controller.setPopoutEnabled("steps", value);
+      },
+      onStepsPopoutPinned: (value) => {
+        controller.setPopoutPinned("steps", value);
       },
       onSettings: () => {
         revealWindow();
@@ -572,31 +629,34 @@ function quitApp(): void {
   app.quit();
 }
 
-let bluetoothCallback: ((deviceId: string) => void) | null = null;
+let bluetoothChooser: BluetoothChooser | null = null;
 
-function attachBluetoothPicker(): void {
+function attachBluetoothPicker(controller: WidgetController): void {
   if (!win) return;
+  bluetoothChooser = createBluetoothChooser({
+    log: appLog,
+    saved: () => {
+      const settings = controller.getSettings();
+      return { id: settings.heartRateDeviceId, name: settings.heartRateDeviceName };
+    },
+    publish: (update) => {
+      if (!win || win.isDestroyed()) return;
+      win.webContents.send(CHANNELS.bluetoothDevices, update);
+    },
+    schedule: (run, ms) => {
+      const timerId = setTimeout(run, ms);
+      return { cancel: () => clearTimeout(timerId) };
+    },
+  });
   win.webContents.on("select-bluetooth-device", (event, devices, callback) => {
     event.preventDefault();
-    bluetoothCallback = callback;
-    const list = devices.map((device) => ({
-      id: device.deviceId,
-      name: device.deviceName || "Unknown strap",
-    }));
-    win?.webContents.send(CHANNELS.bluetoothDevices, list);
+    bluetoothChooser?.onDevices(devices, callback);
   });
 }
 
-function chooseBluetooth(id: string): void {
-  const callback = bluetoothCallback;
-  bluetoothCallback = null;
-  callback?.(id);
-}
-
-function cancelBluetooth(): void {
-  const callback = bluetoothCallback;
-  bluetoothCallback = null;
-  callback?.("");
+function popoutIdOf(value: unknown): "bpm" | "strain" | "steps" {
+  if (value === "strain" || value === "steps") return value;
+  return "bpm";
 }
 
 function wireIpc(controller: WidgetController): void {
@@ -655,17 +715,17 @@ function wireIpc(controller: WidgetController): void {
   ipcMain.handle(CHANNELS.popoutEnabled, (_event, value: unknown) => {
     if (quitting) return controller.getState();
     const record = isRecord(value) ? value : {};
-    const id = record.id === "strain" ? "strain" : "bpm";
+    const id = popoutIdOf(record.id);
     return controller.setPopoutEnabled(id, record.value === true);
   });
   ipcMain.handle(CHANNELS.popoutOpacity, (_event, value: unknown) => {
     const record = isRecord(value) ? value : {};
-    const id = record.id === "strain" ? "strain" : "bpm";
+    const id = popoutIdOf(record.id);
     return controller.setPopoutOpacity(id, typeof record.percent === "number" ? record.percent : Number(record.percent));
   });
   ipcMain.handle(CHANNELS.popoutPinned, (_event, value: unknown) => {
     const record = isRecord(value) ? value : {};
-    const id = record.id === "strain" ? "strain" : "bpm";
+    const id = popoutIdOf(record.id);
     return controller.setPopoutPinned(id, record.value === true);
   });
   ipcMain.handle(CHANNELS.overlayShortcut, (_event, value: unknown) => {
@@ -676,9 +736,30 @@ function wireIpc(controller: WidgetController): void {
     return { ok: true, message: null, state: controller.setOverlayShortcut(shortcut) };
   });
   ipcMain.on(CHANNELS.bluetoothChoose, (_event, id: unknown) => {
-    if (typeof id === "string") chooseBluetooth(id);
+    if (typeof id === "string") bluetoothChooser?.choose(id);
   });
-  ipcMain.on(CHANNELS.bluetoothCancel, () => cancelBluetooth());
+  ipcMain.on(CHANNELS.bluetoothCancel, () => bluetoothChooser?.cancel());
+  ipcMain.on(CHANNELS.bluetoothMode, (_event, quiet: unknown) => {
+    bluetoothChooser?.setQuiet(quiet === true);
+  });
+  ipcMain.handle(CHANNELS.bluetoothGesture, async () => {
+    if (!win || win.isDestroyed()) return;
+    try {
+      await runQuietStrapScan(async (code, userGesture) => {
+        bluetoothChooser?.setQuiet(true);
+        if (!win || win.isDestroyed()) return;
+        return win.webContents.executeJavaScript(code, userGesture);
+      }, appLog);
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "error";
+      appLog(`ble gesture scan failed ${name}`);
+    }
+  });
+  ipcMain.on(CHANNELS.bleLog, (_event, message: unknown) => {
+    if (typeof message !== "string") return;
+    const text = message.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
+    if (text) appLog(`ble ${text}`);
+  });
   ipcMain.handle(CHANNELS.copyText, (_event, value: unknown) => {
     if (typeof value === "string") clipboard.writeText(value.slice(0, 500));
   });
@@ -757,6 +838,15 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     `);
     await delay(150);
     fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-dashboard-bottom.png"), (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`document.getElementById("stepsTile")?.scrollIntoView({ block: "center" })`);
+    await delay(150);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-steps.png"), (await window.webContents.capturePage()).toPNG());
+    const stepsPop = popoutWindow("steps");
+    if (stepsPop && !stepsPop.isDestroyed()) {
+      stepsPop.showInactive();
+      await delay(300);
+      fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-steps-popout.png"), (await stepsPop.capturePage()).toPNG());
+    }
     await window.webContents.executeJavaScript(`
       (() => {
         const dashboard = document.getElementById("dashboard");
@@ -994,6 +1084,7 @@ async function runAllDragTests(dest: string): Promise<void> {
     { name: "Mini widget", win: bpmOverlayWindow() },
     { name: "BPM pop-out", win: popoutWindow("bpm") },
     { name: "Strain pop-out", win: popoutWindow("strain") },
+    { name: "Steps pop-out", win: popoutWindow("steps") },
   ];
   const results = [];
   let ok = true;
@@ -1009,7 +1100,9 @@ async function runAllDragTests(dest: string): Promise<void> {
         ? settings?.overlayClickThrough === true
         : item.name === "BPM pop-out"
           ? settings?.bpmPopoutPinned === true
-          : settings?.strainPopoutPinned === true;
+          : item.name === "Strain pop-out"
+            ? settings?.strainPopoutPinned === true
+            : settings?.stepsPopoutPinned === true;
     }
     results.push({ name: item.name, passed, pinned });
     ok = ok && passed && pinned;

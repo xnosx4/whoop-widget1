@@ -5,11 +5,11 @@
 import { BrowserWindow, ipcMain, screen, type IpcMainEvent } from "electron";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
-import { BPM_POPOUT_NAME, POPOUT_HEIGHT, POPOUT_WIDTH, STRAIN_POPOUT_NAME } from "../shared/constants";
+import { BPM_POPOUT_NAME, POPOUT_HEIGHT, POPOUT_WIDTH, STEPS_POPOUT_NAME, STRAIN_POPOUT_NAME } from "../shared/constants";
 import type { LiveHeartRate, PopoutId, PopoutModel } from "../shared/bridge";
 import { floatingCloseShouldStayOpen } from "../shared/floating-close";
 import { overlayDragBounds, overlayIgnoresMouse, overlayOrigin, snapDip } from "../shared/overlay-metrics";
-import { formatStrain, strainPercent } from "../shared/format";
+import { formatSteps, formatStrain, strainPercent } from "../shared/format";
 import { isRecord } from "../shared/parse";
 import type { AppState } from "../shared/types";
 import type { WidgetController } from "./controller";
@@ -28,8 +28,8 @@ interface Drag {
   originY: number;
 }
 
-const NAMES: Record<PopoutId, string> = { bpm: BPM_POPOUT_NAME, strain: STRAIN_POPOUT_NAME };
-const NUDGE: Record<PopoutId, number> = { bpm: POPOUT_WIDTH + 16, strain: (POPOUT_WIDTH + 16) * 2 };
+const NAMES: Record<PopoutId, string> = { bpm: BPM_POPOUT_NAME, strain: STRAIN_POPOUT_NAME, steps: STEPS_POPOUT_NAME };
+const NUDGE: Record<PopoutId, number> = { bpm: POPOUT_WIDTH + 16, strain: (POPOUT_WIDTH + 16) * 2, steps: (POPOUT_WIDTH + 16) * 3 };
 
 class Popout {
   win: BrowserWindow | null = null;
@@ -47,7 +47,7 @@ class Popout {
   }
 }
 
-const popouts: Record<PopoutId, Popout> = { bpm: new Popout("bpm"), strain: new Popout("strain") };
+const popouts: Record<PopoutId, Popout> = { bpm: new Popout("bpm"), strain: new Popout("strain"), steps: new Popout("steps") };
 let hostRef: Host | null = null;
 let live: LiveHeartRate = { bpm: null, connected: false };
 let ipcReady = false;
@@ -57,6 +57,7 @@ export function createPopouts(host: Host): void {
   ensureIpc();
   createOne("bpm");
   createOne("strain");
+  createOne("steps");
   syncPopouts(host.controller.getState());
 }
 
@@ -67,6 +68,7 @@ export function popoutWindow(id: PopoutId): BrowserWindow | null {
 export function syncPopouts(state: AppState | null): void {
   syncOne(popouts.bpm, state);
   syncOne(popouts.strain, state);
+  syncOne(popouts.steps, state);
 }
 
 function createOne(id: PopoutId): void {
@@ -77,8 +79,8 @@ function createOne(id: PopoutId): void {
   const scale = primary.scaleFactor || 1;
   const width = snapDip(POPOUT_WIDTH, scale);
   const height = snapDip(POPOUT_HEIGHT, scale);
-  const savedX = id === "bpm" ? settings.bpmPopoutX : settings.strainPopoutX;
-  const savedY = id === "bpm" ? settings.bpmPopoutY : settings.strainPopoutY;
+  const savedX = id === "bpm" ? settings.bpmPopoutX : id === "strain" ? settings.strainPopoutX : settings.stepsPopoutX;
+  const savedY = id === "bpm" ? settings.bpmPopoutY : id === "strain" ? settings.strainPopoutY : settings.stepsPopoutY;
   const nearest = screen.getDisplayNearestPoint({
     x: Math.round(savedX ?? primary.workArea.x + primary.workArea.width - width),
     y: Math.round(savedY ?? primary.workArea.y + 24),
@@ -158,17 +160,21 @@ function createOne(id: PopoutId): void {
 
 function enabled(pop: Popout, state: AppState | null): boolean {
   if (!state) return false;
-  return pop.id === "bpm" ? state.bpmPopoutEnabled : state.strainPopoutEnabled;
+  if (pop.id === "bpm") return state.bpmPopoutEnabled;
+  if (pop.id === "strain") return state.strainPopoutEnabled;
+  return state.stepsPopoutEnabled;
 }
 
 function opacityOf(pop: Popout, state: AppState | null): number {
-  const percent = !state ? 100 : pop.id === "bpm" ? state.bpmPopoutOpacity : state.strainPopoutOpacity;
+  const percent = !state ? 100 : pop.id === "bpm" ? state.bpmPopoutOpacity : pop.id === "strain" ? state.strainPopoutOpacity : state.stepsPopoutOpacity;
   return Math.min(1, Math.max(0.2, percent / 100));
 }
 
 function pinned(pop: Popout, state: AppState | null): boolean {
   if (!state) return false;
-  return pop.id === "bpm" ? state.bpmPopoutPinned : state.strainPopoutPinned;
+  if (pop.id === "bpm") return state.bpmPopoutPinned;
+  if (pop.id === "strain") return state.strainPopoutPinned;
+  return state.stepsPopoutPinned;
 }
 
 function syncOne(pop: Popout, state: AppState | null): void {
@@ -211,6 +217,7 @@ function push(pop: Popout): void {
     connected: showing,
     strainText: formatStrain(state?.dashboard.strain ?? null),
     strainPercent: strainPercent(state?.dashboard.strain ?? null),
+    stepsText: formatSteps(state?.dashboard.steps ?? null),
     pinned: pinned(pop, state),
     hint: hostRef.controller.consumePopoutHint(pop.id),
   };
@@ -263,6 +270,7 @@ function ensureIpc(): void {
     live = readLive(payload);
     push(popouts.bpm);
     push(popouts.strain);
+    push(popouts.steps);
   });
 }
 

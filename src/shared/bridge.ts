@@ -16,13 +16,14 @@ export interface LiveHeartRate {
   synthetic?: boolean;
 }
 
-export type PopoutId = "bpm" | "strain";
+export type PopoutId = "bpm" | "strain" | "steps";
 
 export interface PopoutModel {
   bpm: number | null;
   connected: boolean;
   strainText: string;
   strainPercent: number;
+  stepsText: string;
   pinned: boolean;
   hint: boolean;
 }
@@ -48,6 +49,13 @@ export interface OverlayModel {
 export interface BluetoothChoice {
   id: string;
   name: string;
+}
+
+export interface BluetoothScanUpdate {
+  devices: BluetoothChoice[];
+  /** searching: still listening. list: show the devices. none: nothing advertised yet. selected: the scan was answered. */
+  status: "searching" | "list" | "none" | "selected";
+  quiet: boolean;
 }
 
 export interface OverlayBridge {
@@ -86,7 +94,12 @@ export interface WhoopBridge {
   setPopoutPinned(id: PopoutId, value: boolean): Promise<AppState>;
   chooseBluetoothDevice(id: string): void;
   cancelBluetooth(): void;
-  onBluetoothDevices(listener: (devices: BluetoothChoice[]) => void): () => void;
+  /** Quiet scans retry a saved strap without leaving the picker open. */
+  setBluetoothQuiet(quiet: boolean): void;
+  /** Main process runs the quiet scan with a user gesture so startup is allowed to call requestDevice. */
+  requestGestureScan(): Promise<void>;
+  logBle(message: string): void;
+  onBluetoothDevices(listener: (update: BluetoothScanUpdate) => void): () => void;
   copyText(value: string): Promise<void>;
   onState(listener: (state: AppState) => void): () => void;
   onOpenSettings(listener: () => void): () => void;

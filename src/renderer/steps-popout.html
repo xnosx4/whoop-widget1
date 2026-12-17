@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'" />
+    <title>Steps pop-out</title>
+    <link rel="stylesheet" href="./popout.css" />
+  </head>
+  <body data-popout="steps">
+    <div id="card" class="card" title="since waking">
+      <div class="strain-layout">
+        <div class="disc">
+          <div class="stack">
+            <svg class="pullup" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8.2 3.2c.9 0 1.5.7 1.6 1.6.2 1.3-.2 2.2-.8 3.1l-.5 4.6c-.3 1.3-1.5 2-2.4 1.5-.8-.4-1-1.4-.6-2.3l.7-2.1c-.6-.2-1.1-.8-1.1-1.6 0-1.3.8-2.1 1.6-2.3.2-1.1.8-2.5 1.5-2.5z" />
+              <path d="M16.4 6.6c.9 0 1.5.7 1.6 1.6.2 1.3-.2 2.2-.8 3.1l-.5 4.6c-.3 1.3-1.5 2-2.4 1.5-.8-.4-1-1.4-.6-2.3l.7-2.1c-.6-.2-1.1-.8-1.1-1.6 0-1.3.8-2.1 1.6-2.3.2-1.1.8-2.5 1.5-2.5z" />
+            </svg>
+            <div id="steps" class="steps">—</div>
+          </div>
+        </div>
+        <div class="label" title="since waking">Steps</div>
+      </div>
+      <p id="lockHint" class="lock-hint" hidden>Hover the Steps pop-out and click the pin to unpin.</p>
+      <button type="button" id="pinBtn" class="pin-btn" aria-label="Pin Steps pop-out" title="Pin Steps pop-out">
+        <svg viewBox="6 1.5 12 21" aria-hidden="true">
+          <circle class="pin-head" cx="12" cy="6.2" r="4"></circle>
+          <path class="pin-needle" d="M12 10.2v10.2"></path>
+        </svg>
+      </button>
+    </div>
+    <script src="./popout.js"></script>
+  </body>
+</html>

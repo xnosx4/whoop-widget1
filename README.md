@@ -6,7 +6,7 @@ The app is a small window that stays on the taskbar. Minimize, and the window's 
 
 ## Install
 
-1. Download `Strap-Stats-Setup-1.1.0.exe` from this project's [GitHub Releases](https://github.com/xnosx4/whoop-widget1/releases).
+1. Download `Strap-Stats-Setup-1.2.0.exe` from this project's [GitHub Releases](https://github.com/xnosx4/whoop-widget1/releases).
 2. Open it. Windows may say the publisher is unknown until the app is signed with a public certificate. If you trust the file you downloaded, choose **More info**, then **Run anyway**.
 3. The setup program installs the desktop app, starts it when you sign in to Windows, and registers the lock screen widget.
 
@@ -64,6 +64,8 @@ Steps for the Cloudflare dashboard paste and for Wrangler are in `worker/README.
 
 1. Press Windows key + W, or open **Settings**, **Personalization**, **Lock screen**, and choose **Add widget**.
 2. Find **Strap Stats** and add it.
+
+The desktop window shows steps for the current cycle, counted from wake to wake, not from midnight. A missing count is a dash. The same number can sit in a Steps pop-out. It updates on the normal refresh, not as a live stream.
 
 The tile uses the same sign-in as the desktop app. You do not approve WHOOP a second time. Lock the PC with Windows+L to see it. After a reboot, the tile can refresh only once you have signed in to Windows.
 

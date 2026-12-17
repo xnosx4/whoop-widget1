@@ -56,6 +56,11 @@ const bpmPopoutOpacityValue = byId<HTMLElement>("bpmPopoutOpacityValue");
 const strainPopoutToggle = byId<HTMLInputElement>("strainPopoutToggle");
 const strainPopoutOpacitySlider = byId<HTMLInputElement>("strainPopoutOpacity");
 const strainPopoutOpacityValue = byId<HTMLElement>("strainPopoutOpacityValue");
+const stepsTile = byId<HTMLElement>("stepsTile");
+const stepsValue = byId<HTMLElement>("stepsValue");
+const stepsPopoutToggle = byId<HTMLInputElement>("stepsPopoutToggle");
+const stepsPopoutOpacitySlider = byId<HTMLInputElement>("stepsPopoutOpacity");
+const stepsPopoutOpacityValue = byId<HTMLElement>("stepsPopoutOpacityValue");
 const banner = byId<HTMLElement>("banner");
 const ringScore = byId<HTMLElement>("ringScore");
 const percentSign = byId<HTMLElement>("percentSign");
@@ -201,6 +206,8 @@ function render(state: AppState): void {
   rhrValue.textContent = view.rhrText;
   respValue.textContent = view.respiratoryText;
   calValue.textContent = view.caloriesText;
+  stepsValue.textContent = view.stepsText;
+  stepsTile.setAttribute("aria-label", view.stepsText === "—" ? "Steps unavailable since waking" : `Steps ${view.stepsText} since waking`);
   hrvUnit.hidden = view.hrvText === "—";
   rhrUnit.hidden = view.rhrText === "—";
   respUnit.hidden = view.respiratoryText === "—";
@@ -221,9 +228,9 @@ function render(state: AppState): void {
   renderHealth(state.health);
   renderSleep(state.sleep);
   paintHeart(state);
-  if (!triedReconnect && !state.demoMode && state.heartRateDeviceId) {
+  if (!triedReconnect && !state.demoMode && (state.heartRateDeviceId || state.heartRateDeviceName)) {
     triedReconnect = true;
-    void reconnectSaved(state.heartRateDeviceId);
+    void reconnectSaved(state.heartRateDeviceId, state.heartRateDeviceName);
   }
 
   if (document.activeElement !== clientId) clientId.value = state.clientId;
@@ -255,6 +262,11 @@ function render(state: AppState): void {
   if (document.activeElement !== strainPopoutOpacitySlider) {
     strainPopoutOpacitySlider.value = String(state.strainPopoutOpacity);
     strainPopoutOpacityValue.textContent = `${state.strainPopoutOpacity}%`;
+  }
+  if (document.activeElement !== stepsPopoutToggle) stepsPopoutToggle.checked = state.stepsPopoutEnabled;
+  if (document.activeElement !== stepsPopoutOpacitySlider) {
+    stepsPopoutOpacitySlider.value = String(state.stepsPopoutOpacity);
+    stepsPopoutOpacityValue.textContent = `${state.stepsPopoutOpacity}%`;
   }
   if (document.activeElement !== opacitySlider) opacitySlider.value = String(state.opacity);
   opacityValue.textContent = `${state.opacity}% solid`;
@@ -560,17 +572,24 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     strap = reading;
     if (latest) paintHeart(latest);
   });
-  api.onBluetoothDevices((devices) => {
+  api.onBluetoothDevices((update) => {
+    if (update.status === "selected" || (update.quiet && (update.status === "searching" || update.status === "none"))) {
+      strapPicker.hidden = true;
+      return;
+    }
     strapPicker.hidden = false;
     strapList.replaceChildren();
-    if (devices.length === 0) {
+    if (update.devices.length === 0) {
       const empty = document.createElement("p");
       empty.className = "hint";
-      empty.textContent = "Looking for a strap…";
+      empty.textContent =
+        update.status === "none"
+          ? "No strap found yet. Turn on Heart Rate Broadcast and keep it nearby."
+          : "Looking for a strap…";
       strapList.append(empty);
       return;
     }
-    for (const device of devices) {
+    for (const device of update.devices) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "strap-choice";
@@ -633,6 +652,15 @@ function bind(api: NonNullable<Window["whoop"]>): void {
     const percent = Number(strainPopoutOpacitySlider.value);
     strainPopoutOpacityValue.textContent = `${percent}%`;
     void api.setPopoutOpacity("strain", percent);
+  });
+  stepsPopoutToggle.addEventListener("change", () => {
+    if (applying) return;
+    void api.setPopoutEnabled("steps", stepsPopoutToggle.checked);
+  });
+  stepsPopoutOpacitySlider.addEventListener("input", () => {
+    const percent = Number(stepsPopoutOpacitySlider.value);
+    stepsPopoutOpacityValue.textContent = `${percent}%`;
+    void api.setPopoutOpacity("steps", percent);
   });
   healthBack.addEventListener("click", () => setView("dashboard"));
   sleepGauge.addEventListener("click", () => setView("sleep"));

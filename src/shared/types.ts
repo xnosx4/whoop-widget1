@@ -128,6 +128,9 @@ export interface AppState {
   strainPopoutEnabled: boolean;
   strainPopoutOpacity: number;
   strainPopoutPinned: boolean;
+  stepsPopoutEnabled: boolean;
+  stepsPopoutOpacity: number;
+  stepsPopoutPinned: boolean;
   redirectUri: string;
   connectionError: string | null;
   busy: boolean;

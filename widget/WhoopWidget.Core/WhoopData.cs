@@ -11,7 +11,7 @@ public static class WhoopData
 {
     public const string TokenUrl = "https://api.prod.whoop.com/oauth/oauth2/token";
     public const string ApiBase = "https://api.prod.whoop.com/developer";
-    public const string UserAgent = "WHOOPWidget/1.1";
+    public const string UserAgent = "WHOOPWidget/1.2";
     public const int RefreshSkewMs = 60_000;
 
     public static readonly Metrics Demo = new(

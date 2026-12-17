@@ -1,4 +1,4 @@
-import { formatPercent, formatRespiratory, formatSleepDuration, formatStrain, formatUpdated, formatWhole, strainPercent } from "./format";
+import { formatPercent, formatRespiratory, formatSleepDuration, formatSteps, formatStrain, formatUpdated, formatWhole, strainPercent } from "./format";
 import { roundRecovery } from "./recovery";
 import type { AppState, DashboardModel } from "./types";
 
@@ -23,6 +23,7 @@ export interface Presented {
   rhrUnit: string;
   respiratoryText: string;
   caloriesText: string;
+  stepsText: string;
   sleepRingPercent: number;
   thirdLabel: string;
   thirdText: string;
@@ -99,6 +100,7 @@ export function present(state: AppState, now: number): Presented {
     rhrUnit: "bpm",
     respiratoryText: formatRespiratory(dashboard.respiratoryRate),
     caloriesText: formatWhole(dashboard.calories),
+    stepsText: formatSteps(dashboard.steps),
     sleepRingPercent: boundedPercent(dashboard.sleepPerformance),
     thirdLabel: third.label,
     thirdText: third.text,

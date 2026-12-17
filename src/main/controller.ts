@@ -206,33 +206,45 @@ export class WidgetController {
 
   setPopoutEnabled(id: PopoutId, value: boolean): AppState {
     const enabled = value === true;
-    this.settings = this.deps.store.save(
-      id === "bpm" ? { ...this.settings, bpmPopoutEnabled: enabled } : { ...this.settings, strainPopoutEnabled: enabled },
-    );
+    const next = { ...this.settings };
+    if (id === "bpm") next.bpmPopoutEnabled = enabled;
+    else if (id === "strain") next.strainPopoutEnabled = enabled;
+    else next.stepsPopoutEnabled = enabled;
+    this.settings = this.deps.store.save(next);
     return this.emit();
   }
 
   setPopoutOpacity(id: PopoutId, value: number): AppState {
-    const current = id === "bpm" ? this.settings.bpmPopoutOpacity : this.settings.strainPopoutOpacity;
+    const current = id === "bpm" ? this.settings.bpmPopoutOpacity : id === "strain" ? this.settings.strainPopoutOpacity : this.settings.stepsPopoutOpacity;
     const opacity = Number.isFinite(value) ? Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(value))) : current;
-    this.settings = this.deps.store.save(
-      id === "bpm" ? { ...this.settings, bpmPopoutOpacity: opacity } : { ...this.settings, strainPopoutOpacity: opacity },
-    );
+    const next = { ...this.settings };
+    if (id === "bpm") next.bpmPopoutOpacity = opacity;
+    else if (id === "strain") next.strainPopoutOpacity = opacity;
+    else next.stepsPopoutOpacity = opacity;
+    this.settings = this.deps.store.save(next);
     return this.emit();
   }
 
-  private popoutHints: Record<PopoutId, boolean> = { bpm: false, strain: false };
+  private popoutHints: Record<PopoutId, boolean> = { bpm: false, strain: false, steps: false };
 
   setPopoutPinned(id: PopoutId, value: boolean): AppState {
     const pinning = value === true;
-    const seen = id === "bpm" ? this.settings.sawBpmPopoutHint : this.settings.sawStrainPopoutHint;
-    const was = id === "bpm" ? this.settings.bpmPopoutPinned : this.settings.strainPopoutPinned;
+    const seen = id === "bpm" ? this.settings.sawBpmPopoutHint : id === "strain" ? this.settings.sawStrainPopoutHint : this.settings.sawStepsPopoutHint;
+    const was = id === "bpm" ? this.settings.bpmPopoutPinned : id === "strain" ? this.settings.strainPopoutPinned : this.settings.stepsPopoutPinned;
     this.popoutHints[id] = pinning && !was && !seen;
-    this.settings = this.deps.store.save(
-      id === "bpm"
-        ? { ...this.settings, bpmPopoutPinned: pinning, sawBpmPopoutHint: seen || this.popoutHints.bpm }
-        : { ...this.settings, strainPopoutPinned: pinning, sawStrainPopoutHint: seen || this.popoutHints.strain },
-    );
+    const next = { ...this.settings };
+    const remember = seen || this.popoutHints[id];
+    if (id === "bpm") {
+      next.bpmPopoutPinned = pinning;
+      next.sawBpmPopoutHint = remember;
+    } else if (id === "strain") {
+      next.strainPopoutPinned = pinning;
+      next.sawStrainPopoutHint = remember;
+    } else {
+      next.stepsPopoutPinned = pinning;
+      next.sawStepsPopoutHint = remember;
+    }
+    this.settings = this.deps.store.save(next);
     return this.emit();
   }
 
@@ -244,11 +256,20 @@ export class WidgetController {
 
   setPopoutPosition(id: PopoutId, x: number, y: number): void {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    this.settings = this.deps.store.save(
-      id === "bpm"
-        ? { ...this.settings, bpmPopoutX: Math.round(x), bpmPopoutY: Math.round(y) }
-        : { ...this.settings, strainPopoutX: Math.round(x), strainPopoutY: Math.round(y) },
-    );
+    const next = { ...this.settings };
+    const px = Math.round(x);
+    const py = Math.round(y);
+    if (id === "bpm") {
+      next.bpmPopoutX = px;
+      next.bpmPopoutY = py;
+    } else if (id === "strain") {
+      next.strainPopoutX = px;
+      next.strainPopoutY = py;
+    } else {
+      next.stepsPopoutX = px;
+      next.stepsPopoutY = py;
+    }
+    this.settings = this.deps.store.save(next);
   }
 
   setOverlayParts(parts: { showBpm?: boolean; showRecovery?: boolean; showSleep?: boolean }): AppState {
@@ -541,6 +562,9 @@ export class WidgetController {
       strainPopoutEnabled: this.settings.strainPopoutEnabled,
       strainPopoutOpacity: this.settings.strainPopoutOpacity,
       strainPopoutPinned: this.settings.strainPopoutPinned,
+      stepsPopoutEnabled: this.settings.stepsPopoutEnabled,
+      stepsPopoutOpacity: this.settings.stepsPopoutOpacity,
+      stepsPopoutPinned: this.settings.stepsPopoutPinned,
       redirectUri: this.deps.redirectUri ?? REDIRECT_URI,
       connectionError: this.connectionError,
       busy: this.busy,

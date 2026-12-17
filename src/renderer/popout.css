@@ -44,7 +44,7 @@ html, body {
 .heart { width: 19px; height: 19px; color: #ff7d8a; }
 .heart path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 .heart.pulse { animation: beat 0.85s ease-in-out infinite; }
-.bpm, .strain {
+.bpm, .strain, .steps {
   font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.04em;
@@ -96,7 +96,8 @@ html, body {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.disc .strain { font-size: 18px; }
+.disc .strain,
+.disc .steps { font-size: 18px; }
 .pin-btn {
   position: absolute;
   top: 4px;
