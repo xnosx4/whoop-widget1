@@ -54,6 +54,8 @@ public class ShareTests
         Assert.Equal(44, parsed.Cache!.Metrics.Recovery);
         Assert.Equal("Jo hn", parsed.Cache.Metrics.ProfileName);
         Assert.False(parsed.DemoMode);
+        Assert.Equal("own", parsed.AuthMode);
+        Assert.Equal("", parsed.WorkerUrl);
 
         var dir = Path.Combine(Path.GetTempPath(), "whoop-share-" + Guid.NewGuid().ToString("N"));
         var store = new ShareStore(dir, new PrefixProtector());
@@ -88,6 +90,33 @@ public class ShareTests
         }
         await Task.WhenAll(Hold(), Hold());
         Assert.Equal(1, max);
+    }
+
+    [Fact]
+    public void Old_share_with_a_secret_stays_on_the_owner_app()
+    {
+        var parsed = ShareCodec.Parse("""
+            {"version":1,"writtenAt":"2026-04-02T12:00:00.000Z","tokenGeneration":2,"clientId":"client-id","clientSecret":"super-secret-value","demoMode":false,"refreshIntervalMinutes":15,"tokens":null,"cache":null}
+            """);
+        Assert.NotNull(parsed);
+        Assert.Equal("own", parsed!.AuthMode);
+        Assert.Equal("super-secret-value", parsed.ClientSecret);
+        Assert.Equal("", parsed.WorkerUrl);
+    }
+
+    [Fact]
+    public void Hosted_share_never_keeps_a_client_secret()
+    {
+        var parsed = ShareCodec.Parse("""
+            {"version":1,"writtenAt":"2026-04-02T12:00:00.000Z","tokenGeneration":2,"clientId":"public-id","clientSecret":"super-secret-value","authMode":"hosted","workerUrl":"https://oauth.example.test","demoMode":false,"refreshIntervalMinutes":15,"tokens":null,"cache":null}
+            """);
+        Assert.NotNull(parsed);
+        Assert.Equal("hosted", parsed!.AuthMode);
+        Assert.Equal("", parsed.ClientSecret);
+        Assert.Equal("https://oauth.example.test", parsed.WorkerUrl);
+        var serialized = ShareCodec.Serialize(parsed);
+        Assert.DoesNotContain("super-secret-value", serialized);
+        Assert.Equal("", ShareCodec.Parse(serialized)!.ClientSecret);
     }
 }
 
@@ -308,9 +337,50 @@ public class RefreshTests
         Assert.True(outcome.Card.Placeholder);
     }
 
+    [Fact]
+    public async Task Hosted_refresh_uses_the_worker_and_drops_a_client_secret()
+    {
+        var now = DateTimeOffset.Parse("2026-04-02T15:00:00.000Z");
+        string? body = null;
+        Uri? tokenUri = null;
+        var handler = new StubHandler(request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.AbsolutePath.EndsWith("/refresh", StringComparison.Ordinal))
+            {
+                tokenUri = uri;
+                body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return Json(new { access_token = "new-access", refresh_token = "new-refresh", expires_in = 3600, scope = "offline" });
+            }
+            if (uri.AbsolutePath.Contains("/cycle", StringComparison.Ordinal))
+                return Json(new { records = new[] { new { score_state = "SCORED", score = new { strain = 8, kilojoule = 4184 } } } });
+            if (uri.AbsolutePath.Contains("/recovery", StringComparison.Ordinal))
+                return Json(new { records = new[] { new { score_state = "SCORED", score = new { recovery_score = 70, hrv_rmssd_milli = 55, resting_heart_rate = 50 } } } });
+            if (uri.AbsolutePath.Contains("/sleep", StringComparison.Ordinal)) return Json(new { records = Array.Empty<object>() });
+            if (uri.AbsolutePath.Contains("/profile", StringComparison.Ordinal)) return Json(new { first_name = "John" });
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+        var doc = SignedIn(now) with
+        {
+            AuthMode = "hosted",
+            ClientSecret = "super-secret-value",
+            WorkerUrl = "https://oauth.example.test",
+        };
+        var outcome = await WhoopData.RefreshAsync(doc, new HttpClient(handler), now, CancellationToken.None);
+        Assert.Equal("https://oauth.example.test/refresh", tokenUri!.ToString());
+        Assert.DoesNotContain("client_secret", body);
+        Assert.DoesNotContain("super-secret-value", body);
+        Assert.Contains("old-refresh", body);
+        Assert.Equal("", outcome.Document.ClientSecret);
+        Assert.Equal("new-refresh", outcome.Document.Tokens!.RefreshToken);
+        Assert.Equal("hosted", outcome.Document.AuthMode);
+        Assert.True(outcome.WriteBack);
+    }
+
     private static ShareDocument SignedIn(DateTimeOffset now) => ShareDocument.Empty(now) with
     {
         DemoMode = false,
+        AuthMode = "own",
         ClientId = "client-id",
         ClientSecret = "super-secret-value",
         TokenGeneration = 2,

@@ -70,7 +70,7 @@
         <span class="brand">STRAP STATS</span>
       </header>
       <h1>Privacy policy</h1>
-      <p class="updated">Last updated 13 December 2026</p>
+      <p class="updated">Last updated 17 December 2026</p>
       <p>
         Strap Stats is an unofficial desktop app for your own WHOOP account. It is not
         affiliated with WHOOP. This page is the privacy policy shown when you connect the app.
@@ -95,14 +95,26 @@
 
       <h2>Where the data stays</h2>
       <p>
-        The app runs on your computer. It does not send your WHOOP data to a server run by this
-        project. The only network requests for your data go from your computer to WHOOP at
-        api.prod.whoop.com.
+        The app runs on your computer. Recovery, strain, sleep, and the other scores are requested
+        from this computer directly to WHOOP at api.prod.whoop.com. They are not sent to a server
+        run by this project.
+      </p>
+      <p>
+        Connect WHOOP sends the sign-in code, and later the refresh token, to a small Cloudflare
+        Worker run for this app. That happens only during sign-in and refresh. The Worker forwards
+        them to WHOOP, returns the tokens to this computer, and does not store them. The WHOOP
+        client secret stays on that Worker so it is not copied onto your computer. The person who
+        runs the Worker can see those sign-in and refresh requests in Cloudflare. They do not
+        receive your scores from the app.
+      </p>
+      <p>
+        If you use your own WHOOP developer app under Advanced, the app talks to WHOOP directly.
+        The Worker is not used, and the client secret stays on this computer.
       </p>
       <p>On your computer, the app stores:</p>
       <ul>
-        <li>The WHOOP client secret and sign-in tokens, encrypted with the operating system’s secure storage (DPAPI on Windows)</li>
-        <li>Your client ID, window position, show-on options, refresh interval, and demo-mode switch</li>
+        <li>Sign-in tokens, encrypted with the operating system’s secure storage (DPAPI on Windows). A client secret is stored the same way only if you use your own WHOOP developer app</li>
+        <li>Your own client ID, when you entered one, plus window position, show-on options, refresh interval, and the demo-mode switch</li>
         <li>The last successful scores, so the widget can still show them when you are offline</li>
       </ul>
 
@@ -122,8 +134,8 @@
 
       <h2>Who controls the app</h2>
       <p>
-        This is a personal desktop app. The person who created the WHOOP developer app controls
-        the copy on their computer. There is no separate company collecting the data.
+        This is a personal desktop app. The person who published it runs the sign-in Worker and
+        holds the WHOOP client secret there. There is no separate company collecting your scores.
       </p>
 
       <footer>

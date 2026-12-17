@@ -1,5 +1,6 @@
 import type { PopoutId } from "../shared/bridge";
 import { MAX_OPACITY, MIN_OPACITY, REDIRECT_URI, WHOOP_SCOPES, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, isAllowedInterval } from "../shared/constants";
+import { readHostedConfig, type AuthMode, type HostedEndpoint } from "../shared/hosted";
 import { demoDashboard, emptyMetrics, toDashboard } from "../shared/dashboard";
 import { demoHealth, emptyHealth } from "../shared/health";
 import { demoSleepDetail, emptySleepDetail } from "../shared/sleep-detail";
@@ -23,13 +24,17 @@ export interface ControllerDeps {
   redirectUri?: string;
   createState?: () => string;
   now?: () => number;
+  /** Undefined reads CLIENT_ID and WORKER_URL. Null means this copy is not filled in. */
+  hosted?: HostedEndpoint | null;
 }
 
-function safeConnectMessage(error: unknown): string {
+function safeConnectMessage(error: unknown, mode: AuthMode): string {
   if (error instanceof CallbackError || error instanceof AuthError || error instanceof OfflineError) {
     return error.message;
   }
-  return "Couldn't finish connecting to WHOOP. Check the client ID, secret, and redirect URI.";
+  return mode === "hosted"
+    ? "Couldn't finish connecting to WHOOP. Try Connect WHOOP again."
+    : "Couldn't finish connecting to WHOOP. Check the client ID, secret, and redirect URI.";
 }
 
 function dashboardErrorMessage(error: unknown, hasCache: boolean): string {
@@ -307,8 +312,8 @@ export class WidgetController {
     return this.enqueue(() => this.saveCredentialsUnlocked(clientId, clientSecret));
   }
 
-  connect(): Promise<AppState> {
-    return this.enqueue(() => this.connectUnlocked());
+  connect(mode: AuthMode = "own"): Promise<AppState> {
+    return this.enqueue(() => (mode === "hosted" ? this.connectHostedUnlocked() : this.connectOwnUnlocked()));
   }
 
   disconnect(): Promise<AppState> {
@@ -321,7 +326,7 @@ export class WidgetController {
         await task();
       } catch (error) {
         this.busy = false;
-        this.connectionError = safeConnectMessage(error);
+        this.connectionError = safeConnectMessage(error, this.settings.authMode);
       }
     });
     this.queue = run.then(
@@ -352,20 +357,41 @@ export class WidgetController {
     this.connectionError = "Enter the Client Secret for this app.";
   }
 
-  private async connectUnlocked(): Promise<void> {
+  private async connectOwnUnlocked(): Promise<void> {
     this.connectionError = null;
     const clientSecret = await this.deps.secrets.getClientSecret();
     if (!this.settings.clientId || !clientSecret) {
       this.connectionError = "Enter your WHOOP Client ID and Client Secret, then try again.";
       return;
     }
+    await this.runOAuth(this.settings.clientId, "own");
+  }
 
+  private async connectHostedUnlocked(): Promise<void> {
+    this.connectionError = null;
+    const hosted = this.hostedEndpoint();
+    if (!hosted) {
+      this.connectionError = "Connect WHOOP is not set up yet because the Worker URL is still a placeholder. Use Advanced to connect your own WHOOP developer app.";
+      return;
+    }
+    await this.runOAuth(hosted.clientId, "hosted");
+  }
+
+  private hostedEndpoint(): HostedEndpoint | null {
+    if (this.deps.hosted !== undefined) return this.deps.hosted;
+    return readHostedConfig();
+  }
+
+  private async runOAuth(clientId: string, mode: AuthMode): Promise<void> {
+    const previous = this.settings.authMode;
+    this.settings = this.deps.store.save({ ...this.settings, authMode: mode });
     this.busy = true;
     this.emit();
+    let exchanged = false;
     try {
       const state = this.createState();
       const url = buildAuthorizeUrl({
-        clientId: this.settings.clientId,
+        clientId,
         redirectUri: this.deps.redirectUri ?? REDIRECT_URI,
         state,
         scopes: WHOOP_SCOPES,
@@ -380,6 +406,7 @@ export class WidgetController {
         }
         const { code } = await wait.result;
         await this.deps.session.exchangeAuthorizationCode(code);
+        exchanged = true;
       } catch (error) {
         wait.cancel();
         throw error;
@@ -389,7 +416,8 @@ export class WidgetController {
       await this.refreshUnlocked({ keepBusy: true });
       this.connectionError = null;
     } catch (error) {
-      this.connectionError = safeConnectMessage(error);
+      if (!exchanged) this.settings = this.deps.store.save({ ...this.settings, authMode: previous });
+      this.connectionError = safeConnectMessage(error, mode);
       this.connected = await this.deps.session.hasTokens();
     } finally {
       this.busy = false;
@@ -494,6 +522,8 @@ export class WidgetController {
       refreshIntervalMinutes: this.settings.refreshIntervalMinutes,
       connected: this.connected,
       secretSaved: this.hasSecret,
+      authMode: this.settings.authMode,
+      hostedReady: this.hostedEndpoint() != null,
       clientId: this.settings.clientId,
       opacity: this.settings.opacity,
       heartRateDeviceId: this.settings.heartRateDeviceId,

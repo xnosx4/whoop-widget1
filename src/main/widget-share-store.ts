@@ -30,7 +30,7 @@ export interface WidgetShare {
   read(): Promise<WidgetShareDocument | null>;
   update(mutator: (current: WidgetShareDocument) => WidgetShareDocument | null): Promise<void>;
   publishMetadata(
-    next: Pick<WidgetShareDocument, "clientId" | "clientSecret" | "demoMode" | "refreshIntervalMinutes" | "cache">,
+    next: Pick<WidgetShareDocument, "clientId" | "clientSecret" | "authMode" | "workerUrl" | "demoMode" | "refreshIntervalMinutes" | "cache">,
   ): Promise<void>;
   watch(onChange: () => void): () => void;
 }

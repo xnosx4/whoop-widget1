@@ -1,6 +1,6 @@
 {
   "name": "whoop-widget",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Unofficial Windows desktop app for recovery, strain, and sleep. Works with a WHOOP account.",
   "author": "Strap Stats",
@@ -8,6 +8,7 @@
   "scripts": {
     "postinstall": "node scripts/ensure-electron.js",
     "build": "node scripts/build.js",
+    "build:worker": "node scripts/build-worker.js",
     "start": "npm run build && electron .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "tsc -p tsconfig.test.json",

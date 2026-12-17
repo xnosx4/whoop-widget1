@@ -92,6 +92,9 @@ const clientId = byId<HTMLInputElement>("clientId");
 const clientSecret = byId<HTMLInputElement>("clientSecret");
 const redirectUri = byId<HTMLInputElement>("redirectUri");
 const copyRedirect = byId<HTMLButtonElement>("copyRedirect");
+const connectWhoopBtn = byId<HTMLButtonElement>("connectWhoopBtn");
+const hostedNote = byId<HTMLElement>("hostedNote");
+const advancedAuth = byId<HTMLDetailsElement>("advancedAuth");
 const connectBtn = byId<HTMLButtonElement>("connectBtn");
 const disconnectBtn = byId<HTMLButtonElement>("disconnectBtn");
 const intervalButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("#interval [data-minutes]"));
@@ -256,14 +259,20 @@ function render(state: AppState): void {
   if (document.activeElement !== opacitySlider) opacitySlider.value = String(state.opacity);
   opacityValue.textContent = `${state.opacity}% solid`;
   applyCardAlpha(state.opacity);
-  connectBtn.textContent = state.connected ? "Reconnect" : "Connect account";
+  connectWhoopBtn.textContent = state.connected && state.authMode === "hosted" ? "Reconnect" : "Connect WHOOP";
+  connectWhoopBtn.disabled = state.busy;
+  hostedNote.textContent = state.hostedReady
+    ? "Uses the connection shipped with this app. The client secret stays with the sign-in helper, not on this PC."
+    : "Connect WHOOP needs the Worker URL filled in. Use Advanced below until that address is set.";
+  if (state.authMode === "own") advancedAuth.open = true;
+  connectBtn.textContent = state.connected && state.authMode === "own" ? "Reconnect" : "Connect account";
   connectBtn.disabled = state.busy;
   disconnectBtn.disabled = !state.connected || state.busy;
   if (!signingIn) settingsMessage.textContent = state.connectionError ?? "";
 
   applying = false;
   document.body.dataset.ready = "1";
-  if (!offeredSetup && !state.secretSaved) {
+  if (!offeredSetup && !state.connected) {
     offeredSetup = true;
     setSettingsOpen(true);
   }
@@ -320,7 +329,7 @@ function setView(view: AppView): void {
   settingsBtn.setAttribute("aria-pressed", view === "settings" ? "true" : "false");
   healthBtn.setAttribute("aria-pressed", view === "health" ? "true" : "false");
   viewElement(view).scrollTop = scrollMemory[view];
-  if (view === "settings" && !clientId.value) clientId.focus();
+  if (view === "settings" && latest?.authMode === "own" && !clientId.value) clientId.focus();
   applyWindowScale();
 }
 
@@ -652,8 +661,11 @@ function bind(api: NonNullable<Window["whoop"]>): void {
       }, 1200);
     });
   });
+  connectWhoopBtn.addEventListener("click", () => {
+    void signInHosted(api);
+  });
   connectBtn.addEventListener("click", () => {
-    void signIn(api);
+    void signInOwn(api);
   });
   disconnectBtn.addEventListener("click", () => {
     void api.disconnect();
@@ -713,7 +725,22 @@ function bind(api: NonNullable<Window["whoop"]>): void {
   }, 30_000);
 }
 
-async function signIn(api: NonNullable<Window["whoop"]>): Promise<void> {
+async function signInHosted(api: NonNullable<Window["whoop"]>): Promise<void> {
+  signingIn = true;
+  settingsMessage.textContent = "Waiting for WHOOP in your browser…";
+  connectWhoopBtn.disabled = true;
+  try {
+    const next = await api.connect("hosted");
+    signingIn = false;
+    render(next);
+    if (!next.connectionError && next.connected) setSettingsOpen(false);
+  } finally {
+    signingIn = false;
+    connectWhoopBtn.disabled = latest?.busy ?? false;
+  }
+}
+
+async function signInOwn(api: NonNullable<Window["whoop"]>): Promise<void> {
   signingIn = true;
   settingsMessage.textContent = "Waiting for WHOOP in your browser…";
   connectBtn.disabled = true;
@@ -725,7 +752,7 @@ async function signIn(api: NonNullable<Window["whoop"]>): Promise<void> {
       return;
     }
     clientSecret.value = "";
-    const next = await api.connect();
+    const next = await api.connect("own");
     signingIn = false;
     render(next);
     if (!next.connectionError && next.connected) setSettingsOpen(false);

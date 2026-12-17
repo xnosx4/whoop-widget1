@@ -60,6 +60,10 @@ test("settings drop secrets and repair bad values", () => {
   assert.equal(settings.showOnLockScreen, false);
   assert.equal(settings.everyDesktop, true);
   assert.equal(settings.clientId, "app-id");
+  assert.equal(settings.authMode, "own");
+  assert.equal(normalizeSettings({}).authMode, "hosted");
+  assert.equal(normalizeSettings({ authMode: "hosted", clientId: "app-id" }).authMode, "hosted");
+  assert.equal(defaultSettings().authMode, "hosted");
   assert.equal(settings.windowX, 13);
   assert.equal(settings.windowY, null);
   assert.equal(settings.opacity, 100);
@@ -216,6 +220,8 @@ test("presentation falls back to calories and surfaces connection errors", () =>
     refreshIntervalMinutes: 15,
     connected: false,
     secretSaved: false,
+    authMode: "hosted",
+    hostedReady: false,
     clientId: "",
     opacity: 100,
     redirectUri: "http://localhost:8765/callback",

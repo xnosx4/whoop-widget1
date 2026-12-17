@@ -1,5 +1,6 @@
 import { API_BASE, REDIRECT_URI, TOKEN_URL, USER_AGENT } from "../shared/constants";
 import { AuthError, OfflineError } from "../shared/errors";
+import { workerOrigin } from "../shared/hosted";
 import { authorizationCodeBody, parseTokenResponse, refreshTokenBody } from "../shared/oauth";
 import { isRecord } from "../shared/parse";
 import type { TokenSet } from "../shared/types";
@@ -7,9 +8,23 @@ import type { AuthSession, TokenRepository } from "./contracts";
 
 const REFRESH_SKEW_MS = 60_000;
 
+export interface WhoopCredentialInput {
+  mode?: "own" | "hosted";
+  clientId: string;
+  clientSecret?: string;
+  workerUrl?: string;
+}
+
+interface ResolvedCredentials {
+  mode: "own" | "hosted";
+  clientId: string;
+  clientSecret: string;
+  workerUrl: string;
+}
+
 export interface WhoopSessionOptions {
   tokens: TokenRepository;
-  credentials: () => Promise<{ clientId: string; clientSecret: string } | null>;
+  credentials: () => Promise<WhoopCredentialInput | null>;
   fetchImpl?: typeof fetch;
   now?: () => number;
   /** Held across a token refresh so the lock screen provider cannot rotate the same refresh token. Reentrant on the same call. */
@@ -52,16 +67,19 @@ export class WhoopSession implements AuthSession {
 
   async exchangeAuthorizationCode(code: string): Promise<void> {
     const creds = await this.requireCredentials();
-    await this.exclusive(() =>
-      this.postToken(
+    await this.exclusive(() => {
+      if (creds.mode === "hosted") {
+        return this.postHosted("exchange", { code, redirect_uri: this.redirectUri }, creds.workerUrl);
+      }
+      return this.postDirect(
         authorizationCodeBody({
           code,
           clientId: creds.clientId,
           clientSecret: creds.clientSecret,
           redirectUri: this.redirectUri,
         }),
-      ),
-    );
+      );
+    });
   }
 
   async disconnect(): Promise<void> {
@@ -101,7 +119,10 @@ export class WhoopSession implements AuthSession {
       const current = await this.tokens.load();
       if (!current) throw new AuthError("Connect your account in Settings.");
       const creds = await this.requireCredentials();
-      return this.postToken(
+      if (creds.mode === "hosted") {
+        return this.postHosted("refresh", { refresh_token: current.refreshToken }, creds.workerUrl);
+      }
+      return this.postDirect(
         refreshTokenBody({
           refreshToken: current.refreshToken,
           clientId: creds.clientId,
@@ -111,21 +132,29 @@ export class WhoopSession implements AuthSession {
     });
   }
 
-  private async requireCredentials(): Promise<{ clientId: string; clientSecret: string }> {
-    const creds = await this.credentials();
-    if (!creds?.clientId || !creds.clientSecret) {
-      throw new AuthError("Enter your WHOOP Client ID and Client Secret in Settings.");
+  private async requireCredentials(): Promise<ResolvedCredentials> {
+    const creds = resolveCredentials(await this.credentials());
+    if (!creds) {
+      throw new AuthError("Connect WHOOP in Settings. If you use your own developer app, enter its Client ID and Client Secret under Advanced.");
     }
     return creds;
   }
 
-  private async postToken(body: URLSearchParams): Promise<TokenSet> {
+  private postDirect(body: URLSearchParams): Promise<TokenSet> {
+    return this.completeToken(TOKEN_URL, "application/x-www-form-urlencoded", body.toString(), false);
+  }
+
+  private postHosted(path: "exchange" | "refresh", payload: Record<string, string>, workerUrl: string): Promise<TokenSet> {
+    return this.completeToken(`${workerUrl}/${path}`, "application/json", JSON.stringify(payload), true);
+  }
+
+  private async completeToken(url: string, contentType: string, body: string, hosted: boolean): Promise<TokenSet> {
     let response: Response;
     try {
-      response = await this.fetchImpl(TOKEN_URL, {
+      response = await this.fetchImpl(url, {
         method: "POST",
         headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
+          "Content-Type": contentType,
           Accept: "application/json",
           "User-Agent": USER_AGENT,
         },
@@ -149,11 +178,26 @@ export class WhoopSession implements AuthSession {
         await this.tokens.clear();
         throw new AuthError("The WHOOP session expired. Connect again from Settings.");
       }
-      throw new AuthError("WHOOP rejected the sign-in. Check the client ID, secret, and redirect URI.");
+      throw new AuthError(
+        hosted
+          ? "WHOOP rejected the sign-in. Try Connect WHOOP again."
+          : "WHOOP rejected the sign-in. Check the client ID, secret, and redirect URI.",
+      );
     }
 
     const tokens = parseTokenResponse(payload, this.now());
     await this.tokens.save(tokens);
     return tokens;
   }
+}
+
+function resolveCredentials(input: WhoopCredentialInput | null): ResolvedCredentials | null {
+  if (!input?.clientId) return null;
+  if (input.mode === "hosted") {
+    const origin = input.workerUrl ? workerOrigin(input.workerUrl) : null;
+    if (!origin) return null;
+    return { mode: "hosted", clientId: input.clientId, clientSecret: "", workerUrl: origin };
+  }
+  if (!input.clientSecret) return null;
+  return { mode: "own", clientId: input.clientId, clientSecret: input.clientSecret, workerUrl: "" };
 }

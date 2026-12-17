@@ -11,7 +11,7 @@ public static class WhoopData
 {
     public const string TokenUrl = "https://api.prod.whoop.com/oauth/oauth2/token";
     public const string ApiBase = "https://api.prod.whoop.com/developer";
-    public const string UserAgent = "WHOOPWidget/1.0";
+    public const string UserAgent = "WHOOPWidget/1.1";
     public const int RefreshSkewMs = 60_000;
 
     public static readonly Metrics Demo = new(
@@ -34,11 +34,13 @@ public static class WhoopData
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        var strippedSecret = document.AuthMode == "hosted" && document.ClientSecret.Length > 0;
+        if (strippedSecret) document = document with { ClientSecret = "" };
         if (document.DemoMode)
-            return new RefreshOutcome(document, WidgetCard.From(document, now, stale: false, signedOut: false), false);
+            return new RefreshOutcome(document, WidgetCard.From(document, now, stale: false, signedOut: false), strippedSecret);
 
-        if (document.Tokens is null || document.ClientId.Length == 0 || document.ClientSecret.Length == 0)
-            return new RefreshOutcome(document, WidgetCard.Connect("Connect your account in Strap Stats on this PC."), false);
+        if (!CanRefresh(document))
+            return new RefreshOutcome(document, WidgetCard.Connect("Connect your account in Strap Stats on this PC."), strippedSecret);
 
         var working = document;
         try
@@ -78,7 +80,7 @@ public static class WhoopData
             var card = working.Cache is null
                 ? WidgetCard.Connect("Couldn't reach WHOOP. The numbers will show after the next update.")
                 : WidgetCard.From(working, now, stale: true, signedOut: false);
-            return new RefreshOutcome(working, card, tokensChanged, working.Cache is not null, false);
+            return new RefreshOutcome(working, card, tokensChanged || strippedSecret, working.Cache is not null, false);
         }
     }
 
@@ -111,6 +113,26 @@ public static class WhoopData
             TextOf(sleepRecord, "end"));
     }
 
+    public static bool UsesWorker(ShareDocument document) =>
+        document.AuthMode == "hosted" && IsWorkerOrigin(document.WorkerUrl);
+
+    public static bool CanRefresh(ShareDocument document)
+    {
+        if (document.Tokens is null) return false;
+        if (document.AuthMode == "hosted") return IsWorkerOrigin(document.WorkerUrl);
+        return document.ClientId.Length > 0 && document.ClientSecret.Length > 0;
+    }
+
+    public static bool IsWorkerOrigin(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length > 300) return false;
+        if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri)) return false;
+        if (uri.Scheme != Uri.UriSchemeHttps) return false;
+        if (!string.IsNullOrEmpty(uri.UserInfo)) return false;
+        if (uri.Query.Length > 0 || uri.Fragment.Length > 0) return false;
+        return uri.AbsolutePath is "/" or "";
+    }
+
     private static async Task<ShareDocument> EnsureAccessTokenAsync(
         ShareDocument document,
         HttpClient http,
@@ -121,14 +143,20 @@ public static class WhoopData
         var token = document.Tokens ?? throw new WhoopCallException(auth: true, invalidGrant: false, offline: false);
         var remaining = token.ExpiresAt - now.ToUnixTimeMilliseconds();
         if (!force && remaining > RefreshSkewMs) return document;
-        var refreshed = await PostTokenAsync(http, new Dictionary<string, string>
-        {
-            ["grant_type"] = "refresh_token",
-            ["refresh_token"] = token.RefreshToken,
-            ["client_id"] = document.ClientId,
-            ["client_secret"] = document.ClientSecret,
-            ["scope"] = "offline",
-        }, now, cancellationToken).ConfigureAwait(false);
+        Task<TokenSet> refreshedTask = UsesWorker(document)
+            ? PostJsonAsync(http, document.WorkerUrl.TrimEnd('/') + "/refresh", new Dictionary<string, string>
+            {
+                ["refresh_token"] = token.RefreshToken,
+            }, now, cancellationToken)
+            : PostTokenAsync(http, new Dictionary<string, string>
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = token.RefreshToken,
+                ["client_id"] = document.ClientId,
+                ["client_secret"] = document.ClientSecret,
+                ["scope"] = "offline",
+            }, now, cancellationToken);
+        var refreshed = await refreshedTask.ConfigureAwait(false);
         return document with
         {
             Tokens = refreshed,
@@ -204,14 +232,41 @@ public static class WhoopData
         }
     }
 
-    private static async Task<TokenSet> PostTokenAsync(
+    private static Task<TokenSet> PostJsonAsync(
+        HttpClient http,
+        string url,
+        Dictionary<string, string> body,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"),
+        };
+        return SendTokenAsync(http, request, now, cancellationToken);
+    }
+
+    private static Task<TokenSet> PostTokenAsync(
         HttpClient http,
         Dictionary<string, string> body,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, TokenUrl);
-        request.Content = new FormUrlEncodedContent(body);
+        var request = new HttpRequestMessage(HttpMethod.Post, TokenUrl)
+        {
+            Content = new FormUrlEncodedContent(body),
+        };
+        return SendTokenAsync(http, request, now, cancellationToken);
+    }
+
+    private static async Task<TokenSet> SendTokenAsync(
+        HttpClient http,
+        HttpRequestMessage request,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        using (request)
+        {
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
         HttpResponseMessage response;
@@ -247,6 +302,7 @@ public static class WhoopData
                 if (parsed is null) throw new WhoopCallException(auth: true, invalidGrant: false, offline: false);
                 return ReadTokenResponse(parsed.RootElement, now);
             }
+        }
         }
     }
 

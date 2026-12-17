@@ -37,7 +37,9 @@ public sealed record ShareDocument(
     bool DemoMode,
     int RefreshIntervalMinutes,
     TokenSet? Tokens,
-    CachedMetrics? Cache)
+    CachedMetrics? Cache,
+    string AuthMode = "own",
+    string WorkerUrl = "")
 {
     public const int LockStaleMs = 120_000;
 
@@ -50,7 +52,9 @@ public sealed record ShareDocument(
         true,
         15,
         null,
-        null);
+        null,
+        "hosted",
+        "");
 
     public static int NormalizeInterval(int minutes) => minutes is 5 or 15 or 30 or 60 ? minutes : 15;
 }
@@ -90,7 +94,9 @@ public static class ShareCodec
             writer.WriteString("writtenAt", doc.WrittenAt);
             writer.WriteNumber("tokenGeneration", doc.TokenGeneration);
             writer.WriteString("clientId", doc.ClientId);
-            writer.WriteString("clientSecret", doc.ClientSecret);
+            writer.WriteString("clientSecret", doc.AuthMode == "hosted" ? "" : doc.ClientSecret);
+            writer.WriteString("authMode", doc.AuthMode == "hosted" ? "hosted" : "own");
+            writer.WriteString("workerUrl", doc.AuthMode == "hosted" ? doc.WorkerUrl : "");
             writer.WriteBoolean("demoMode", doc.DemoMode);
             writer.WriteNumber("refreshIntervalMinutes", doc.RefreshIntervalMinutes);
             if (doc.Tokens is null) writer.WriteNull("tokens");
@@ -123,6 +129,10 @@ public static class ShareCodec
                 ? secret.GetString() ?? ""
                 : "";
             if (clientId.Length > 200 || clientSecret.Length > 500) return null;
+            var workerUrl = ReadWorkerUrl(root);
+            var authMode = ReadAuthMode(root, clientSecret, workerUrl);
+            if (authMode == "hosted") clientSecret = "";
+            else workerUrl = "";
             var interval = 15;
             if (root.TryGetProperty("refreshIntervalMinutes", out var intervalValue) && intervalValue.ValueKind == JsonValueKind.Number && intervalValue.TryGetInt32(out var parsedInterval))
                 interval = ShareDocument.NormalizeInterval(parsedInterval);
@@ -139,7 +149,7 @@ public static class ShareCodec
                 if (cache is null) return null;
             }
             var demo = root.TryGetProperty("demoMode", out var demoValue) && demoValue.ValueKind == JsonValueKind.True;
-            return new ShareDocument(1, writtenAt, generationValue, clientId.Trim(), clientSecret, demo, interval, tokens, cache);
+            return new ShareDocument(1, writtenAt, generationValue, clientId.Trim(), clientSecret, demo, interval, tokens, cache, authMode, workerUrl);
         }
         catch (JsonException)
         {
@@ -201,6 +211,29 @@ public static class ShareCodec
     {
         if (value is null) writer.WriteNull(name);
         else writer.WriteNumber(name, value.Value);
+    }
+
+    private static string ReadWorkerUrl(JsonElement root)
+    {
+        var text = ReadString(root, "workerUrl");
+        if (text is null) return "";
+        text = text.Trim();
+        if (text.Length is < 12 or > 300) return "";
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)) return "";
+        if (uri.Scheme != Uri.UriSchemeHttps) return "";
+        if (!string.IsNullOrEmpty(uri.UserInfo)) return "";
+        if (uri.Query.Length > 0 || uri.Fragment.Length > 0) return "";
+        if (uri.AbsolutePath is not "/" and not "") return "";
+        return uri.GetLeftPart(UriPartial.Authority);
+    }
+
+    private static string ReadAuthMode(JsonElement root, string clientSecret, string workerUrl)
+    {
+        var raw = ReadString(root, "authMode");
+        if (raw is "hosted" or "own") return raw;
+        if (clientSecret.Length > 0) return "own";
+        if (workerUrl.Length > 0) return "hosted";
+        return "own";
     }
 
     private static TokenSet? ReadToken(JsonElement element)

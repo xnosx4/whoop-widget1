@@ -3,6 +3,7 @@
  * Both sides must keep this JSON shape. The file header is WWSH plus a version byte.
  */
 import { DEFAULT_REFRESH_MINUTES, isAllowedInterval } from "./constants";
+import { workerOrigin, type AuthMode } from "./hosted";
 import { asNumber, asString, isRecord } from "./parse";
 import { parseCachedMetrics } from "./settings";
 import type { CachedMetrics, TokenSet } from "./types";
@@ -20,6 +21,9 @@ export interface WidgetShareDocument {
   tokenGeneration: number;
   clientId: string;
   clientSecret: string;
+  authMode: AuthMode;
+  /** Origin of the sign-in Worker. Empty when authMode is own. The secret is never stored for hosted mode. */
+  workerUrl: string;
   demoMode: boolean;
   refreshIntervalMinutes: number;
   tokens: TokenSet | null;
@@ -33,6 +37,8 @@ export function emptyShare(writtenAt: string): WidgetShareDocument {
     tokenGeneration: 0,
     clientId: "",
     clientSecret: "",
+    authMode: "hosted",
+    workerUrl: "",
     demoMode: true,
     refreshIntervalMinutes: DEFAULT_REFRESH_MINUTES,
     tokens: null,
@@ -69,7 +75,9 @@ export function parseShareJson(raw: string): WidgetShareDocument | null {
   const interval = asNumber(parsed.refreshIntervalMinutes);
   const clientId = asString(parsed.clientId) ?? "";
   const clientSecret = typeof parsed.clientSecret === "string" ? parsed.clientSecret : "";
+  const workerUrl = workerOrigin(typeof parsed.workerUrl === "string" ? parsed.workerUrl : "") ?? "";
   if (clientId.length > 200 || clientSecret.length > 500) return null;
+  const authMode = readAuthMode(parsed.authMode, clientSecret, workerUrl);
   const tokens = parsed.tokens == null ? null : parseTokenSet(parsed.tokens);
   if (parsed.tokens != null && !tokens) return null;
   const cache = parsed.cache == null ? null : parseCachedMetrics(parsed.cache);
@@ -79,7 +87,9 @@ export function parseShareJson(raw: string): WidgetShareDocument | null {
     writtenAt: parsed.writtenAt,
     tokenGeneration: generation,
     clientId,
-    clientSecret,
+    clientSecret: authMode === "hosted" ? "" : clientSecret,
+    authMode,
+    workerUrl: authMode === "hosted" ? workerUrl : "",
     demoMode: parsed.demoMode === true,
     refreshIntervalMinutes: interval != null && isAllowedInterval(interval) ? interval : DEFAULT_REFRESH_MINUTES,
     tokens,
@@ -87,8 +97,19 @@ export function parseShareJson(raw: string): WidgetShareDocument | null {
   };
 }
 
+function readAuthMode(value: unknown, clientSecret: string, workerUrl: string): AuthMode {
+  if (value === "hosted" || value === "own") return value;
+  if (clientSecret.length > 0) return "own";
+  if (workerUrl.length > 0) return "hosted";
+  return "own";
+}
+
 export function serializeShare(doc: WidgetShareDocument): string {
-  return JSON.stringify(doc);
+  const safe =
+    doc.authMode === "hosted"
+      ? { ...doc, clientSecret: "" }
+      : { ...doc, workerUrl: "" };
+  return JSON.stringify(safe);
 }
 
 export function encodeShareBlob(protectedPayload: Uint8Array): Buffer {
@@ -111,11 +132,13 @@ export function decodeShareBlob(blob: Uint8Array): Buffer | null {
 
 export function metadataEquals(
   doc: WidgetShareDocument,
-  next: Pick<WidgetShareDocument, "clientId" | "clientSecret" | "demoMode" | "refreshIntervalMinutes" | "cache">,
+  next: Pick<WidgetShareDocument, "clientId" | "clientSecret" | "authMode" | "workerUrl" | "demoMode" | "refreshIntervalMinutes" | "cache">,
 ): boolean {
   return (
     doc.clientId === next.clientId &&
     doc.clientSecret === next.clientSecret &&
+    doc.authMode === next.authMode &&
+    doc.workerUrl === next.workerUrl &&
     doc.demoMode === next.demoMode &&
     doc.refreshIntervalMinutes === next.refreshIntervalMinutes &&
     JSON.stringify(doc.cache) === JSON.stringify(next.cache)

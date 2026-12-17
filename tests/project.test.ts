@@ -42,6 +42,8 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(html, /id="setupGuide"/);
   assert.match(html, /developer\.whoop\.com/);
   assert.match(html, /strapstats:\/\/oauth\/callback/);
+  assert.match(html, /Connect WHOOP/);
+  assert.match(html, /Advanced: use my own WHOOP developer app/);
 
   const identity = fs.readFileSync(path.join(root, "store/identity.json"), "utf8");
   const submit = fs.readFileSync(path.join(root, "docs/store/SUBMIT.md"), "utf8");
@@ -97,6 +99,6 @@ test("the lock screen package declares a small widget and the install script", (
   assert.match(script, /nuget\.org/);
   assert.match(script, /WhoopWidget\*\.msix/);
   assert.match(script, /Skipping CurrentUser\\Root/);
-  assert.match(manifest, /1\.0\.9\.0/);
+  assert.match(manifest, /1\.1\.0\.0/);
   assert.match(script, /ForceUpdateFromAnyVersion/);
 });

@@ -8,6 +8,7 @@ import fs from "fs";
 import path from "path";
 import { CHANNELS } from "../shared/channels";
 import { APP_USER_MODEL_ID, CALLBACK_PORT, STORE_PROTOCOL, STORE_REDIRECT_URI, REDIRECT_URI, WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH } from "../shared/constants";
+import { readHostedConfig, shareAuthFields } from "../shared/hosted";
 import { isRecord } from "../shared/parse";
 import { presenceLevel } from "../shared/presence";
 import { roundRecovery } from "../shared/recovery";
@@ -152,9 +153,14 @@ async function start(): Promise<void> {
     exclusive: share ? (run) => share.exclusive(run) : undefined,
     credentials: async () => {
       const settings = settingsStore.load();
+      if (settings.authMode === "hosted") {
+        const hosted = readHostedConfig();
+        if (!hosted) return null;
+        return { mode: "hosted" as const, clientId: hosted.clientId, workerUrl: hosted.workerUrl };
+      }
       const clientSecret = await secure.secrets.getClientSecret();
       if (!settings.clientId || !clientSecret) return null;
-      return { clientId: settings.clientId, clientSecret };
+      return { mode: "own" as const, clientId: settings.clientId, clientSecret };
     },
   });
   const controller = new WidgetController({
@@ -195,9 +201,14 @@ async function start(): Promise<void> {
     try {
       const settings = settingsStore.load();
       const clientSecret = (await secure.secrets.getClientSecret()) ?? "";
+      const auth = shareAuthFields({
+        authMode: settings.authMode,
+        ownClientId: settings.clientId,
+        ownClientSecret: clientSecret,
+        hosted: readHostedConfig(),
+      });
       await share.publishMetadata({
-        clientId: settings.clientId,
-        clientSecret,
+        ...auth,
         demoMode: settings.demoMode,
         refreshIntervalMinutes: settings.refreshIntervalMinutes,
         cache: settings.cache,
@@ -605,7 +616,7 @@ function wireIpc(controller: WidgetController): void {
     const clientSecret = isRecord(payload) && typeof payload.clientSecret === "string" ? payload.clientSecret : "";
     return controller.saveCredentials(clientId, clientSecret);
   });
-  ipcMain.handle(CHANNELS.connect, () => controller.connect());
+  ipcMain.handle(CHANNELS.connect, (_event, mode: unknown) => controller.connect(mode === "hosted" ? "hosted" : "own"));
   ipcMain.handle(CHANNELS.disconnect, () => controller.disconnect());
   ipcMain.handle(CHANNELS.hide, () => {
     if (!win || win.isDestroyed() || win.isMinimized()) return;

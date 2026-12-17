@@ -1,0 +1,8 @@
+name = "strap-stats-oauth"
+main = "dist-paste/worker.js"
+compatibility_date = "2026-12-01"
+
+# Do not put WHOOP_CLIENT_ID or WHOOP_CLIENT_SECRET in this file.
+# Set them in the Cloudflare dashboard, or with:
+#   npx wrangler secret put WHOOP_CLIENT_ID
+#   npx wrangler secret put WHOOP_CLIENT_SECRET

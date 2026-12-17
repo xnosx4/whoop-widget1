@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { REDIRECT_URI, WHOOP_SCOPES } from "../src/shared/constants";
+import type { HostedEndpoint } from "../src/shared/hosted";
 import { DEMO_METRICS } from "../src/shared/dashboard";
 import type { PersistedSettings } from "../src/shared/settings";
 import { CallbackError, OfflineError } from "../src/shared/errors";
@@ -13,7 +14,7 @@ import { WidgetController, type ControllerDeps } from "../src/main/controller";
 import { MemorySecretStore } from "../src/main/memory-stores";
 import { SettingsStore } from "../src/main/settings-store";
 
-function harness(preset?: Partial<PersistedSettings>) {
+function harness(preset?: Partial<PersistedSettings>, options?: { hosted?: HostedEndpoint | null }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "whoop-controller-"));
   const file = path.join(dir, "settings.json");
   const store = new SettingsStore(file);
@@ -59,6 +60,7 @@ function harness(preset?: Partial<PersistedSettings>) {
         return { ...DEMO_METRICS, recovery: 80, profileName: "John" };
       },
     },
+    hosted: options?.hosted,
   };
   const controller = new WidgetController(deps);
   return {
@@ -117,6 +119,8 @@ test("credentials stay out of the settings file and connect loads live data", as
     assert.equal(state.dashboard.source, "live");
     assert.equal(state.dashboard.recovery, 80);
     assert.equal(state.dashboard.profileName, "John");
+    assert.equal(state.authMode, "own");
+    assert.equal(store.load().authMode, "own");
     assert.equal(store.load().cache?.metrics.recovery, 80);
 
     calls.fail = true;
@@ -194,6 +198,57 @@ test("preferences persist and failed sign-in stays in demo mode", async () => {
     };
     const busy = await controller.connect();
     assert.match(busy.connectionError ?? "", /8765/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("hosted connect uses the shipped client id and a missing helper stays disconnected", async () => {
+  const ready = harness(undefined, { hosted: { clientId: "public-client-id", workerUrl: "https://oauth.example.test" } });
+  try {
+    await ready.controller.init();
+    assert.equal(ready.controller.getState().hostedReady, true);
+    assert.equal(ready.controller.getState().authMode, "hosted");
+    const state = await ready.controller.connect("hosted");
+    const url = new URL(ready.calls.opened);
+    assert.equal(url.searchParams.get("client_id"), "public-client-id");
+    assert.equal(url.searchParams.get("redirect_uri"), REDIRECT_URI);
+    assert.equal(state.connected, true);
+    assert.equal(state.authMode, "hosted");
+    assert.equal(ready.store.load().authMode, "hosted");
+    assert.equal(await ready.secrets.getClientSecret(), null);
+  } finally {
+    fs.rmSync(ready.dir, { recursive: true, force: true });
+  }
+
+  const missing = harness();
+  try {
+    await missing.controller.init();
+    const state = await missing.controller.connect("hosted");
+    assert.equal(missing.calls.opened, "");
+    assert.match(state.connectionError ?? "", /not set up/i);
+    assert.equal(state.connected, false);
+    assert.equal(state.authMode, "hosted");
+  } finally {
+    fs.rmSync(missing.dir, { recursive: true, force: true });
+  }
+});
+
+test("a failed hosted sign-in keeps an existing own-app connection mode", async () => {
+  const { dir, controller, store, deps } = harness(
+    { authMode: "own", clientId: "legacy-client" },
+    { hosted: { clientId: "public-client-id", workerUrl: "https://oauth.example.test" } },
+  );
+  try {
+    await controller.init();
+    deps.openBrowser = async () => {
+      throw new Error("browser missing");
+    };
+    const failed = await controller.connect("hosted");
+    assert.match(failed.connectionError ?? "", /browser/i);
+    assert.equal(failed.authMode, "own");
+    assert.equal(store.load().authMode, "own");
+    assert.equal(store.load().clientId, "legacy-client");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -69,7 +69,7 @@ export interface WhoopBridge {
   setDemoMode(value: boolean): Promise<AppState>;
   setRefreshInterval(minutes: number): Promise<AppState>;
   saveCredentials(clientId: string, clientSecret: string): Promise<AppState>;
-  connect(): Promise<AppState>;
+  connect(mode?: "hosted" | "own"): Promise<AppState>;
   disconnect(): Promise<AppState>;
   hideWindow(): Promise<void>;
   resizeWindow(gesture: ResizeGesture): void;

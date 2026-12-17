@@ -1,0 +1,5 @@
+{
+  "name": "strap-stats-oauth-worker",
+  "private": true,
+  "type": "module"
+}

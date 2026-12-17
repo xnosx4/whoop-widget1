@@ -226,7 +226,7 @@ public static class WidgetCard
             return FromMetrics(WhoopData.Demo, "Demo", document.WrittenAt, now, placeholder: false, style);
         if (document.Cache is null)
         {
-            if (document.Tokens is null || document.ClientId.Length == 0 || document.ClientSecret.Length == 0)
+            if (!WhoopData.CanRefresh(document))
                 return Connect("Connect your account in Strap Stats on this PC.");
             return Connect("Updating from WHOOP.");
         }

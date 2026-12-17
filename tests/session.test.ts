@@ -108,6 +108,50 @@ test("disconnect clears tokens when revoke fails", async () => {
   assert.equal(await tokens.load(), null);
 });
 
+test("hosted refresh calls the worker and does not send a client secret", async () => {
+  const tokens = new MemoryTokenRepository();
+  await tokens.save(savedToken({ expiresAt: 0 }));
+  let url = "";
+  let body = "";
+  const session = new WhoopSession({
+    tokens,
+    credentials: async () => ({ mode: "hosted", clientId: "public-client", workerUrl: "https://oauth.example.test/" }),
+    now: () => NOW,
+    fetchImpl: async (input, init) => {
+      url = String(input);
+      body = String(init?.body ?? "");
+      return json({ access_token: "new-access", refresh_token: "new-refresh", expires_in: 3600, scope: "offline" });
+    },
+  });
+  assert.equal(await session.getAccessToken(), "new-access");
+  assert.equal(url, "https://oauth.example.test/refresh");
+  const payload = JSON.parse(body) as { refresh_token?: string; client_secret?: string };
+  assert.equal(payload.refresh_token, "old-refresh");
+  assert.equal(payload.client_secret, undefined);
+  assert.equal(body.includes("super-secret"), false);
+  assert.equal(body.includes("client_secret"), false);
+});
+
+test("hosted sign-in posts the code and redirect to the worker", async () => {
+  const tokens = new MemoryTokenRepository();
+  let body = "";
+  const session = new WhoopSession({
+    tokens,
+    redirectUri: "strapstats://oauth/callback",
+    credentials: async () => ({ mode: "hosted", clientId: "public-client", workerUrl: "https://oauth.example.test" }),
+    now: () => NOW,
+    fetchImpl: async (_input, init) => {
+      body = String(init?.body ?? "");
+      return json({ access_token: "new-access", refresh_token: "new-refresh", expires_in: 3600, scope: "offline" });
+    },
+  });
+  await session.exchangeAuthorizationCode("auth-code");
+  const payload = JSON.parse(body) as { code?: string; redirect_uri?: string };
+  assert.equal(payload.code, "auth-code");
+  assert.equal(payload.redirect_uri, "strapstats://oauth/callback");
+  assert.equal(body.includes("client_secret"), false);
+});
+
 test("a 401 refreshes once and retries with the new access token", async () => {
   const headers: string[] = [];
   let refreshed = false;
@@ -189,6 +233,8 @@ test("a refresh updates the shared lock screen tokens without deadlocking", { ti
     await share.publishMetadata({
       clientId: "client-id",
       clientSecret: "super-secret-value",
+      authMode: "own",
+      workerUrl: "",
       demoMode: false,
       refreshIntervalMinutes: 15,
       cache: null,
@@ -197,6 +243,8 @@ test("a refresh updates the shared lock screen tokens without deadlocking", { ti
     assert.equal(published?.clientSecret, "super-secret-value");
     assert.equal(published?.tokens?.refreshToken, "new-refresh");
     assert.equal(published?.demoMode, false);
+    assert.equal(published?.authMode, "own");
+    assert.equal(published?.workerUrl, "");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

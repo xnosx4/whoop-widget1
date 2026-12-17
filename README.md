@@ -2,17 +2,27 @@
 
 An unofficial Windows app for today's recovery, day strain, and sleep. It works with a WHOOP account. It is not affiliated with, endorsed by, or supported by WHOOP.
 
-The app is a small window that stays on the taskbar. Minimize, and the window's close button, both minimize it. Quit is Ctrl+Q, or Quit on the tray icon. The tray is an extra way to show or quit the app. A matching tile can sit on the Windows 11 lock screen, next to Weather. Each person creates their own free WHOOP developer app and pastes that app's client ID and secret into this program. Those values stay on that PC.
+The app is a small window that stays on the taskbar. Minimize, and the window's close button, both minimize it. Quit is Ctrl+Q, or Quit on the tray icon. The tray is an extra way to show or quit the app. A matching tile can sit on the Windows 11 lock screen, next to Weather. Connect WHOOP is one click. The client secret stays on a small sign-in helper run by the person who published the app. It is not in this program and not on your PC. People who want their own WHOOP developer app can still paste a client ID and secret under Advanced.
 
 ## Install
 
-1. Download `Strap-Stats-Setup-1.0.0.exe` from this project's [GitHub Releases](https://github.com/xnosx4/whoop-widget1/releases).
+1. Download `Strap-Stats-Setup-1.1.0.exe` from this project's [GitHub Releases](https://github.com/xnosx4/whoop-widget1/releases).
 2. Open it. Windows may say the publisher is unknown until the app is signed with a public certificate. If you trust the file you downloaded, choose **More info**, then **Run anyway**.
 3. The setup program installs the desktop app, starts it when you sign in to Windows, and registers the lock screen widget.
 
 The first window is Demo Mode, with sample numbers, until you connect your own account.
 
-## Create a WHOOP app
+## Connect
+
+Open the app and choose **Connect WHOOP**. Approve the page in your browser and close that tab.
+
+Sign-in uses the public client ID shipped with the app. A Cloudflare Worker exchanges the code and later refreshes the session. Tokens pass through that Worker only during sign-in and refresh. The Worker does not store them. The client secret stays on the Worker. Recovery, strain, sleep, and steps are still requested from this PC directly to WHOOP.
+
+The sign-in tokens are encrypted with Windows DPAPI for your Windows user. They are not included in the installer.
+
+## Advanced: your own WHOOP developer app
+
+Settings keeps the old path under **Advanced: use my own WHOOP developer app**. A PC that already saved its own client ID keeps using that path. New people do not need it.
 
 1. Open [https://developer.whoop.com](https://developer.whoop.com) and sign in. WHOOP sends you to id.whoop.com.
 2. Create a team if you are asked to.
@@ -24,19 +34,31 @@ The first window is Demo Mode, with sample numbers, until you connect your own a
    - `read:profile`
    - `read:body_measurement`
    - `offline`
-4. Set the redirect URI to exactly this, with `http`, port `8765`, and no trailing slash:
+4. Set the redirect URI to exactly this, with `http`, port `8765`, and no trailing slash. A Microsoft Store install uses `strapstats://oauth/callback` instead, because a Store app cannot listen on localhost.
 
 ```text
 http://localhost:8765/callback
 ```
 
 5. Copy the client ID and the client secret. The secret is a password. Do not email it or put it in a screenshot you share.
+6. Paste them under Advanced and choose **Connect account**.
 
-## Connect
+On this path the secret is encrypted on this PC and the app talks to WHOOP directly. The Worker is not used.
 
-The first time you open the app, and whenever no secret is saved, Settings opens with the same steps. Paste the client ID and client secret, then choose **Connect account**. Approve the page in your browser and close that tab.
+## What the publisher fills in
 
-The secret and the sign-in tokens are encrypted with Windows DPAPI for your Windows user. The client ID is stored next to your other preferences. Neither is included in the installer.
+`CLIENT_ID` in `src/shared/hosted.ts` is already the public id `85253aa8-cddd-4010-ae62-ef4ea4640492`. Do not commit a client secret.
+
+`WORKER_URL` in that same file is still `https://YOUR_WORKER.workers.dev`. Connect WHOOP stays disconnected until that placeholder is replaced with the Worker origin, with no path.
+
+Deploy the Worker in `worker/` and set:
+
+| Worker variable | Value |
+| --- | --- |
+| `WHOOP_CLIENT_ID` | `85253aa8-cddd-4010-ae62-ef4ea4640492` (public, same as `CLIENT_ID`) |
+| `WHOOP_CLIENT_SECRET` | The client secret, stored only as an encrypted Worker secret |
+
+Steps for the Cloudflare dashboard paste and for Wrangler are in `worker/README.md`. The WHOOP app already allows `strapstats://oauth/callback`. The setup-program build also uses `http://localhost:8765/callback`, so that redirect has to be on the same WHOOP app before a non-Store build can sign in. The app must include the `offline` scope so WHOOP returns a refresh token. WHOOP rotates that refresh token, and both token calls need the client secret. There is no documented PKCE flow. The desktop app and the lock screen tile share a lock so they do not refresh at the same time.
 
 ## Add the lock screen tile
 
@@ -49,7 +71,9 @@ Right-click the tile and choose **Customize** to switch looks: glossy, glass, di
 
 ## Privacy
 
-- The desktop app and the lock screen tile talk to WHOOP from this PC. There is no extra server in between.
+- Recovery, strain, sleep, and steps are requested from this PC directly to WHOOP.
+- With Connect WHOOP, the sign-in code and the refresh token pass through the Worker only during sign-in and refresh. The Worker does not store them. The client secret is not written to this PC or to the lock screen share file.
+- With Advanced, the client secret stays encrypted on this PC and is not sent to the Worker.
 - Recovery, strain, sleep, and steps are visible to anyone who can see the lock screen.
 - Disconnect, in Settings, revokes the WHOOP grant when WHOOP is reachable and deletes the saved tokens.
 - Uninstall removes the program. It does not delete `%APPDATA%\WHOOP Widget` until you remove that folder yourself. That folder name is kept so an existing install does not lose its sign-in.
