@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildTrendPoints, chartModel, historyIsFresh, monotoneSamples, trendDraw, withinDays } from "../src/shared/trends";
+import { TREND_INSET, TREND_VIEW, buildTrendPoints, chartModel, historyIsFresh, monotoneSamples, trendDraw, withinDays } from "../src/shared/trends";
 import { nextPagePath, pageOlderThan } from "../src/shared/whoop-pages";
 
 test("a missing recovery or sleep score stays null and is not drawn as zero", () => {
@@ -89,6 +89,8 @@ test("a trend curve breaks on a missing day and does not overshoot", () => {
     { at: "2026-12-12T12:00:00.000Z", value: 70 },
     { at: "2026-12-13T12:00:00.000Z", value: 80 },
   ]);
+  assert.ok((broken.dots[0]?.x ?? 0) >= TREND_INSET);
+  assert.ok((broken.dots.at(-1)?.x ?? TREND_VIEW.width) <= TREND_VIEW.width - TREND_INSET);
   assert.equal(broken.lines.length, 1);
   assert.equal(broken.dots.length, 3);
   assert.equal(broken.dots[1]?.value, 70);

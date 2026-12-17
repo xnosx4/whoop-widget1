@@ -122,6 +122,8 @@ export function chartModel(values: Array<number | null>, width = 100, height = 3
 }
 
 export const TREND_VIEW = { width: 100, height: 32 };
+/** Keeps the first and last dots, including their stroke, inside the plot. */
+export const TREND_INSET = 3.6;
 
 export interface TrendSample {
   at: string;
@@ -184,8 +186,10 @@ export function trendDraw(samples: TrendSample[]): TrendDraw {
   const pad = span * 0.16;
   const low = summary.min - pad;
   const high = summary.max + pad;
-  const yOf = (value: number) => 1.5 + (1 - (value - low) / (high - low)) * (height - 3);
-  const step = samples.length <= 1 ? 0 : width / (samples.length - 1);
+  const yOf = (value: number) => TREND_INSET + (1 - (value - low) / (high - low)) * (height - TREND_INSET * 2);
+  const inner = width - TREND_INSET * 2;
+  const step = samples.length <= 1 ? 0 : inner / (samples.length - 1);
+  const xOf = (index: number) => TREND_INSET + index * step;
   const dots: TrendDot[] = [];
   let latestIndex = -1;
   samples.forEach((sample, index) => {
@@ -202,7 +206,7 @@ export function trendDraw(samples: TrendSample[]): TrendDraw {
       close();
       return;
     }
-    const point = { x: index * step, y: yOf(sample.value) };
+    const point = { x: xOf(index), y: yOf(sample.value) };
     run.push(point);
     dots.push({ ...point, at: sample.at, value: sample.value, latest: index === latestIndex });
   });

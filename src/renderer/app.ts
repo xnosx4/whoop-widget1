@@ -4,7 +4,7 @@ import { rangeMarker } from "../shared/health";
 import { heartRateZone, isLiveBeat } from "../shared/heart-rate";
 import { present } from "../shared/present";
 import { recoveryZone } from "../shared/recovery";
-import { TREND_VIEW, trendDraw, withinDays, type TrendSample } from "../shared/trends";
+import { TREND_INSET, TREND_VIEW, trendDraw, withinDays, type TrendSample } from "../shared/trends";
 import type { AppState, HealthDay, HealthReading, HealthReport, SleepDetail, TrendPoint, WorkoutItem, WorkoutReport } from "../shared/types";
 import { isResizeEdge, windowScale } from "../shared/window-placement";
 import { bindStrap, reconnectSaved, type StrapReading } from "./strap";
@@ -621,8 +621,8 @@ function trendCard(
   }
   if (draw.averageY != null) {
     const guide = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    guide.setAttribute("x1", "0");
-    guide.setAttribute("x2", String(TREND_VIEW.width));
+    guide.setAttribute("x1", String(TREND_INSET));
+    guide.setAttribute("x2", String(TREND_VIEW.width - TREND_INSET));
     guide.setAttribute("y1", draw.averageY.toFixed(2));
     guide.setAttribute("y2", draw.averageY.toFixed(2));
     guide.setAttribute("stroke", spec.color);
@@ -649,13 +649,11 @@ function trendCard(
     const hit = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     hit.setAttribute("cx", dot.x.toFixed(2));
     hit.setAttribute("cy", dot.y.toFixed(2));
-    hit.setAttribute("r", visible ? "1.15" : "2.4");
-    hit.setAttribute("fill", visible ? spec.color : "transparent");
+    hit.setAttribute("r", "3.2");
+    hit.setAttribute("fill", "transparent");
     hit.setAttribute("pointer-events", "all");
-    if (dot.latest && visible) hit.setAttribute("stroke", "#f4f7f8");
-    if (dot.latest && visible) hit.setAttribute("stroke-width", "0.35");
     hit.style.cursor = "pointer";
-    const label = `${formatMonthDay(dot.at)} · ${spec.text(dot.value)}`;
+    const label = `${formatMonthDay(dot.at)} · ${spec.text(dot.value)} · low ${low} · high ${high}`;
     const show = () => {
       tip.textContent = label;
       tip.hidden = false;
@@ -669,6 +667,19 @@ function trendCard(
     hit.addEventListener("pointerleave", () => {
       tip.hidden = true;
     });
+    if (visible) {
+      const mark = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      mark.setAttribute("cx", dot.x.toFixed(2));
+      mark.setAttribute("cy", dot.y.toFixed(2));
+      mark.setAttribute("r", "1.15");
+      mark.setAttribute("fill", spec.color);
+      mark.setAttribute("pointer-events", "none");
+      if (dot.latest) {
+        mark.setAttribute("stroke", "#f4f7f8");
+        mark.setAttribute("stroke-width", "0.35");
+      }
+      svg.append(mark);
+    }
     svg.append(hit);
   }
   plot.append(svg);
@@ -680,7 +691,6 @@ function trendCard(
   end.textContent = formatMonthDay(draw.end);
   dates.append(start, end);
   card.append(head, plot, dates, tip);
-  card.title = `Low ${low} · High ${high}`;
   return card;
 }
 
