@@ -789,29 +789,37 @@ footer {
 
 .detail-nav {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin: 8px 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0 0;
+  min-width: 0;
 }
 .health-launch {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   margin: 0;
+  min-width: 0;
   width: 100%;
-  padding: 10px 8px;
+  padding: 8px 4px;
   border-radius: 14px;
   border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
   color: var(--text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
+  white-space: nowrap;
   -webkit-app-region: no-drag;
 }
 .health-launch:hover { border-color: rgba(255, 255, 255, 0.18); }
-.health-launch .icon { color: var(--zone); }
+.health-launch .icon { width: 14px; height: 14px; color: var(--zone); flex: 0 0 auto; }
+@media (max-width: 360px) {
+  .detail-nav { gap: 4px; }
+  .health-launch { font-size: 11px; padding: 8px 2px; gap: 0; }
+  .health-launch .icon { display: none; }
+}
 
 #health, #trendsView, #workoutsView {
   display: flex;
