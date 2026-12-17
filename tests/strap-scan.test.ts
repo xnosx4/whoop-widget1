@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import { decideScan, pickSavedStrap, reconnectDelayMs, shouldRescan } from "../src/shared/strap-scan";
 import { QUIET_STRAP_SCAN, runQuietStrapScan } from "../src/main/gesture-scan";
 import { createBluetoothChooser } from "../src/main/bluetooth-chooser";
+import { rendererReloadDecision } from "../src/main/renderer-guard";
 
 test("a saved strap is chosen by id, then by name", () => {
   const devices = [
@@ -123,4 +126,51 @@ test("a quiet scan with no strap cancels once so the page can retry", () => {
   assert.equal(updates.at(-1), "true:none");
   chooser.onTimeout();
   assert.equal(cancelled, 1);
+});
+
+test("a dead renderer drops the chooser callback without answering it", () => {
+  let calls = 0;
+  let cleared = 0;
+  const logs: string[] = [];
+  const chooser = createBluetoothChooser({
+    now: () => 1_000,
+    log: (message) => logs.push(message),
+    saved: () => ({ id: null, name: null }),
+    publish: () => undefined,
+    schedule: () => ({
+      cancel() {
+        cleared += 1;
+      },
+    }),
+  });
+  chooser.setQuiet(true);
+  chooser.onDevices([{ deviceId: "strap", deviceName: "Ob WHOOP" }], () => {
+    calls += 1;
+  });
+  chooser.abandon();
+  chooser.onTimeout();
+  assert.equal(calls, 0);
+  assert.equal(cleared, 1);
+  assert.ok(logs.includes("ble scan abandoned"));
+  chooser.abandon();
+  assert.equal(logs.filter((line) => line === "ble scan abandoned").length, 1);
+});
+
+test("a crashed renderer is reloaded and a clean exit is left alone", () => {
+  assert.equal(rendererReloadDecision("crashed", 0), "reload");
+  assert.equal(rendererReloadDecision("killed", 2), "reload");
+  assert.equal(rendererReloadDecision("crashed", 3), "leave");
+  assert.equal(rendererReloadDecision("clean-exit", 0), "leave");
+});
+
+test("GATT connect does not opt into the new Bluetooth permission cache", () => {
+  const root = path.resolve(__dirname, "../..");
+  const main = fs.readFileSync(path.join(root, "src/main/index.ts"), "utf8");
+  const strap = fs.readFileSync(path.join(root, "src/renderer/strap.ts"), "utf8");
+  assert.equal(main.includes("WebBluetoothNewPermissionsBackend"), false);
+  assert.equal(strap.includes("getDevices"), false);
+  assert.match(strap, /const server = await gatt\.connect\(\)/);
+  assert.match(strap, /server\.getPrimaryService\("heart_rate"\)/);
+  assert.match(strap, /log\(`gatt connected/);
+  assert.match(main, /render-process-gone/);
 });

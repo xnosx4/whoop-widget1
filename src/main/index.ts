@@ -18,6 +18,7 @@ import { isResizeEdge, resizeBounds, restoreWindowRect, type Rect, type ResizeEd
 import type { ResizeGesture } from "../shared/bridge";
 import { startAppLog, appLog } from "./app-log";
 import { createBluetoothChooser, type BluetoothChooser } from "./bluetooth-chooser";
+import { rendererReloadDecision } from "./renderer-guard";
 import { runQuietStrapScan } from "./gesture-scan";
 import { bpmOverlayWindow, createBpmOverlay, registerOverlayShortcut, syncBpmOverlay, unregisterOverlayShortcut } from "./bpm-overlay";
 import { createPopouts, popoutWindow, syncPopouts } from "./popouts";
@@ -43,9 +44,6 @@ if (screenshotPath || dragTestPath) {
 }
 
 app.setName("Strap Stats");
-// Chromium's newer Bluetooth permission store. getDevices() can then see a strap
-// chosen earlier. A missing or throwing getDevices() is skipped; the quiet scan does not depend on it.
-app.commandLine.appendSwitch("enable-features", "WebBluetoothNewPermissionsBackend");
 // Keep the existing data folder so a PC that already signed in does not lose its tokens.
 app.setPath("userData", path.join(app.getPath("appData"), "WHOOP Widget"));
 app.setAppUserModelId(APP_USER_MODEL_ID);
@@ -335,7 +333,11 @@ function createWindow(controller: WidgetController): void {
     });
   }
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  win.webContents.on("will-navigate", (event, url) => {
+    if (url.startsWith("file:") && url.includes("index.html")) return;
+    event.preventDefault();
+  });
+  watchRenderer(win);
 
   const saveFrame = () => {
     if (moveTimer) clearTimeout(moveTimer);
@@ -370,6 +372,27 @@ function createWindow(controller: WidgetController): void {
   }
 
   void win.loadFile(path.join(__dirname, "../renderer/index.html"));
+}
+
+function watchRenderer(window: BrowserWindow): void {
+  let reloads = 0;
+  window.webContents.on("render-process-gone", (_event, details) => {
+    appLog(`renderer gone ${details.reason} exit ${details.exitCode}`);
+    bluetoothChooser?.abandon();
+    if (rendererReloadDecision(details.reason, reloads) !== "reload") {
+      appLog("renderer left down");
+      return;
+    }
+    if (window.isDestroyed() || window.webContents.isDestroyed()) return;
+    reloads += 1;
+    appLog("renderer reload");
+    try {
+      window.webContents.reload();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      appLog(`renderer reload failed ${message}`);
+    }
+  });
 }
 
 function initialFrame(settings: ReturnType<WidgetController["getSettings"]>): { rect: Rect; maximized: boolean } {

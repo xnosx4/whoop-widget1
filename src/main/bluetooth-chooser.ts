@@ -16,6 +16,8 @@ export interface BluetoothChooser {
   onDevices(devices: Array<{ deviceId: string; deviceName: string }>, callback: (deviceId: string) => void): void;
   choose(id: string): void;
   cancel(): void;
+  /** Drop a scan whose renderer is gone. Does not call the chooser callback. */
+  abandon(): void;
   onTimeout(): void;
 }
 
@@ -115,6 +117,13 @@ export function createBluetoothChooser(options: {
     cancel() {
       publish("selected", []);
       finish("");
+    },
+    abandon() {
+      const pending = callback;
+      callback = null;
+      clearTimer();
+      if (!pending) return;
+      options.log("ble scan abandoned");
     },
     onTimeout() {
       if (!callback) return;
