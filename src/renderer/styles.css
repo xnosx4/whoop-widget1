@@ -787,12 +787,20 @@ footer {
   }
 }
 
+.detail-nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 8px 16px;
+}
 .health-launch {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 16px 8px;
-  padding: 10px 12px;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  width: 100%;
+  padding: 10px 8px;
   border-radius: 14px;
   border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
@@ -805,7 +813,7 @@ footer {
 .health-launch:hover { border-color: rgba(255, 255, 255, 0.18); }
 .health-launch .icon { color: var(--zone); }
 
-#health {
+#health, #trendsView, #workoutsView {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -819,6 +827,63 @@ footer {
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   -webkit-app-region: no-drag;
 }
+.detail-sub {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.range-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.range-toggle button, #workoutReconnect {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.range-toggle button[aria-pressed="true"] {
+  border-color: rgba(47, 224, 154, 0.5);
+  color: var(--green);
+}
+.trend-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.trend-chart .label { color: var(--muted); font-size: 12px; }
+.trend-chart svg { width: 100%; height: 72px; }
+.trend-chart .trend-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.health-days, .workout-list { display: flex; flex-direction: column; gap: 8px; }
+.health-day, .workout-card {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.health-day, .workout-top, .zone-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.workout-metrics, .zone-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.zone-row span, .workout-metrics span { color: var(--muted); }
 #sleepView {
   display: flex;
   flex-direction: column;

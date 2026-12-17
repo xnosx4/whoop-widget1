@@ -82,22 +82,72 @@ export interface HealthReading {
   status: HealthStatus;
 }
 
+/** One scored recovery: SpO2 and skin temp from that score, respiratory rate from its sleep. */
+export interface HealthDay {
+  at: string | null;
+  respiratoryRate: number | null;
+  spo2: number | null;
+  skinTempC: number | null;
+}
+
 export interface HealthReport {
   /** When the latest scored recovery was recorded. */
   asOf: string | null;
   /** The newest recovery is still scoring. Values are the previous scored day. */
   pending: boolean;
   readings: HealthReading[];
+  /** Newest scored recoveries first. Missing fields stay null. */
+  days: HealthDay[];
   inRange: number;
   judged: number;
   /** For example "1/4 in range, SpO2 unavailable". */
   summary: string;
 }
 
+export interface TrendPoint {
+  at: string;
+  recovery: number | null;
+  hrvMs: number | null;
+  restingHeartRate: number | null;
+  sleepPerformance: number | null;
+  sleepHoursMs: number | null;
+}
+
+export interface WorkoutZone {
+  key: "z0" | "z1" | "z2" | "z3" | "z4" | "z5";
+  label: string;
+  durationMs: number | null;
+}
+
+export interface WorkoutItem {
+  id: string;
+  sport: string | null;
+  start: string | null;
+  durationMs: number | null;
+  strain: number | null;
+  averageHeartRate: number | null;
+  maxHeartRate: number | null;
+  calories: number | null;
+  zones: WorkoutZone[];
+  pending: boolean;
+}
+
+export type WorkoutStatus = "ready" | "empty" | "missing-scope" | "error";
+
+export interface WorkoutReport {
+  status: WorkoutStatus;
+  message: string | null;
+  updatedAt: string | null;
+  items: WorkoutItem[];
+}
+
 export interface AppState {
   dashboard: DashboardModel;
   health: HealthReport;
   sleep: SleepDetail;
+  trends: TrendPoint[];
+  trendsNote: string | null;
+  workouts: WorkoutReport;
   alwaysOnTop: boolean;
   aboveFullscreen: boolean;
   showOnScreensaver: boolean;

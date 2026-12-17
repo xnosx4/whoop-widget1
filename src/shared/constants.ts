@@ -43,7 +43,7 @@ export const POPOUT_HEIGHT = 112;
 export const DEFAULT_OVERLAY_SHORTCUT = "CommandOrControl+Shift+H";
 /** Shown in Demo Mode so the heart-rate tile and overlay can be previewed without a strap. */
 export const DEMO_LIVE_BPM = 162;
-export const USER_AGENT = "WHOOPWidget/1.2";
+export const USER_AGENT = "WHOOPWidget/1.3";
 /** Windows taskbar identity. Shortcuts and pinned icons must use this same id. */
 export const APP_USER_MODEL_ID = "com.strapstats.app";
 export const MIN_OPACITY = 20;

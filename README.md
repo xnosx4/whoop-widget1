@@ -6,11 +6,13 @@ The app is a small window that stays on the taskbar. Minimize, and the window's 
 
 ## Install
 
-1. Download `Strap-Stats-Setup-1.2.0.exe` from this project's [GitHub Releases](https://github.com/xnosx4/whoop-widget1/releases).
+1. Download `Strap-Stats-Setup-1.3.0.exe` from this project's [GitHub Releases](https://github.com/xnosx4/whoop-widget1/releases).
 2. Open it. Windows may say the publisher is unknown until the app is signed with a public certificate. If you trust the file you downloaded, choose **More info**, then **Run anyway**.
 3. The setup program installs the desktop app, starts it when you sign in to Windows, and registers the lock screen widget.
 
 The first window is Demo Mode, with sample numbers, until you connect your own account.
+
+Trends, sleep stages, workouts, and the health detail stay off the main tiles. Open them from Trends, Health, or Workouts, or from the sleep ring. A missing WHOOP value is a dash. People who connected before workout access was granted see a Reconnect prompt on the Workouts view; the rest of the app keeps working. History for the charts is saved on this PC and is not downloaded again on every refresh.
 
 ## Connect
 

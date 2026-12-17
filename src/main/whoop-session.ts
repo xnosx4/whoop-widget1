@@ -54,6 +54,11 @@ export class WhoopSession implements AuthSession {
     return (await this.tokens.load()) != null;
   }
 
+  async grantedScope(): Promise<string> {
+    const tokens = await this.tokens.load();
+    return tokens?.scope ?? "";
+  }
+
   async getAccessToken(): Promise<string> {
     const current = await this.tokens.load();
     if (current && current.expiresAt - this.now() > REFRESH_SKEW_MS) return current.accessToken;

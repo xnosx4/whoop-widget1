@@ -1,4 +1,4 @@
-import type { HealthReport, Metrics, SleepDetail, TokenSet } from "../shared/types";
+import type { HealthReport, Metrics, SleepDetail, TokenSet, TrendPoint, WorkoutReport } from "../shared/types";
 
 export interface CallbackWait {
   port: number;
@@ -26,11 +26,15 @@ export interface AuthSession {
 export interface AccessSession {
   getAccessToken(): Promise<string>;
   forceRefresh(): Promise<void>;
+  /** Space-separated scopes stored with the token. Empty when the grant did not say. */
+  grantedScope?(): Promise<string>;
 }
 
 export interface MetricsClient {
   loadMetrics(): Promise<Metrics>;
   loadHealth?(nowIso: string): Promise<HealthReport>;
+  loadTrends?(nowIso: string): Promise<TrendPoint[]>;
+  loadWorkouts?(nowIso: string): Promise<WorkoutReport>;
   /** The night parsed from the same payloads as the latest loadMetrics call. */
   sleepDetail?(): SleepDetail;
 }

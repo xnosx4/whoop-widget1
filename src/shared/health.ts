@@ -6,7 +6,7 @@
  */
 import { pageRecords } from "./map-metrics";
 import { asNumber, asString, isRecord } from "./parse";
-import type { HealthReading, HealthReport, HealthStatus } from "./types";
+import type { HealthDay, HealthReading, HealthReport, HealthStatus } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WINDOW_MS = 30 * DAY_MS;
@@ -151,10 +151,30 @@ export function buildHealthReport(input: {
     asOf: chosen?.state === "SCORED" ? chosen.iso : null,
     pending: chosen?.state === "PENDING_SCORE",
     readings,
+    days: healthDays(history, sleeps),
     inRange,
     judged: judged.length,
     summary: healthSummary(readings, inRange, judged.length),
   };
+}
+
+/** Newest scored recovery first. Respiratory rate is the sleep behind that recovery, not a guess. */
+function healthDays(recoveries: RecoveryPoint[], sleeps: SleepPoint[]): HealthDay[] {
+  return recoveries
+    .filter((point) => point.state === "SCORED" && point.at > 0)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 14)
+    .map((point) => {
+      const sleep = point.sleepId ? sleeps.find((item) => item.id === point.sleepId && !item.nap) ?? null : null;
+      const fromRecovery = scoreNumber(point.score, "respiratory_rate");
+      const fromSleep = sleep?.state === "SCORED" ? scoreNumber(sleep.score, "respiratory_rate") : null;
+      return {
+        at: point.iso,
+        respiratoryRate: fromRecovery ?? fromSleep,
+        spo2: scoreNumber(point.score, "spo2_percentage"),
+        skinTempC: scoreNumber(point.score, "skin_temp_celsius"),
+      };
+    });
 }
 
 /** The main card's recovery, not whichever history row has the newest timestamp. */

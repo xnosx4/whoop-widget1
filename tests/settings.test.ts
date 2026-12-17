@@ -11,6 +11,7 @@ import { present } from "../src/shared/present";
 import { demoDashboard } from "../src/shared/dashboard";
 import { emptyHealth } from "../src/shared/health";
 import { emptySleepDetail } from "../src/shared/sleep-detail";
+import { emptyWorkouts } from "../src/shared/workouts";
 import type { AppState } from "../src/shared/types";
 
 test("existing mini widget settings stay put when pop-outs are added", () => {
@@ -199,6 +200,9 @@ test("presentation falls back to calories and surfaces connection errors", () =>
     dashboard,
     health: emptyHealth(),
     sleep: emptySleepDetail(),
+    trends: [],
+    trendsNote: null,
+    workouts: emptyWorkouts(),
     heartRateDeviceId: null,
     heartRateDeviceName: null,
     overlayEnabled: false,

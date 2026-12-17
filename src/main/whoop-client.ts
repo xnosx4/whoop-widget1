@@ -4,7 +4,10 @@ import { buildHealthReport } from "../shared/health";
 import { mapWhoopPayload, recoverySleepId } from "../shared/map-metrics";
 import { emptySleepDetail, mapSleepDetail } from "../shared/sleep-detail";
 import { asString, isRecord } from "../shared/parse";
-import type { HealthReport, Metrics, SleepDetail } from "../shared/types";
+import { buildTrendPoints, type TrendPoint } from "../shared/trends";
+import { nextPagePath, pageOlderThan } from "../shared/whoop-pages";
+import { emptyWorkouts, parseWorkouts, scopeAllowsWorkouts, WORKOUT_RECONNECT } from "../shared/workouts";
+import type { HealthReport, Metrics, SleepDetail, WorkoutReport } from "../shared/types";
 import type { AccessSession, MetricsClient } from "./contracts";
 
 export class WhoopClient implements MetricsClient {
@@ -50,21 +53,60 @@ export class WhoopClient implements MetricsClient {
     return buildHealthReport({ currentCycle: cycle, currentRecovery, recoveries, sleeps: withCurrent });
   }
 
+  async loadTrends(nowIso: string): Promise<TrendPoint[]> {
+    const sinceMs = windowStart(nowIso);
+    const start = new Date(sinceMs).toISOString();
+    const [cycles, recoveries, sleeps] = await Promise.all([
+      this.collectSince(`/v2/cycle?limit=25&start=${encodeURIComponent(start)}`, sinceMs),
+      this.collectSince(`/v2/recovery?limit=25&start=${encodeURIComponent(start)}`, sinceMs),
+      this.collectSince(`/v2/activity/sleep?limit=25&start=${encodeURIComponent(start)}`, sinceMs),
+    ]);
+    return buildTrendPoints({ cycles, recoveries, sleeps });
+  }
+
+  async loadWorkouts(nowIso: string): Promise<WorkoutReport> {
+    const scope = (await this.session.grantedScope?.()) ?? "";
+    if (!scopeAllowsWorkouts(scope)) {
+      return { status: "missing-scope", message: WORKOUT_RECONNECT, updatedAt: nowIso, items: [] };
+    }
+    const sinceMs = windowStart(nowIso);
+    const start = new Date(sinceMs).toISOString();
+    try {
+      const records = await this.collectSince(`/v2/activity/workout?limit=25&start=${encodeURIComponent(start)}`, sinceMs, true);
+      const items = parseWorkouts(records);
+      return { status: items.length > 0 ? "ready" : "empty", message: null, updatedAt: nowIso, items };
+    } catch (error) {
+      if (error instanceof WhoopRequestError && error.status === 403) {
+        return { status: "missing-scope", message: WORKOUT_RECONNECT, updatedAt: nowIso, items: [] };
+      }
+      if (error instanceof WhoopRequestError && error.status === 429) {
+        return { ...emptyWorkouts(), status: "error", message: error.message, updatedAt: nowIso };
+      }
+      throw error;
+    }
+  }
+
   private async collectPages(pathname: string): Promise<unknown[]> {
+    const since = Date.now() - 31 * 24 * 60 * 60 * 1000;
+    return this.collectSince(pathname, since);
+  }
+
+  private async collectSince(pathname: string, sinceMs: number, soft403 = false): Promise<unknown[]> {
     const records: unknown[] = [];
     let next: string | null = pathname;
-    for (let page = 0; page < 2 && next; page += 1) {
-      const body = await this.getJson(next);
-      if (!isRecord(body)) break;
-      if (Array.isArray(body.records)) records.push(...body.records);
+    for (let page = 0; page < 8 && next; page += 1) {
+      if (page > 0) await delay(200);
+      const body = await this.getJson(next, false, soft403);
+      if (!isRecord(body) || !Array.isArray(body.records)) break;
+      records.push(...body.records);
       const token = asString(body.next_token) ?? asString(body.nextToken);
-      if (!token) break;
-      next = `${pathname}&nextToken=${encodeURIComponent(token)}`;
+      if (!token || pageOlderThan(body.records, sinceMs)) break;
+      next = nextPagePath(pathname, token);
     }
     return records;
   }
 
-  private async getJson(pathname: string, retried = false): Promise<unknown> {
+  private async getJson(pathname: string, retried = false, soft403 = false): Promise<unknown> {
     const token = await this.session.getAccessToken();
     let response: Response;
     try {
@@ -82,13 +124,18 @@ export class WhoopClient implements MetricsClient {
 
     if (response.status === 401 && !retried) {
       await this.session.forceRefresh();
-      return this.getJson(pathname, true);
+      return this.getJson(pathname, true, soft403);
     }
     if (response.status === 401) {
       throw new AuthError("The WHOOP session expired. Connect again from Settings.");
     }
     if (response.status === 403) {
+      if (soft403) throw new WhoopRequestError("WHOOP refused workout access.", 403);
       throw new AuthError("WHOOP refused access. Reconnect and allow the requested permissions.");
+    }
+    if (response.status === 429 && !retried) {
+      await delay(2_000);
+      return this.getJson(pathname, true, soft403);
     }
     if (response.status === 429) {
       throw new WhoopRequestError("WHOOP rate limit reached. Try again in a few minutes.", 429);
@@ -102,6 +149,15 @@ export class WhoopClient implements MetricsClient {
       throw new WhoopRequestError("WHOOP returned a response that wasn't JSON.", response.status);
     }
   }
+}
+
+function windowStart(nowIso: string): number {
+  const now = Date.parse(nowIso);
+  return (Number.isFinite(now) ? now : Date.now()) - 30 * 24 * 60 * 60 * 1000;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function toOffline(error: unknown): OfflineError {

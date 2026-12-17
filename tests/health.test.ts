@@ -51,6 +51,11 @@ test("the recovery sleep_id supplies respiratory rate, not a newer nap", () => {
   assert.equal(report.inRange, 4);
   assert.equal(report.asOf, "2026-12-15T08:00:00.000Z");
   assert.equal(report.pending, false);
+  assert.equal(report.days[0]?.respiratoryRate, 14.8);
+  assert.equal(report.days[0]?.spo2, 97);
+  assert.equal(report.days[0]?.skinTempC, 33.2);
+  const older = report.days.find((day) => day.at === "2026-12-11T08:00:00.000Z");
+  assert.equal(older?.spo2, 96.8);
 });
 
 test("a pending current recovery is not replaced by an older scored day", () => {
