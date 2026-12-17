@@ -2,15 +2,13 @@
  * Hosted WHOOP sign-in. This is the only file that holds the shared connection.
  *
  * CLIENT_ID is the public WHOOP client id. It is not a secret.
- * WORKER_URL is still a placeholder. After the Worker is deployed, replace it with the
- * origin only, such as https://strap-stats-oauth.example.workers.dev — no path, no secret.
+ * WORKER_URL is the deployed Worker origin, with no path and no trailing slash.
  *
- * The client secret does not belong here. Set it as the Worker secret WHOOP_CLIENT_SECRET.
+ * The client secret does not belong here. It is the Worker secret WHOOP_CLIENT_SECRET.
  * See worker/README.md. The WHOOP app already allows strapstats://oauth/callback.
  */
 export const CLIENT_ID = "85253aa8-cddd-4010-ae62-ef4ea4640492";
-/** Replace this after the Worker is deployed. */
-export const WORKER_URL = "https://YOUR_WORKER.workers.dev";
+export const WORKER_URL = "https://strap-stats-oauth.ob4yd-alshamsii.workers.dev";
 
 export type AuthMode = "hosted" | "own";
 
@@ -42,7 +40,7 @@ export function isPublicClientId(value: string): boolean {
   return /^[A-Za-z0-9_-]+$/.test(id);
 }
 
-/** Null while WORKER_URL is still the placeholder. The public client id is already set. */
+/** Null when the client id or Worker origin is not a real https connection. */
 export function readHostedConfig(clientId = CLIENT_ID, workerUrl = WORKER_URL): HostedEndpoint | null {
   const id = clientId.trim();
   const origin = workerOrigin(workerUrl);

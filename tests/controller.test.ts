@@ -221,7 +221,20 @@ test("hosted connect uses the shipped client id and a missing helper stays disco
     fs.rmSync(ready.dir, { recursive: true, force: true });
   }
 
-  const missing = harness();
+  const shipped = harness();
+  try {
+    await shipped.controller.init();
+    assert.equal(shipped.controller.getState().hostedReady, true);
+    const state = await shipped.controller.connect("hosted");
+    const url = new URL(shipped.calls.opened);
+    assert.equal(url.searchParams.get("client_id"), "85253aa8-cddd-4010-ae62-ef4ea4640492");
+    assert.equal(state.connected, true);
+    assert.equal(state.authMode, "hosted");
+  } finally {
+    fs.rmSync(shipped.dir, { recursive: true, force: true });
+  }
+
+  const missing = harness(undefined, { hosted: null });
   try {
     await missing.controller.init();
     const state = await missing.controller.connect("hosted");

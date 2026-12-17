@@ -47,11 +47,11 @@ On this path the secret is encrypted on this PC and the app talks to WHOOP direc
 
 ## What the publisher fills in
 
-`CLIENT_ID` in `src/shared/hosted.ts` is already the public id `85253aa8-cddd-4010-ae62-ef4ea4640492`. Do not commit a client secret.
+`CLIENT_ID` in `src/shared/hosted.ts` is `85253aa8-cddd-4010-ae62-ef4ea4640492`. `WORKER_URL` is `https://strap-stats-oauth.ob4yd-alshamsii.workers.dev`. Do not commit a client secret.
 
-`WORKER_URL` in that same file is still `https://YOUR_WORKER.workers.dev`. Connect WHOOP stays disconnected until that placeholder is replaced with the Worker origin, with no path.
+The Worker is already deployed at that origin. It still needs `WHOOP_CLIENT_SECRET` set as an encrypted Worker secret before sign-in can finish. `WHOOP_CLIENT_ID` on the Worker is the same public id.
 
-Deploy the Worker in `worker/` and set:
+Deploy steps, if you replace the Worker:
 
 | Worker variable | Value |
 | --- | --- |

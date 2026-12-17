@@ -39,7 +39,7 @@ Enable the scopes the app requests, including `offline`, or WHOOP will not retur
 7. Add `WHOOP_CLIENT_SECRET` as a **Secret** (encrypt it).
 8. Copy the Worker URL, for example `https://strap-stats-oauth.<account>.workers.dev`. No path and no trailing slash.
 
-`CLIENT_ID` in `src/shared/hosted.ts` is already `85253aa8-cddd-4010-ae62-ef4ea4640492`. Put the Worker URL into `WORKER_URL` in that file (origin only) and rebuild the app. Do not put the secret in `hosted.ts`. The WHOOP app already allows `strapstats://oauth/callback`.
+`CLIENT_ID` and `WORKER_URL` in `src/shared/hosted.ts` are already set. `WORKER_URL` is `https://strap-stats-oauth.ob4yd-alshamsii.workers.dev`. Do not put the secret in `hosted.ts`. The WHOOP app already allows `strapstats://oauth/callback`. Sign-in still needs `WHOOP_CLIENT_SECRET` on the Worker.
 
 ## Deploy with Wrangler
 

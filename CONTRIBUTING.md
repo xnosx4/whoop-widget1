@@ -43,7 +43,7 @@ Push a GitHub Release to run `.github/workflows/release.yml`. The workflow build
 
 ## Secrets
 
-Do not commit a WHOOP client secret, access token, or refresh token. The public client id is already in `src/shared/hosted.ts`. `WORKER_URL` in that file is still a placeholder. The client secret is only the Worker secret `WHOOP_CLIENT_SECRET`. People who use Advanced still type their own id and secret on their PC. `npm run build:worker` rewrites `worker/dist-paste/worker.js` after a Worker change. That paste file is what you commit.
+Do not commit a WHOOP client secret, access token, or refresh token. The public client id and the Worker origin are in `src/shared/hosted.ts`. The client secret is only the Worker secret `WHOOP_CLIENT_SECRET`. People who use Advanced still type their own id and secret on their PC. `npm run build:worker` rewrites `worker/dist-paste/worker.js` after a Worker change. That paste file is what you commit.
 
 ## Pull requests
 

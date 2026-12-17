@@ -109,7 +109,7 @@ export interface AppState {
   secretSaved: boolean;
   /** hosted is the built-in connection. own is a client id and secret saved on this PC. */
   authMode: "hosted" | "own";
-  /** False while WORKER_URL in hosted.ts is still a placeholder. */
+  /** True when CLIENT_ID and WORKER_URL in hosted.ts are a real connection. */
   hostedReady: boolean;
   clientId: string;
   opacity: number;
