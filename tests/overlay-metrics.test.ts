@@ -39,8 +39,11 @@ test("overlay part toggles default on and the tray names the mini widget", () =>
   assert.match(tray, /Show Mini widget/);
   assert.match(tray, /Show BPM pop-out/);
   assert.match(tray, /Show Strain pop-out/);
+  assert.match(tray, /Show Steps pop-out/);
   assert.match(tray, /Pin BPM pop-out/);
   assert.match(tray, /Unpin Strain pop-out/);
+  assert.match(tray, /Pin Steps pop-out/);
+  assert.match(tray, /Unpin Steps pop-out/);
   assert.doesNotMatch(css, /\.card\s*\{[^}]*transform:\s*scale/s);
   assert.match(css, /\.bpm,\s*\.stat\s*\{[^}]*font-size:\s*20px/s);
   assert.doesNotMatch(css, /-webkit-app-region:\s*drag(?!-)/);

@@ -3,7 +3,7 @@ import { CHANNELS } from "../shared/channels";
 import type { PopoutId, PopoutModel } from "../shared/bridge";
 
 const argument = process.argv.find((item) => item.startsWith("--popout="));
-const id: PopoutId = argument?.endsWith("strain") ? "strain" : "bpm";
+const id: PopoutId = argument?.endsWith("steps") ? "steps" : argument?.endsWith("strain") ? "strain" : "bpm";
 
 const api = {
   id,

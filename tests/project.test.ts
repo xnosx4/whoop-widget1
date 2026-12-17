@@ -35,6 +35,9 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.doesNotMatch(html, /Live BPM overlay/);
   assert.match(html, /BPM pop-out/);
   assert.match(html, /Strain pop-out/);
+  assert.match(html, /Steps pop-out/);
+  assert.match(html, /id="stepsTile"/);
+  assert.match(html, /since waking/);
   assert.match(html, /CommandOrControl\+Shift\+H/);
   assert.match(html, /data-edge="se"/);
   const mainIndex = fs.readFileSync(path.join(root, "src/main/index.ts"), "utf8");
@@ -99,6 +102,6 @@ test("the lock screen package declares a small widget and the install script", (
   assert.match(script, /nuget\.org/);
   assert.match(script, /WhoopWidget\*\.msix/);
   assert.match(script, /Skipping CurrentUser\\Root/);
-  assert.match(manifest, /1\.1\.0\.0/);
+  assert.match(manifest, /1\.2\.0\.0/);
   assert.match(script, /ForceUpdateFromAnyVersion/);
 });

@@ -6,6 +6,7 @@ import {
   formatRespiratory,
   formatLocalWhen,
   formatSleepDuration,
+  formatSteps,
   formatStrain,
   formatUpdated,
   formatWhole,
@@ -35,6 +36,10 @@ test("recovery colors follow the rounded score", () => {
 });
 
 test("strain, sleep, and calories format for the widget", () => {
+  assert.equal(formatSteps(null), "—");
+  assert.equal(formatSteps(Number.NaN), "—");
+  assert.equal(formatSteps(0), "0");
+  assert.equal(formatSteps(8432.2), "8432");
   assert.equal(formatStrain(null), "—");
   assert.equal(formatStrain(12.44), "12.4");
   assert.equal(formatStrain(21.4), "21.0");
@@ -146,6 +151,9 @@ test("API records map onto today's metrics and skip naps", () => {
   assert.equal(metrics.calibrating, false);
   assert.equal(metrics.pending, false);
   assert.equal(metrics.steps, 8234);
+  assert.equal(mapWhoopPayload({ cycle: { records: [{ id: 1, score_state: "SCORED", step_count: null, score: { strain: 1 } }] } }).steps, null);
+  assert.equal(mapWhoopPayload({ cycle: { records: [{ id: 1, score_state: "SCORED", score: { strain: 1 } }] } }).steps, null);
+  assert.equal(mapWhoopPayload({ cycle: { records: [{ id: 1, score_state: "SCORED", step_count: 0, score: { strain: 1 } }] } }).steps, 0);
   assert.equal(metrics.averageHeartRate, 68);
   assert.equal(metrics.maxHeartRate, 141);
   assert.equal("email" in metrics, false);

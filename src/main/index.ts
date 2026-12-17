@@ -530,6 +530,8 @@ function publish(state: AppState, controller: WidgetController): void {
       bpmPopoutPinned: state.bpmPopoutPinned,
       strainPopoutEnabled: state.strainPopoutEnabled,
       strainPopoutPinned: state.strainPopoutPinned,
+      stepsPopoutEnabled: state.stepsPopoutEnabled,
+      stepsPopoutPinned: state.stepsPopoutPinned,
       onBpmPopout: (value) => {
         controller.setPopoutEnabled("bpm", value);
       },
@@ -541,6 +543,12 @@ function publish(state: AppState, controller: WidgetController): void {
       },
       onStrainPopoutPinned: (value) => {
         controller.setPopoutPinned("strain", value);
+      },
+      onStepsPopout: (value) => {
+        controller.setPopoutEnabled("steps", value);
+      },
+      onStepsPopoutPinned: (value) => {
+        controller.setPopoutPinned("steps", value);
       },
       onSettings: () => {
         revealWindow();
@@ -757,6 +765,15 @@ async function captureAndQuit(window: BrowserWindow, destArg: string): Promise<v
     `);
     await delay(150);
     fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-dashboard-bottom.png"), (await window.webContents.capturePage()).toPNG());
+    await window.webContents.executeJavaScript(`document.getElementById("stepsTile")?.scrollIntoView({ block: "center" })`);
+    await delay(150);
+    fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-steps.png"), (await window.webContents.capturePage()).toPNG());
+    const stepsPop = popoutWindow("steps");
+    if (stepsPop && !stepsPop.isDestroyed()) {
+      stepsPop.showInactive();
+      await delay(300);
+      fs.writeFileSync(path.join(path.dirname(dest), "whoop-widget-steps-popout.png"), (await stepsPop.capturePage()).toPNG());
+    }
     await window.webContents.executeJavaScript(`
       (() => {
         const dashboard = document.getElementById("dashboard");
@@ -994,6 +1011,7 @@ async function runAllDragTests(dest: string): Promise<void> {
     { name: "Mini widget", win: bpmOverlayWindow() },
     { name: "BPM pop-out", win: popoutWindow("bpm") },
     { name: "Strain pop-out", win: popoutWindow("strain") },
+    { name: "Steps pop-out", win: popoutWindow("steps") },
   ];
   const results = [];
   let ok = true;
@@ -1009,7 +1027,9 @@ async function runAllDragTests(dest: string): Promise<void> {
         ? settings?.overlayClickThrough === true
         : item.name === "BPM pop-out"
           ? settings?.bpmPopoutPinned === true
-          : settings?.strainPopoutPinned === true;
+          : item.name === "Strain pop-out"
+            ? settings?.strainPopoutPinned === true
+            : settings?.stepsPopoutPinned === true;
     }
     results.push({ name: item.name, passed, pinned });
     ok = ok && passed && pinned;

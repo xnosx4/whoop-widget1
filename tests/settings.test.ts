@@ -31,6 +31,9 @@ test("existing mini widget settings stay put when pop-outs are added", () => {
   assert.equal(saved.bpmPopoutX, null);
   assert.equal(saved.strainPopoutOpacity, 100);
   assert.equal(saved.strainPopoutEnabled, false);
+  assert.equal(saved.stepsPopoutEnabled, false);
+  assert.equal(saved.stepsPopoutOpacity, 100);
+  assert.equal(saved.stepsPopoutX, null);
   assert.notEqual(saved.bpmPopoutOpacity, saved.overlayOpacity);
   assert.notEqual(saved.opacity, saved.overlayOpacity);
 });
@@ -211,6 +214,9 @@ test("presentation falls back to calories and surfaces connection errors", () =>
     strainPopoutEnabled: false,
     strainPopoutOpacity: 100,
     strainPopoutPinned: false,
+    stepsPopoutEnabled: false,
+    stepsPopoutOpacity: 100,
+    stepsPopoutPinned: false,
     alwaysOnTop: false,
     aboveFullscreen: false,
     showOnScreensaver: false,
@@ -234,6 +240,11 @@ test("presentation falls back to calories and surfaces connection errors", () =>
   assert.equal(view.thirdUnit, "kcal");
   assert.equal(view.respiratoryText, "—");
   assert.equal(view.caloriesText, "1800");
+  assert.equal(view.stepsText, "8432");
+  dashboard.steps = null;
+  assert.equal(present(state, now).stepsText, "—");
+  dashboard.steps = 0;
+  assert.equal(present(state, now).stepsText, "0");
   assert.equal(view.sleepRingPercent, 91);
   assert.equal(view.banner, "Enter a Client ID.");
   assert.equal(view.zone, "green");

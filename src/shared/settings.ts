@@ -49,6 +49,12 @@ export interface PersistedSettings {
   strainPopoutOpacity: number;
   strainPopoutPinned: boolean;
   sawStrainPopoutHint: boolean;
+  stepsPopoutEnabled: boolean;
+  stepsPopoutX: number | null;
+  stepsPopoutY: number | null;
+  stepsPopoutOpacity: number;
+  stepsPopoutPinned: boolean;
+  sawStepsPopoutHint: boolean;
   sawTrayHint: boolean;
   cache: CachedMetrics | null;
 }
@@ -97,6 +103,12 @@ export function defaultSettings(): PersistedSettings {
     strainPopoutOpacity: 100,
     strainPopoutPinned: false,
     sawStrainPopoutHint: false,
+    stepsPopoutEnabled: false,
+    stepsPopoutX: null,
+    stepsPopoutY: null,
+    stepsPopoutOpacity: 100,
+    stepsPopoutPinned: false,
+    sawStepsPopoutHint: false,
     sawTrayHint: false,
     cache: null,
   };
@@ -247,6 +259,12 @@ export function normalizeSettings(input: unknown): PersistedSettings {
     strainPopoutOpacity: clampOpacity(input.strainPopoutOpacity),
     strainPopoutPinned: input.strainPopoutPinned === true,
     sawStrainPopoutHint: input.sawStrainPopoutHint === true,
+    stepsPopoutEnabled: input.stepsPopoutEnabled === true,
+    stepsPopoutX: finiteCoord(input.stepsPopoutX),
+    stepsPopoutY: finiteCoord(input.stepsPopoutY),
+    stepsPopoutOpacity: clampOpacity(input.stepsPopoutOpacity),
+    stepsPopoutPinned: input.stepsPopoutPinned === true,
+    sawStepsPopoutHint: input.sawStepsPopoutHint === true,
     sawTrayHint: input.sawTrayHint === true,
     cache: parseCachedMetrics(input.cache),
   };

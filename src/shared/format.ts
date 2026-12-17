@@ -55,6 +55,12 @@ export function formatWhole(value: number | null): string {
   return String(Math.round(value));
 }
 
+/** Cycle step count. Null stays a dash. Zero is a real count, not a stand-in for missing data. */
+export function formatSteps(value: number | null): string {
+  if (value == null || !Number.isFinite(value) || value < 0) return "—";
+  return String(Math.round(value));
+}
+
 export function formatRespiratory(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—";
   return (Math.round(value * 10) / 10).toFixed(1);

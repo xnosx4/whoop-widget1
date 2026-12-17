@@ -4,7 +4,7 @@ const RING_RADIUS = 44;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 interface PopoutBridge {
-  id: "bpm" | "strain";
+  id: "bpm" | "strain" | "steps";
   onState(listener: (state: PopoutModel) => void): () => void;
   setPinned(value: boolean): void;
   setHover(over: boolean): void;
@@ -19,8 +19,11 @@ const bpm = document.getElementById("bpm");
 const label = document.getElementById("label");
 const strain = document.getElementById("strain");
 const strainArc = document.getElementById("strainArc");
+const steps = document.getElementById("steps");
 const lockHint = document.getElementById("lockHint");
-const name = document.body.dataset.popout === "strain" ? "Strain pop-out" : "BPM pop-out";
+const popoutNames = { bpm: "BPM pop-out", strain: "Strain pop-out", steps: "Steps pop-out" } as const;
+const popoutKey = document.body.dataset.popout === "strain" || document.body.dataset.popout === "steps" ? document.body.dataset.popout : "bpm";
+const name = popoutNames[popoutKey];
 let pinned = false;
 
 function paint(state: PopoutModel): void {
@@ -30,6 +33,7 @@ function paint(state: PopoutModel): void {
   if (bpm) bpm.textContent = state.connected && state.bpm != null ? String(state.bpm) : "--";
   if (label) label.textContent = state.connected ? "Live" : "Not connected";
   if (strain) strain.textContent = state.strainText;
+  if (steps) steps.textContent = state.stepsText;
   if (strainArc instanceof SVGCircleElement) {
     const amount = Math.max(0, Math.min(100, state.strainPercent)) / 100;
     strainArc.style.strokeDasharray = `${RING_LENGTH}`;

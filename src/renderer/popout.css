@@ -97,6 +97,37 @@ html, body {
   stroke-linejoin: round;
 }
 .disc .strain { font-size: 18px; }
+.steps-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  max-width: 100px;
+}
+.foot { width: 22px; height: 22px; color: #e7eef4; }
+.foot path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.steps-count {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 #000;
+}
+.steps-hint {
+  color: #c5ced6;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 #000;
+}
 .pin-btn {
   position: absolute;
   top: 4px;

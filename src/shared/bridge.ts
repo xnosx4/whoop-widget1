@@ -16,13 +16,14 @@ export interface LiveHeartRate {
   synthetic?: boolean;
 }
 
-export type PopoutId = "bpm" | "strain";
+export type PopoutId = "bpm" | "strain" | "steps";
 
 export interface PopoutModel {
   bpm: number | null;
   connected: boolean;
   strainText: string;
   strainPercent: number;
+  stepsText: string;
   pinned: boolean;
   hint: boolean;
 }

@@ -15,6 +15,8 @@ export function buildTrayMenu(input: {
   bpmPopoutPinned: boolean;
   strainPopoutEnabled: boolean;
   strainPopoutPinned: boolean;
+  stepsPopoutEnabled: boolean;
+  stepsPopoutPinned: boolean;
   onToggleVisible: () => void;
   onAlwaysOnTop: (value: boolean) => void;
   onOpacity: (percent: number) => void;
@@ -27,6 +29,8 @@ export function buildTrayMenu(input: {
   onBpmPopoutPinned: (value: boolean) => void;
   onStrainPopout: (value: boolean) => void;
   onStrainPopoutPinned: (value: boolean) => void;
+  onStepsPopout: (value: boolean) => void;
+  onStepsPopoutPinned: (value: boolean) => void;
   onSettings: () => void;
   onQuit: () => void;
 }): Menu {
@@ -109,6 +113,18 @@ export function buildTrayMenu(input: {
       type: "checkbox",
       checked: input.strainPopoutPinned,
       click: (item) => input.onStrainPopoutPinned(item.checked),
+    },
+    {
+      label: "Show Steps pop-out",
+      type: "checkbox",
+      checked: input.stepsPopoutEnabled,
+      click: (item) => input.onStepsPopout(item.checked),
+    },
+    {
+      label: input.stepsPopoutPinned ? "Unpin Steps pop-out" : "Pin Steps pop-out",
+      type: "checkbox",
+      checked: input.stepsPopoutPinned,
+      click: (item) => input.onStepsPopoutPinned(item.checked),
     },
     { type: "separator" },
     { label: "Settings", click: input.onSettings },
