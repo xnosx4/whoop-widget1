@@ -63,6 +63,7 @@ let active: StrapDevice | null = null;
 let savedId: string | null = null;
 let savedName: string | null = null;
 let attempt = 0;
+let gattFails = 0;
 let userCancelled = false;
 let opening = false;
 let openToken = 0;
@@ -98,6 +99,7 @@ export function resetStrapForTests(): void {
   opening = false;
   userCancelled = false;
   attempt = 0;
+  gattFails = 0;
   clearTimer();
   stopBattery();
   try {
@@ -130,6 +132,7 @@ export async function reconnectSaved(id: string | null, name: string | null = nu
 async function connect(api: WhoopBridge): Promise<void> {
   stopped = false;
   attempt = 0;
+  gattFails = 0;
   userCancelled = true;
   clearTimer();
   try {
@@ -251,6 +254,7 @@ async function openStrap(device: StrapDevice, quiet: boolean): Promise<void> {
     watchDisconnect(device);
     log("notifications started");
     attempt = 0;
+    gattFails = 0;
     lastBeat = { bpm: null, beatAt: null };
     batteryLevel = null;
     emit({ bpm: null, gattConnected: true, beatAt: null, battery: null, message: null });
@@ -267,6 +271,7 @@ async function openStrap(device: StrapDevice, quiet: boolean): Promise<void> {
     if (quiet && (savedId || savedName)) {
       pendingRetry = { wait: reconnectDelayMs(attempt), device };
       attempt += 1;
+      gattFails += 1;
       emit(idle("Strap not seen yet. Trying again."));
     } else {
       emit(idle("Couldn't connect to the strap. Turn on Heart Rate Broadcast in the WHOOP app."));
@@ -344,6 +349,8 @@ function watchDisconnect(device: StrapDevice): void {
   device.addEventListener("gattserverdisconnected", () => {
     if (stopped || active !== device) return;
     log("disconnected");
+    openToken += 1;
+    opening = false;
     dropLink(device);
     emit(idle("Strap disconnected. Trying again."));
     queueQuietRetry(device);
@@ -475,7 +482,7 @@ async function runRetry(device: StrapDevice | null): Promise<void> {
     queueRetry(reconnectDelayMs(attempt), device);
     return;
   }
-  if (device?.gatt && !shouldRescan(attempt)) {
+  if (device?.gatt && !shouldRescan(gattFails)) {
     log("retry same strap");
     await openStrap(device, true);
     return;

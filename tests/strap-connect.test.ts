@@ -33,6 +33,8 @@ class FakeGatt {
   connectCalls = 0;
   disconnectCalls = 0;
   failConnect: Error | null = null;
+  holdHeartRate = false;
+  releaseHeartRate: (() => void) | null = null;
   battery: "missing" | "read" | "notify" = "missing";
   batteryValue = 64;
   hr = makeCharacteristic({ notify: true, read: false });
@@ -52,6 +54,11 @@ class FakeGatt {
 
   async getPrimaryService(name: string): Promise<{ getCharacteristic(characteristic: string): Promise<FakeCharacteristic> }> {
     if (name === "heart_rate") {
+      if (this.holdHeartRate) {
+        await new Promise<void>((resolve) => {
+          this.releaseHeartRate = resolve;
+        });
+      }
       return { getCharacteristic: async () => this.hr };
     }
     if (name === "battery_service") {
@@ -70,6 +77,7 @@ const logs: string[] = [];
 const readings: StrapReading[] = [];
 let requestOptions: { filters: { services: string[] }[]; optionalServices?: string[] } | null = null;
 let gestureScans = 0;
+let failNextScan = false;
 let currentDevice: FakeDevice;
 
 beforeEach(() => {
@@ -79,6 +87,7 @@ beforeEach(() => {
   readings.length = 0;
   requestOptions = null;
   gestureScans = 0;
+  failNextScan = false;
   currentDevice = makeDevice();
   installDom();
   resetStrapForTests();
@@ -162,6 +171,36 @@ test("disconnect after a same-strap retry still schedules another reconnect", as
   await settle(() => logs.filter((line) => line === "disconnected").length === 2);
   assert.equal(readings.at(-1)?.gattConnected, false);
   assert.ok(timers.some((task) => task.kind === "timeout"));
+});
+
+test("a drop during reconnect does not report the strap connected", async () => {
+  bindTestStrap();
+  await reconnectSaved("strap-1", "Ob WHOOP");
+  await settle(() => readings.at(-1)?.gattConnected === true);
+  currentDevice.drop();
+  await settle(() => logs.includes("disconnected"));
+  currentDevice.gatt.holdHeartRate = true;
+  fireTimeout();
+  await settle(() => currentDevice.gatt.connectCalls === 2);
+  currentDevice.drop();
+  currentDevice.gatt.holdHeartRate = false;
+  currentDevice.gatt.releaseHeartRate?.();
+  await settle(() => logs.filter((line) => line === "disconnected").length === 2);
+  assert.equal(readings.at(-1)?.gattConnected, false);
+  assert.ok(timers.some((task) => task.kind === "timeout"));
+});
+
+test("a missed scan does not skip the first same-strap GATT retry", async () => {
+  failNextScan = true;
+  currentDevice.gatt.failConnect = new DOMException("radio busy", "NetworkError");
+  bindTestStrap();
+  await reconnectSaved("strap-1", "Ob WHOOP");
+  await settle(() => logs.some((line) => line.startsWith("scan failed")));
+  fireTimeout();
+  await settle(() => logs.includes("gatt failed NetworkError"));
+  fireTimeout();
+  await settle(() => logs.includes("retry same strap"));
+  assert.equal(logs.includes("retry scan"), false);
 });
 
 test("an out-of-range battery payload stays blank", async () => {
@@ -277,6 +316,10 @@ function installDom(): void {
       bluetooth: {
         async requestDevice(options: { filters: { services: string[] }[]; optionalServices?: string[] }) {
           requestOptions = options;
+          if (failNextScan) {
+            failNextScan = false;
+            throw new DOMException("No strap", "NotFoundError");
+          }
           return currentDevice;
         },
       },
