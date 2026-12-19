@@ -58,7 +58,7 @@ Answer the IARC questionnaire from these facts. The Store computes the rating.
 - No location collection.
 - The app shows health and fitness numbers from the person's own WHOOP account. Score requests go to WHOOP. Sign-in and token refresh also pass through the publisher's sign-in helper, which does not store tokens.
 - Sign-in uses a browser. The Store build receives the result through `strapstats://oauth/callback`.
-- Bluetooth is used only for the strap's Heart Rate Broadcast.
+- Bluetooth is used for the strap's Heart Rate Broadcast and, when the strap exposes it, the standard Battery Service. A missing battery reading is shown as a dash.
 - Startup is a declared Startup Task and stays off until the person enables Strap Stats under Settings, Apps, Startup.
 
 ## Screenshots checklist

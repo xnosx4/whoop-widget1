@@ -1,3 +1,4 @@
+import { formatBatteryPercent } from "../shared/battery";
 import { DEMO_LIVE_BPM } from "../shared/constants";
 import { formatLocalWhen, formatMonthDay, formatPercent, formatRespiratory, formatSleepDuration, formatStrain, formatWhole } from "../shared/format";
 import { rangeMarker } from "../shared/health";
@@ -51,6 +52,8 @@ const bpmValue = byId<HTMLElement>("bpmValue");
 const bpmSub = byId<HTMLElement>("bpmSub");
 const bpmRest = byId<HTMLElement>("bpmRest");
 const bpmStatus = byId<HTMLElement>("bpmStatus");
+const strapBattery = byId<HTMLElement>("strapBattery");
+const healthStrapBattery = byId<HTMLElement>("healthStrapBattery");
 const healthHeart = byId<HTMLElement>("healthHeart");
 const healthBpmLabel = byId<HTMLElement>("healthBpmLabel");
 const healthBpmValue = byId<HTMLElement>("healthBpmValue");
@@ -131,7 +134,7 @@ const opacityValue = byId<HTMLElement>("opacityValue");
 const settingsMessage = byId<HTMLElement>("settingsMessage");
 
 let latest: AppState | null = null;
-let strap: StrapReading = { bpm: null, gattConnected: false, beatAt: null, message: null };
+let strap: StrapReading = { bpm: null, gattConnected: false, beatAt: null, battery: null, message: null };
 let triedReconnect = false;
 let publishedLive = "";
 let signingIn = false;
@@ -1141,6 +1144,11 @@ function paintHeart(state: AppState): void {
   bpmHeart.classList.toggle("pulse", live);
   bpmStatus.hidden = !strap.message;
   bpmStatus.textContent = strap.message ?? "";
+  const batteryText = formatBatteryPercent(strap.battery, strap.gattConnected);
+  strapBattery.textContent = batteryText;
+  strapBattery.setAttribute("aria-label", batteryText === "—" ? "Strap battery unavailable" : `Strap battery ${batteryText}`);
+  healthStrapBattery.textContent = batteryText;
+  healthStrapBattery.setAttribute("aria-label", batteryText === "—" ? "Strap battery unavailable" : `Strap battery ${batteryText}`);
   healthBpmValue.textContent = number;
   healthBpmLabel.textContent = caption;
   healthBpmSub.textContent = sub;
