@@ -31,6 +31,9 @@ test("the window, preload, and package scripts agree on the widget controls", ()
   assert.match(html, /id="opacitySlider"/);
   assert.match(html, /Health Monitor/);
   assert.match(html, /Connect strap/);
+  assert.match(html, /id="strapBattery"/);
+  assert.match(html, /id="healthStrapBattery"/);
+  assert.match(html, />—<\/span>/);
   assert.match(html, /Mini widget/);
   assert.doesNotMatch(html, /Live BPM overlay/);
   assert.match(html, /BPM pop-out/);

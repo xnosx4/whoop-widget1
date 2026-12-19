@@ -171,6 +171,8 @@ test("GATT connect does not opt into the new Bluetooth permission cache", () => 
   assert.equal(strap.includes("getDevices"), false);
   assert.match(strap, /const server = await gatt\.connect\(\)/);
   assert.match(strap, /server\.getPrimaryService\("heart_rate"\)/);
+  assert.match(strap, /optionalServices: \["battery_service"\]/);
+  assert.match(strap, /getPrimaryService\("battery_service"\)/);
   assert.match(strap, /log\(`gatt connected/);
   assert.match(main, /render-process-gone/);
 });

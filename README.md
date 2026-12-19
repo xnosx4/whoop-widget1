@@ -71,7 +71,7 @@ The desktop window shows steps for the current cycle, counted from wake to wake,
 
 The tile uses the same sign-in as the desktop app. You do not approve WHOOP a second time. Lock the PC with Windows+L to see it. After a reboot, the tile can refresh only once you have signed in to Windows.
 
-Right-click the tile and choose **Customize** to switch looks: glossy, glass, dial, pills, steps, or text. Glass is a flat dark center, a colored ring, and a small line icon. Steps uses the step count from your current WHOOP cycle. The public WHOOP API does not include strap battery.
+Right-click the tile and choose **Customize** to switch looks: glossy, glass, dial, pills, steps, or text. Glass is a flat dark center, a colored ring, and a small line icon. Steps uses the step count from your current WHOOP cycle. The public WHOOP API does not include strap battery. When the strap exposes the standard Bluetooth Battery Service, the window shows that live percent next to Connect strap. A missing reading is a dash.
 
 ## Privacy
 
